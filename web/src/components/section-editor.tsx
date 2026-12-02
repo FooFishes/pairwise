@@ -82,11 +82,10 @@ export function SectionEditor({ doc, section, onDone }: { doc: Doc; section: Sec
   const [error, setError] = useState<{ conflict: boolean; message: string } | null>(null)
   const target = `${doc.id}#${section.id}`
   const content = input(text, drafts, origin)
-  const dirty = text !== source(origin) || !sameAssumptions(drafts, origin)
 
+  // 未改动也调用 Edit: 「保存并确认」始终确认目标区块.
   const save = () => {
     if (edit.isPending) return
-    if (!dirty) return onDone()
     setError(null)
     edit.mutate(
       { target, content, base },
