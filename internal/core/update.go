@@ -29,7 +29,7 @@ const (
 	modeUpdate writeMode = iota
 	// modeBaseline 为本次新增的区块写入 confirmed_hash.
 	modeBaseline
-	// modeEdit 是工作台就地编辑, 为本次改动到的区块写入 confirmed_hash.
+	// modeEdit 是工作台就地编辑, 为编辑的目标区块与正文或假设有变化的区块写入 confirmed_hash.
 	modeEdit
 )
 
@@ -47,7 +47,8 @@ func (w *Workspace) Update(ctx context.Context, req *pairv1.UpdateRequest) (*pai
 	return w.write(ctx, req.Target, input{req.Content, req.Base, req.Kind}, mode)
 }
 
-// Edit 是工作台的就地编辑: 与 Update 走同一套三路合并, 本次改动到的区块写入新的 confirmed_hash. 只能编辑已存在的文档.
+// Edit 是工作台的就地编辑: 与 Update 走同一套三路合并, 编辑的目标区块与正文或假设有变化的区块写入新的 confirmed_hash,
+// 与界面上的「保存并确认」一致. 只能编辑已存在的文档.
 func (w *Workspace) Edit(ctx context.Context, req *pairv1.EditRequest) (*pairv1.EditResponse, error) {
 	resp, err := w.write(ctx, req.Target, input{content: req.Content, base: req.Base}, modeEdit)
 	if err != nil {
@@ -94,7 +95,7 @@ func (w *Workspace) write(ctx context.Context, target string, in input, mode wri
 	if err != nil {
 		return nil, connect.NewError(connect.CodeInvalidArgument, fmt.Sprintf("输入无法解析: %v.\n修复操作: 按上述原因修正输入后重试", err))
 	}
-	confirmed, dirty := control(result, ours, mode)
+	confirmed, dirty := control(result, ours, t.Section, mode)
 	if dirty {
 		raw = render(result)
 	}
@@ -389,9 +390,9 @@ func blankLineAfter(b []byte) []byte {
 }
 
 // control 把合并结果的 confirmed_hash 设为 ours 的值, 假设取合并结果, 丢弃已不存在区块的元数据;
-// 再按 mode 为区块写入新的 confirmed_hash: modeBaseline 为 ours 中没有的区块, modeEdit 为内容与 ours 不同的区块.
-// 返回新写入 confirmed_hash 的区块与 Frontmatter 是否被改动.
-func control(result, ours *doc.Document, mode writeMode) (confirmed []*doc.Section, dirty bool) {
+// 再按 mode 为区块写入新的 confirmed_hash: modeBaseline 为 ours 中没有的区块; modeEdit 为编辑的目标区块 sec,
+// 以及正文或假设与 ours 不同的区块 (只改假设也算, 编辑即确认). 返回新写入 confirmed_hash 的区块与 Frontmatter 是否被改动.
+func control(result, ours *doc.Document, sec string, mode writeMode) (confirmed []*doc.Section, dirty bool) {
 	var order, ids []string
 	if ours != nil {
 		order = ours.Front.SectionOrder
@@ -407,7 +408,8 @@ func control(result, ours *doc.Document, mode writeMode) (confirmed []*doc.Secti
 			if ours != nil {
 				prev = ours.Section(id)
 			}
-			if mode == modeBaseline && prev == nil || mode == modeEdit && (prev == nil || prev.Hash != s.Hash) {
+			edited := prev == nil || prev.Hash != s.Hash || id == sec || !slices.Equal(metaOf(ours, id).Assumptions, m.Assumptions)
+			if mode == modeBaseline && prev == nil || mode == modeEdit && edited {
 				m.ConfirmedHash = s.Hash
 				confirmed = append(confirmed, s)
 			}

@@ -236,6 +236,43 @@ func TestEdit(t *testing.T) {
 	}
 }
 
+// 工作台「保存并确认」: 编辑的目标区块即使正文不变也确认, 只改假设的区块同样确认并缓存确认原文, 其余区块不受影响.
+func TestEditConfirms(t *testing.T) {
+	tests := []struct {
+		name, target, content string
+		confirmed             []string
+		assumptions           []string
+	}{
+		{"只改目标区块的假设", "discover#tabs", "---\nassumptions:\n  - id: shared-sort\n    text: \"三个分类共用同一排序状态\"\n---\n", []string{"tabs"}, []string{"shared-sort"}},
+		{"目标区块原样保存", "discover#list", "## 列表 <!-- #list -->\n\n列表正文.\n", []string{"list"}, []string{"shared-sort", "no-mealtime"}},
+		{"整文档只改另一区块的假设", "discover", strings.Replace(discover, "      - id: no-mealtime\n        text: \"非推荐排序不传饭点参数\"\n", "", 1), []string{"tabs"}, []string{"shared-sort"}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			w := newWorkspace(t)
+			before := w.read(t, doc.KindModule, "discover")
+			must(w.Edit(ctx, &pairv1.EditRequest{Target: tt.target, Base: w.showBase(t, "discover"), Content: tt.content}))
+			d := w.read(t, doc.KindModule, "discover")
+			for _, s := range d.Sections {
+				if want := slices.Contains(tt.confirmed, s.ID); (d.Status(s) == doc.StatusConfirmed) != want {
+					t.Errorf("%s 已确认 = %v, 期望 %v:\n%s", s.ID, !want, want, d.Raw)
+				}
+				if section(d, s.ID) != section(before, s.ID) {
+					t.Errorf("%s 正文被改动:\n%s", s.ID, section(d, s.ID))
+				}
+			}
+			if got := ids(d.Meta("tabs").Assumptions); !slices.Equal(got, tt.assumptions) {
+				t.Errorf("tabs 假设 = %v", got)
+			}
+			for _, id := range tt.confirmed {
+				if diff := must(w.SectionDiff(ctx, &pairv1.SectionDiffRequest{Target: "discover#" + id})); !diff.Available {
+					t.Errorf("%s 的确认原文未缓存", id)
+				}
+			}
+		})
+	}
+}
+
 func TestConfirmThenChanged(t *testing.T) {
 	w := newWorkspace(t)
 	before := w.read(t, doc.KindModule, "discover")

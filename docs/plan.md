@@ -105,7 +105,7 @@ testdata/script/     testscript 端到端用例
 写入 `confirmed_hash` 的途径，都是写回文件的同步操作，不进入任何队列：
 
 - **确认**（`pair confirm <id[#sec]>` 与工作台「确认」，取代原 `stage confirm`）：区块 `confirmed_hash` 设为当前哈希并清空其 `assumptions`；省略 `#sec` 时确认文档的全部区块。成功后输出新 base。
-- **工作台就地编辑**（RPC `Edit`）：输入格式与 `update` 相同，带读取时的 `base`，走同一套三路合并；本次改动到的区块写入新的 `confirmed_hash`，假设按输入设置。同区块冲突时拒绝，工作台提示并重新载入，不覆盖他人写入。
+- **工作台就地编辑**（RPC `Edit`，界面上的「保存并确认」）：输入格式与 `update` 相同，带读取时的 `base`，走同一套三路合并；编辑的目标区块（`id#sec`，即使正文未变）以及正文或 `assumptions` 有变化的区块写入新的 `confirmed_hash` 并缓存确认原文，假设按输入设置。同区块冲突时拒绝，工作台提示并重新载入，不覆盖他人写入。
 - **`update --baseline`**：见 4.3。
 - **外部编辑器直接改 `.pair/*.md`**：文件监听无法区分是人还是 Agent，改动区块一律为待核对，可在工作台确认或执行 `pair confirm`。文件监听回调中从不写 `.pair/*.md`。
 
