@@ -15,7 +15,7 @@ import { fade } from "@/lib/ui"
 
 type MdNode = { type: string; value?: string; url?: string; children?: MdNode[] }
 
-// 与 internal/doc 的 refRe 一致, 另外接受只写文档 ID 的 @doc; 前一个字符是字母数字时不算引用 (如邮箱).
+// 与 internal/doc 的 refRe 一致: @doc、@doc#sec 与 @doc#container/item; 前一个字符是字母数字时不算引用 (如邮箱).
 const refRe = /(?<![A-Za-z0-9])@[A-Za-z0-9_-]+(?:#[A-Za-z0-9_-]+(?:\/[A-Za-z0-9_-]+)?)?/g
 
 /** splitRefs 把文本节点中的引用切成以引用原文为地址的链接节点. */

@@ -21,7 +21,7 @@ var (
 	anchorRe    = regexp.MustCompile(`^(.*?)[ \t]*<!--[ \t]*#(` + idPattern + `)[ \t]*-->$`)
 	directiveRe = regexp.MustCompile(`^ {0,3}<!--[ \t]*(/?)pw:(compare|scenarios|workaround)(?:[ \t]+id="([^"\n]*)")?[ \t]*-->$`)
 	conditionRe = regexp.MustCompile(`(?m)^ {0,3}>[ \t]*\*\*过渡做法[（(]解除条件[：:][ \t]*(.+?)[）)]\*\*`)
-	refRe       = regexp.MustCompile(`@(` + idPattern + `)#(` + idPattern + `)(?:/(` + idPattern + `))?`)
+	refRe       = regexp.MustCompile(`@(` + idPattern + `)(?:#(` + idPattern + `)(?:/(` + idPattern + `))?)?`)
 	// layoutPrefixRe 匹配 pw-layout 行首的缩进、树形连线与列表标记.
 	layoutPrefixRe = regexp.MustCompile("^[ \t│├└┬┼─|`+]*(?:-{2,}[ \t]*)?(?:[-*][ \t]+)?")
 )
@@ -368,7 +368,10 @@ func (p *parser) refs(root ast.Node) {
 		if m[0] > 0 && isAlnum(p.src[m[0]-1]) || overlaps(excl, m[0], m[1]) {
 			continue
 		}
-		t := Target{Doc: string(p.src[m[2]:m[3]]), Section: string(p.src[m[4]:m[5]])}
+		t := Target{Doc: string(p.src[m[2]:m[3]])}
+		if m[4] >= 0 {
+			t.Section = string(p.src[m[4]:m[5]])
+		}
 		if m[6] >= 0 {
 			t.Item = string(p.src[m[6]:m[7]])
 		}

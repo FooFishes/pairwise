@@ -131,7 +131,7 @@ func (c *checker) id(e *repo.Entry) {
 	if o := c.ix.Doc(e.ID); o != nil && o.Kind != e.Kind {
 		c.add(doc.SeverityError, 1, "duplicate-doc-id",
 			fmt.Sprintf("文档 ID「%s」已被 %s 占用，模块与流程共享同一命名空间", e.ID, o.Rel),
-			fmt.Sprintf("执行 `pair update <新 id> --kind %s <<'EOF'`（或 `--file <doc.md>`）以新 ID 重建该文档，更新全部 `@%s#...` 引用后删除原文件", e.Kind, e.ID))
+			fmt.Sprintf("执行 `pair update <新 id> --kind %s <<'EOF'`（或 `--file <doc.md>`）以新 ID 重建该文档，更新全部 `@%[2]s` 与 `@%[2]s#...` 引用后删除原文件", e.Kind, e.ID))
 	}
 }
 

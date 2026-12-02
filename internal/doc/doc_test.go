@@ -272,13 +272,13 @@ func TestContainerDiags(t *testing.T) {
 }
 
 func TestRefs(t *testing.T) {
-	in := "前言见 @flow#start\n\n## a <!-- #a -->\n详见@discover#tabs 与 (@pick-shop#closed/opt_a)。\n邮箱 me@corp#x 不算, `@code#span` 不算.\n\n```\n@code#block\n```\n<!-- @html#comment -->\n"
+	in := "前言见 @flow#start 与整篇 @discover。\n\n## a <!-- #a -->\n详见@discover#tabs 与 (@pick-shop#closed/opt_a)。\n邮箱 me@corp#x 不算, `@code#span` 不算.\n\n```\n@code#block\n```\n<!-- @html#comment -->\n"
 	d := mustParse(t, in)
 	var all []string
 	for _, r := range d.Refs {
 		all = append(all, r.Target.String())
 	}
-	if want := []string{"flow#start", "discover#tabs", "pick-shop#closed/opt_a"}; !slices.Equal(all, want) {
+	if want := []string{"flow#start", "discover", "discover#tabs", "pick-shop#closed/opt_a"}; !slices.Equal(all, want) {
 		t.Errorf("refs = %q, want %q", all, want)
 	}
 	if rs := d.Section("a").Refs; len(rs) != 2 || rs[0].Line != 4 {

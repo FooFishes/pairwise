@@ -52,7 +52,7 @@ description: 在包含 .pair/ 目录的仓库中工作时使用。规定如何�
 - 多方案对比：使用 `<!-- pw:compare id="x" -->` 与 `<!-- /pw:compare -->` 包裹，内部以 `#### 方案 <!-- #opt-a -->` 分隔。
 - 多状态场景：使用 `<!-- pw:scenarios id="s" -->` 与 `<!-- /pw:scenarios -->` 包裹，内部以 `#### 场景 <!-- #night -->` 分隔。
 - 外部依赖的过渡做法：使用 `<!-- pw:workaround id="w" -->` 与 `<!-- /pw:workaround -->` 包裹 `> **过渡做法（解除条件：…）**：…`。
-- 跨文档引用：使用 `@module#sec`。
+- 跨文档引用：使用 `@module#sec` 指向区块，`@module` 指向整篇文档。
 - 完成编写后执行 `pair check` 修复全部错误。
 
 ## `ask`：发起决策

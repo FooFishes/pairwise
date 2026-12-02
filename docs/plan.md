@@ -76,6 +76,7 @@ testdata/script/     testscript 端到端用例
 - **文档 ID**：`modules/` 与 `flows/` 中的文档 ID 全局唯一，且必须与文件名一致。`.pair/` 下其他目录与文件不加载、不校验。
 - **前言区**：首个 `##` 之前的内容（如 `# 标题` 与导语）作为不受管的前言区参与合并，但不进入 `sections` 表，也不计算确认状态。
 - **骨架文档**：模块文档可仅包含 Frontmatter 与前言区、不含任何 `##` 区块，`check` 不报错，便于轻迁移阶段先建立骨架。
+- **引用**：正文中的 `@doc` 指整篇文档，`@doc#sec` 指区块或顶层容器，`@doc#container/item` 指容器子项；代码与 HTML 注释中的不算引用，`@` 前一个字符是字母或数字时（如邮箱）也不算。三种写法均由 `check` 校验可解析，工作台渲染为可跳转的链接。
 - **区块哈希**：从 `##` 标题行起至区块末尾，按设计文档的归一化规则（统一换行、去除行尾空白、去除首尾空行、保留行首缩进）计算 SHA-256 前 12 位；标题文字属于区块内容，修改标题同样计为改动。
 - **两层状态**：区块的 `confirmed_hash` 等于当前哈希时为「已确认」（`confirmed`），否则为「待核对」（`pending`），包括尚无 `confirmed_hash` 的新区块以及确认后又被改动的区块（保留原 `confirmed_hash` 供按需对比确认原文）。`assumptions` 中的每一条均为待核对细节。
 - **对模型的呈现**：`show` 与 MCP `show` 原样输出文档原文（可直接作为 `update` 的输入底稿），其后按区块顺序逐个标注状态，待核对区块与假设附固定提示：「待核对：非强制规则，与实测结果或新需求冲突时可修订，必要时发起 ask 决策」。
@@ -116,7 +117,7 @@ testdata/script/     testscript 端到端用例
 - **取消机制**：MCP 侧等待被宿主取消（例如按 Esc）或 `pair mcp` 与常驻进程连接断开时，对应的 `pending` 请求标为 `cancelled`；CLI 因 `--timeout` 返回时请求保持 `pending`，供 `pair wait` 续等。开发者可在工作台通过 `Respond` 取消任意 `pending` 请求（含 `review`），避免异常残留。
 - **创建与等待**：`Ask` 与 `Review` RPC 校验并创建请求后立即返回请求 ID，阻塞发生在 `Wait`。MCP 的 `ask` 与 `review` 工具在内部先创建再等待，直到开发者回应后返回。
 - **CLI 等待**：`pair ask` 与 `pair review` 同样先创建再等待，单次等待默认取 `ask_wait_timeout_secs`，可通过 `--timeout` 覆盖。超时后以退出码 0 返回「仍在等待开发者回应」及续等命令 `pair wait <request-id>`，请求保持 `pending`；开发者在此期间提交的回应由下一次 `wait` 立即取回。
-- **`ask` 校验**：标题非空；正文按文档引擎解析，必须包含 `pw:compare` 容器，可包含 Mermaid、`pw-layout`、`pw:scenarios`；正文中的 `@module#sec` 引用必须可解析；`targets`（不带 `@` 的 `module#sec`）与 `default_option` 均可省略，以兼容尚无模块文档的早期阶段，非空时 `targets` 必须可解析且 `default_option` 必须为 `pw:compare` 中的方案 ID。CLI 输入为带 Frontmatter 的 Markdown（`title`、`targets`、`default_option`），MCP 输入为同名参数加 `body`。
+- **`ask` 校验**：标题非空；正文按文档引擎解析，必须包含 `pw:compare` 容器，可包含 Mermaid、`pw-layout`、`pw:scenarios`；正文中的引用（`@module` 或 `@module#sec`）必须可解析；`targets`（不带 `@` 的 `module#sec`）与 `default_option` 均可省略，以兼容尚无模块文档的早期阶段，非空时 `targets` 必须可解析且 `default_option` 必须为 `pw:compare` 中的方案 ID。CLI 输入为带 Frontmatter 的 Markdown（`title`、`targets`、`default_option`），MCP 输入为同名参数加 `body`。
 - **`ask` 回应**：开发者可在三种方式中任选其一——选择方案（可附备注）、发送自定义回复、选择「使用默认方案」或「暂不决定」。返回给 Agent 的结果包含状态、方案 ID 与标题、备注、自定义回复、`default_option` 与 `targets`；「下一步」：已回应时按开发者结论继续执行；选择使用默认方案时按 `default_option` 继续执行；无默认方案时跳过表示「暂不决定」，Agent 暂不就此取舍做决定并继续推进无关工作；被取消时如实告知开发者未收到回应。
 - **`review` 范围**：`targets` 至少包含一项，可为文档 ID 或 `id#sec`，文档 ID 表示整篇文档。创建时记录各文档的整文件基准哈希与各目标区块原文作为审阅起点。
 - **`review` 回应**：审阅视图聚焦展示目标中的改动区块（待核对区块）并高亮假设。开发者对每个区块可执行确认、就地编辑或添加意见，另可填写总体意见，最后点击「通过审阅」（无意见时）或「提交意见」（已填写意见时）；提交本身不改动文档。服务端为每个目标区块计算判定结果：`noted`（已附意见，若同时被编辑则一并返回差异）、`edited`（审阅期间被编辑，返回相对审阅起点的统一格式差异）、`confirmed`（审阅期间被确认）、`untouched`（未改动）。返回结果包含各区块的判定、意见、差异、总体意见与各文档的最新 `base`；「下一步」：存在意见时按意见修改并以最新 `base` 调用 `update`。
@@ -215,7 +216,7 @@ MCP 工具（服务名 `pair`，宿主按自身规则加前缀；每个工具仅
 
 ### 4.10 校验
 
-- **`check`**：校验 Frontmatter 字段、ID 与文件名一致、每个 `##` 均带锚点、文件级命名空间唯一、容器成对闭合、容器内子项唯一以及 `@module#sec` 引用可解析；`sections` 中指向不存在区块的元数据报警告。
+- **`check`**：校验 Frontmatter 字段、ID 与文件名一致、每个 `##` 均带锚点、文件级命名空间唯一、容器成对闭合、容器内子项唯一以及 `@module` 与 `@module#sec` 引用可解析；`sections` 中指向不存在区块的元数据报警告。
 - **`--strict`**：将警告视为错误。
 - **`--diff`**：由 CI / PR 检查或开发者显式执行。不带参数时检查暂存区（`--cached`），带 `<base-ref>` 时检查 `<base-ref>...HEAD`；改动源码命中模块 `scope`（排除 `ignore_globs`）而对应模块文档未更新时报错，列出漏更新模块与修复命令。
 

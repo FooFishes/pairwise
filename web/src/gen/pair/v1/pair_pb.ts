@@ -196,7 +196,7 @@ export type Section = Message<"pair.v1.Section"> & {
   blocks: Block[];
 
   /**
-   * 正文中的 @doc#sec 引用.
+   * 正文中的 @doc 与 @doc#sec 引用, @doc 指整篇文档.
    *
    * @generated from field: repeated string refs = 9;
    */

@@ -140,7 +140,7 @@ type Block struct {
 	Line      int
 }
 
-// Ref 是正文中形如 @doc#sec 或 @doc#container/item 的引用.
+// Ref 是正文中形如 @doc、@doc#sec 或 @doc#container/item 的引用, @doc 指整篇文档.
 type Ref struct {
 	Target Target
 	Line   int

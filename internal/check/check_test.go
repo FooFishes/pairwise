@@ -131,10 +131,11 @@ func TestRun(t *testing.T) {
 		}, false, nil},
 		{"引用不可解析", map[string]string{
 			".pair/flows/meal.md": "---\nid: meal\n---\n\n## 步骤 <!-- #steps -->\n" +
-				"@nope#x @discover#missing @discover#states/night @discover#list/day @closed-shop#options\n",
+				"@nope#x @discover#missing @discover#states/night @discover#list/day @closed-shop#options\n" +
+				"整篇引用 @discover 可解析, @nope 不可解析\n",
 		}, false, []string{
 			".pair/flows/meal.md:unresolved-ref", ".pair/flows/meal.md:unresolved-ref", ".pair/flows/meal.md:unresolved-ref",
-			".pair/flows/meal.md:unresolved-ref", ".pair/flows/meal.md:unresolved-ref",
+			".pair/flows/meal.md:unresolved-ref", ".pair/flows/meal.md:unresolved-ref", ".pair/flows/meal.md:unresolved-ref",
 		}},
 		{"id 与文件名不一致", map[string]string{
 			".pair/modules/discover.md": strings.Replace(discover, "id: discover", "id: discovery", 1),

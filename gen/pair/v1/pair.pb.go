@@ -622,7 +622,7 @@ type Section struct {
 	// 不含标题行的正文.
 	Markdown string   `protobuf:"bytes,7,opt,name=markdown,proto3" json:"markdown,omitempty"`
 	Blocks   []*Block `protobuf:"bytes,8,rep,name=blocks,proto3" json:"blocks,omitempty"`
-	// 正文中的 @doc#sec 引用.
+	// 正文中的 @doc 与 @doc#sec 引用, @doc 指整篇文档.
 	Refs          []string `protobuf:"bytes,9,rep,name=refs,proto3" json:"refs,omitempty"`
 	Line          int32    `protobuf:"varint,10,opt,name=line,proto3" json:"line,omitempty"`
 	unknownFields protoimpl.UnknownFields
