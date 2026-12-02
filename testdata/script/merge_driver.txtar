@@ -17,7 +17,7 @@ exec git commit -q -am feature
 # main: 修改 tabs 区块, 并在 scope 紧后插入 sections (与 feature 的改动相邻).
 exec git checkout -q main
 cp in/main.md .pair/modules/discover.md
-pair stage confirm 'discover#stage'
+pair confirm 'discover#stage'
 exec git commit -q -am main
 
 exec git merge --no-edit feature
@@ -69,22 +69,6 @@ exec git add .pair/modules/discover.md
 exec git commit -q --no-edit
 exec git status --porcelain
 ! stdout .
-
-# 问题文档冲突: 修复提示改用 pair ask 重新提交, 照做不会误建同名模块.
-exec git checkout -q -b dec-a
-cp in/dec-base.md .pair/decisions/shop-policy.md
-exec git add -A
-exec git commit -q -m dec-base
-exec git checkout -q -b dec-b
-cp in/dec-b.md .pair/decisions/shop-policy.md
-exec git commit -q -am dec-b
-exec git checkout -q dec-a
-cp in/dec-a.md .pair/decisions/shop-policy.md
-exec git commit -q -am dec-a
-! exec git merge --no-edit dec-b
-stderr '执行 `pair ask shop-policy <<''EOF''` \(或 `--file <doc.md>`\) 重新提交问题'
-! stderr 'pair update shop-policy'
-exec git merge --abort
 
 # 交叉合并且合并基之间冲突: 内层按行合并得到带标记的虚拟 base, 外层随之退回按行合并, 两侧的改动都不丢.
 exec git checkout -q -b cross-m
@@ -340,23 +324,6 @@ stderr '两侧以不同方式调整了区块顺序'
 grep '^## 舞台 <!-- #stage -->$' .pair/modules/discover.md
 grep '^导语 side\.$' .pair/modules/discover.md
 grep '^  - "src/m/\*\*"$' .pair/modules/discover.md
-exec git merge --abort
-
-# 问题文档只有区块顺序冲突: 修复命令同样改用 pair ask.
-exec git checkout -q -b dord-m ord-base
-cp in/dq-base.md .pair/decisions/shop-policy.md
-exec git add -A
-exec git commit -q -m dq-base
-exec git checkout -q -b dord-s
-cp in/dq-s.md .pair/decisions/shop-policy.md
-exec git commit -q -am dqs
-exec git checkout -q dord-m
-cp in/dq-m.md .pair/decisions/shop-policy.md
-exec git commit -q -am dqm
-! exec git merge --no-edit dord-s
-stderr '两侧以不同方式调整了区块顺序'
-stderr '`pair ask shop-policy <<''EOF''`'
-! stderr 'pair update shop-policy'
 exec git merge --abort
 
 # 按行合并没有冲突但 Frontmatter 仍不是合法 YAML: 说明原因, 不要求删除并不存在的冲突标记.
@@ -672,54 +639,6 @@ scope:
 ## 列表 <!-- #list -->
 
 列表正文 main3.
--- in/dec-base.md --
----
-id: shop-policy
-targets:
-  - "discover#stage"
-default_option: opt-a
----
-
-# 歇业门店处理
-
-<!-- pw:compare id="options" -->
-#### 剔除 <!-- #opt-a -->
-剔除.
-#### 保留 <!-- #opt-b -->
-保留.
-<!-- /pw:compare -->
--- in/dec-a.md --
----
-id: shop-policy
-targets:
-  - "discover#stage"
-default_option: opt-a
----
-
-# 歇业门店处理
-
-<!-- pw:compare id="options" -->
-#### 剔除 <!-- #opt-a -->
-剔除, 选店页置灰.
-#### 保留 <!-- #opt-b -->
-保留.
-<!-- /pw:compare -->
--- in/dec-b.md --
----
-id: shop-policy
-targets:
-  - "discover#stage"
-default_option: opt-a
----
-
-# 歇业门店处理
-
-<!-- pw:compare id="options" -->
-#### 剔除 <!-- #opt-a -->
-剔除并提示原因.
-#### 保留 <!-- #opt-b -->
-保留.
-<!-- /pw:compare -->
 -- in/z-s.md --
 ---
 id: discover
@@ -1285,84 +1204,6 @@ scope:
 ## 舞台 <!-- #stage -->
 
 舞台正文.
--- in/dq-base.md --
----
-id: shop-policy
-targets:
-  - "discover#stage"
-default_option: opt-a
----
-
-# 歇业门店处理
-
-## 背景 <!-- #bg -->
-
-背景.
-
-## 影响 <!-- #impact -->
-
-影响.
-
-## 方案 <!-- #options -->
-
-<!-- pw:compare id="cmp" -->
-#### 剔除 <!-- #opt-a -->
-剔除.
-#### 保留 <!-- #opt-b -->
-保留.
-<!-- /pw:compare -->
--- in/dq-s.md --
----
-id: shop-policy
-targets:
-  - "discover#stage"
-default_option: opt-a
----
-
-# 歇业门店处理
-
-## 影响 <!-- #impact -->
-
-影响.
-
-## 背景 <!-- #bg -->
-
-背景.
-
-## 方案 <!-- #options -->
-
-<!-- pw:compare id="cmp" -->
-#### 剔除 <!-- #opt-a -->
-剔除.
-#### 保留 <!-- #opt-b -->
-保留.
-<!-- /pw:compare -->
--- in/dq-m.md --
----
-id: shop-policy
-targets:
-  - "discover#stage"
-default_option: opt-a
----
-
-# 歇业门店处理
-
-## 背景 <!-- #bg -->
-
-背景.
-
-## 方案 <!-- #options -->
-
-<!-- pw:compare id="cmp" -->
-#### 剔除 <!-- #opt-a -->
-剔除.
-#### 保留 <!-- #opt-b -->
-保留.
-<!-- /pw:compare -->
-
-## 影响 <!-- #impact -->
-
-影响.
 -- in/bad-yaml.md --
 ---
 id: discover

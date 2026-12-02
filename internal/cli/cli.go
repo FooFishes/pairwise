@@ -13,7 +13,6 @@ import (
 	"os/signal"
 	"regexp"
 	"strconv"
-	"strings"
 	"syscall"
 
 	"connectrpc.com/connect/v2"
@@ -97,15 +96,15 @@ func newRoot(newService daemon.NewService) *cobra.Command {
 		SilenceUsage:  true,
 	}
 	root.SetVersionTemplate("{{.Version}}\n")
-	// 两个参数对全部命令生效; --session 默认取 session-start Hook 写入宿主会话环境的 PAIR_SESSION_ID.
+	// 两个参数对全部命令生效; --session 只是 ask 与 review 请求上的会话标签.
 	pf := root.PersistentFlags()
 	pf.BoolVar(&a.json, "json", false, "输出响应的 JSON")
-	pf.StringVar(&a.session, "session", os.Getenv("PAIR_SESSION_ID"), "宿主会话 ID 或短码, 默认取环境变量 PAIR_SESSION_ID")
+	pf.StringVar(&a.session, "session", os.Getenv("PAIR_SESSION_ID"), "发起 ask 与 review 的会话 ID, 默认取环境变量 PAIR_SESSION_ID")
 	root.AddCommand(
-		a.initCmd(), a.checkCmd(), a.mergeDriverCmd(), a.gitHookCmd(),
+		a.initCmd(), a.checkCmd(), a.mergeDriverCmd(),
 		a.serveCmd(), a.statusCmd(), a.listCmd(), a.showCmd(), a.lookupCmd(),
-		a.askCmd(), a.updateCmd(), a.drainCmd(), a.stageCmd(), a.triggerCmd(),
-		a.bindCmd(), a.skipUpdateCmd(), a.watchCmd(), a.sessionCmd(), a.hookCmd(), a.daemonCmd(),
+		a.updateCmd(), a.confirmCmd(), a.askCmd(), a.reviewCmd(), a.waitCmd(),
+		a.watchCmd(), a.hookCmd(), a.daemonCmd(),
 	)
 	wrapRun(root)
 	return root
@@ -156,24 +155,6 @@ func errMessage(err error) string {
 		return ce.Message()
 	}
 	return err.Error()
-}
-
-// group 返回只承载子命令的命令, 缺少子命令或子命令未知时按用法错误处理.
-func group(use, short string, subs ...*cobra.Command) *cobra.Command {
-	c := &cobra.Command{
-		Use:   use,
-		Short: short,
-		Args:  cobra.NoArgs,
-		RunE: func(cmd *cobra.Command, _ []string) error {
-			var names []string
-			for _, sub := range cmd.Commands() {
-				names = append(names, sub.Name())
-			}
-			return usagef("缺少子命令, 可选: %s", strings.Join(names, ", "))
-		},
-	}
-	c.AddCommand(subs...)
-	return c
 }
 
 // reply 在 --json 时输出 msg 的 JSON, 否则输出 text.

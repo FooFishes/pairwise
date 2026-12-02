@@ -23,15 +23,11 @@ func summary(e *repo.Entry) *pairv1.DocSummary {
 	s.SectionCount = int32(len(d.Sections))
 	s.WorkaroundCount = workarounds(d.PreambleBlocks)
 	for _, sec := range d.Sections {
-		switch d.Status(sec) {
-		case doc.StatusUnconfirmed:
-			s.UnconfirmedCount++
-		case doc.StatusChanged:
-			s.ChangedCount++
+		if d.Status(sec) == doc.StatusPending {
+			s.PendingCount++
 		}
 		if m := d.Meta(sec.ID); m != nil {
 			s.AssumptionCount += int32(len(m.Assumptions))
-			s.RetractedCount += int32(len(m.Retracted))
 		}
 		s.WorkaroundCount += workarounds(sec.Blocks)
 	}
@@ -49,7 +45,7 @@ func workarounds(bs []doc.Block) int32 {
 }
 
 // toDoc 转换整份文档. base 只计算不写快照; 无法解析的文档只带原文与诊断.
-func (w *Workspace) toDoc(ix *repo.Index, branch string, e *repo.Entry) (*pairv1.Doc, error) {
+func toDoc(ix *repo.Index, e *repo.Entry) (*pairv1.Doc, error) {
 	out := &pairv1.Doc{Id: e.ID, Kind: pairv1.DocKind(e.Kind), Path: e.Rel}
 	for _, d := range check.Doc(ix, e) {
 		out.Diagnostics = append(out.Diagnostics, toDiagnostic(check.Diagnostic{Diagnostic: d, Path: e.Rel}))
@@ -69,19 +65,12 @@ func (w *Workspace) toDoc(ix *repo.Index, branch string, e *repo.Entry) (*pairv1
 	for _, s := range d.Sections {
 		out.Sections = append(out.Sections, toSection(d, s))
 	}
-	switch e.Kind {
-	case doc.KindFlow:
+	if e.Kind == doc.KindFlow {
 		for _, r := range d.Refs {
 			if r.Target.Doc != e.ID && !slices.Contains(out.Refs, r.Target.Doc) {
 				out.Refs = append(out.Refs, r.Target.Doc)
 			}
 		}
-	case doc.KindDecision:
-		dec, err := w.toDecision(branch, e.ID, d)
-		if err != nil {
-			return nil, err
-		}
-		out.Decision = dec
 	}
 	return out, nil
 }
@@ -99,7 +88,6 @@ func toSection(d *doc.Document, s *doc.Section) *pairv1.Section {
 	if m := d.Meta(s.ID); m != nil {
 		out.ConfirmedHash = m.ConfirmedHash
 		out.Assumptions = toAssumptions(m.Assumptions)
-		out.Retracted = toAssumptions(m.Retracted)
 	}
 	for _, r := range s.Refs {
 		out.Refs = append(out.Refs, r.Target.String())
@@ -163,44 +151,17 @@ func toDiagnostic(d check.Diagnostic) *pairv1.Diagnostic {
 	}
 }
 
-// toDecision 转换问题: 首个 pw:compare 的方案与存储中的闭环进度.
-func (w *Workspace) toDecision(branch, id string, d *doc.Document) (*pairv1.Decision, error) {
-	out := &pairv1.Decision{Targets: d.Front.Targets, DefaultOption: d.Front.DefaultOption}
-	if c := firstCompare(d); c != nil {
-		out.Options = toItems(d, c.Items)
-	}
-	progress, err := w.store.Progress(branch, id)
-	if err != nil && !isNotFound(err) {
-		return nil, err
-	}
-	out.Progress = progress
-	return out, nil
-}
-
-// compares 返回文档中全部 pw:compare 容器.
-func compares(d *doc.Document) []doc.Block {
+// toCard 转换决策卡片: 正文按预设组件切分 (## 区块以其标题行开头), 方案取首个 pw:compare 容器.
+func toCard(d *doc.Document, targets []string, defaultOption string) *pairv1.AskCard {
+	out := &pairv1.AskCard{Body: string(d.Raw), Blocks: toBlocks(d, d.PreambleBlocks), Targets: targets, DefaultOption: defaultOption}
 	blocks := slices.Clone(d.PreambleBlocks)
 	for _, s := range d.Sections {
+		out.Blocks = append(out.Blocks, &pairv1.Block{Kind: pairv1.BlockKind_BLOCK_KIND_MARKDOWN, Markdown: string(d.Raw[s.Span.Start:s.Body.Start])})
+		out.Blocks = append(out.Blocks, toBlocks(d, s.Blocks)...)
 		blocks = append(blocks, s.Blocks...)
 	}
-	return slices.DeleteFunc(blocks, func(b doc.Block) bool { return b.Kind != doc.BlockCompare })
-}
-
-func firstCompare(d *doc.Document) *doc.Block {
-	if cs := compares(d); len(cs) > 0 {
-		return &cs[0]
+	if i := slices.IndexFunc(blocks, func(b doc.Block) bool { return b.Kind == doc.BlockCompare }); i >= 0 {
+		out.Options = toItems(d, blocks[i].Items)
 	}
-	return nil
-}
-
-// option 在全部 pw:compare 容器中按 ID 查找方案.
-func option(d *doc.Document, id string) *doc.Item {
-	for _, c := range compares(d) {
-		for i := range c.Items {
-			if c.Items[i].ID == id {
-				return &c.Items[i]
-			}
-		}
-	}
-	return nil
+	return out
 }

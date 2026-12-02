@@ -237,7 +237,7 @@ func TestKeepErrorMessage(t *testing.T) {
 	if connect.CodeOf(err) != connect.CodeInternal || !strings.Contains(err.Error(), "常驻进程内部错误: 磁盘已满") {
 		t.Fatalf("err = %v", err)
 	}
-	if _, err := c.Drain(context.Background(), &pairv1.DrainRequest{}); connect.CodeOf(err) != connect.CodeUnimplemented {
+	if _, err := c.ListRequests(context.Background(), &pairv1.ListRequestsRequest{}); connect.CodeOf(err) != connect.CodeUnimplemented {
 		t.Fatalf("业务错误码被改写: %v", err)
 	}
 }

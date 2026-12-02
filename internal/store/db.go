@@ -2,8 +2,6 @@ package store
 
 import (
 	"database/sql"
-	"database/sql/driver"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"time"
@@ -74,6 +72,29 @@ ALTER TABLE sessions ADD COLUMN unverified TEXT NOT NULL DEFAULT '';
 -- 一次 bind 涉及的各文档共用 bind_id; 此前每行单独编号为 'b-' || seq.
 ALTER TABLE bindings ADD COLUMN bind_id TEXT NOT NULL DEFAULT '';
 UPDATE bindings SET bind_id = 'b-' || seq;
+`, `
+DROP TABLE feedback;
+DROP TABLE bindings;
+DROP TABLE turns;
+DROP TABLE skips;
+DROP TABLE sessions;
+-- 旧事件类型已不存在; AUTOINCREMENT 保证序号继续递增, Last-Event-ID 补发不会回退.
+DELETE FROM events;
+CREATE TABLE requests (
+	seq INTEGER PRIMARY KEY AUTOINCREMENT,
+	kind TEXT NOT NULL,          -- ask | review
+	state TEXT NOT NULL,         -- pending | answered | skipped | cancelled
+	session_id TEXT NOT NULL,
+	client TEXT NOT NULL,
+	cwd TEXT NOT NULL,
+	branch TEXT NOT NULL,
+	title TEXT NOT NULL,
+	spec TEXT NOT NULL,          -- JSON: AskCard 或 ReviewSpec
+	answer TEXT NOT NULL DEFAULT 'null',
+	created_at INTEGER NOT NULL,
+	closed_at INTEGER NOT NULL DEFAULT 0
+);
+CREATE INDEX requests_open ON requests (state) WHERE state = 'pending';
 `}
 
 func migrate(tx *sql.Tx) error {
@@ -102,18 +123,6 @@ func (s *Store) tx(fn func(*sql.Tx) error) error {
 		return errors.Join(err, tx.Rollback())
 	}
 	return tx.Commit()
-}
-
-// execOne 执行应当影响一行的写操作, 未影响任何行时返回 ErrNotFound.
-func (s *Store) execOne(query string, args ...any) error {
-	res, err := s.db.Exec(query, args...)
-	if err != nil {
-		return err
-	}
-	if n, _ := res.RowsAffected(); n == 0 {
-		return ErrNotFound
-	}
-	return nil
 }
 
 // querier 是 *sql.DB 与 *sql.Tx 的公共查询能力.
@@ -153,30 +162,6 @@ func one[T any](q querier, scan func(scanner) (T, error), query string, args ...
 		return zero, ErrNotFound
 	}
 	return v, err
-}
-
-func scanInt(sc scanner) (int64, error) {
-	var n int64
-	err := sc.Scan(&n)
-	return n, err
-}
-
-func scanString(sc scanner) (string, error) {
-	var v string
-	err := sc.Scan(&v)
-	return v, err
-}
-
-// jsonCol 以 JSON 文本存取 Go 值: 作参数时 v 是值, 作 Scan 目标时 v 是指针.
-type jsonCol struct{ v any }
-
-func (j jsonCol) Value() (driver.Value, error) {
-	b, err := json.Marshal(j.v)
-	return string(b), err
-}
-
-func (j jsonCol) Scan(src any) error {
-	return json.Unmarshal([]byte(src.(string)), j.v)
 }
 
 func now() int64 { return time.Now().UnixMilli() }

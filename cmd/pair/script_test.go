@@ -38,6 +38,7 @@ func TestScript(t *testing.T) {
 				return err
 			}
 			env.Setenv("PAIR_RUNTIME_DIR", runtime)
+			env.Setenv("PAIR_NO_NOTIFY", "1")
 			env.Setenv("HOME", env.WorkDir)
 			env.Setenv("GIT_CONFIG_NOSYSTEM", "1")
 			// 关闭提交后在后台运行的 git maintenance, 它会与临时目录的清理竞争.

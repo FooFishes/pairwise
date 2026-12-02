@@ -1,0 +1,131 @@
+# 多个会话并行 ask: 各自按请求 ID 阻塞等待, 开发者在工作台的回应只唤醒对应的会话.
+# 工作台以持 Cookie 的 Connect 请求模拟.
+
+exec git init -q -b main
+pair init
+pair update discover --file in/discover.md
+pair serve
+grab PORT 'http://127\.0\.0\.1:([0-9]+)/' stdout
+grab TOKEN '\?token=([A-Z0-9]+)' stdout
+env UI=http://127.0.0.1:$PORT
+env RPC=$UI/pair.v1.PairService
+http GET $UI/?token=$TOKEN
+grab COOKIE 'Set-Cookie: ([^;]+);' stdout
+
+# 会话 s1 与 s2 先后发起 ask, 两者同时阻塞.
+stdin in/card.md
+pair ask --session s1 --timeout 30 &s1&
+poll '等待开发者回应的请求: 1' pair status
+stdin in/card-early.md
+pair ask --session s2 --timeout 30 &s2&
+poll '等待开发者回应的请求: 2' pair status
+http -H 'Cookie: '$COOKIE -H 'Content-Type: application/json' POST $RPC/ListRequests '{}'
+stdout '"id":\s*"r-1",\s*"kind":\s*"INTERACTION_KIND_ASK",\s*"state":\s*"INTERACTION_STATE_PENDING",\s*"session":\s*\{\s*"id":\s*"s1",\s*"client":\s*"cli"'
+stdout '"id":\s*"r-2",.*"session":\s*\{\s*"id":\s*"s2"'
+stdout '"title":\s*"歇业门店如何展示"'
+stdout '"defaultOption":\s*"opt-a"'
+
+# 先回应 s2 (跳过, 卡片没有默认方案即暂不决定), s1 仍在等待.
+http -H 'Cookie: '$COOKIE -H 'Content-Type: application/json' POST $RPC/Respond '{"id":"r-2","skip":true}'
+wait s2
+stdout '^请求 r-2「早期取舍」$'
+stdout '^开发者暂不决定$'
+stdout '^下一步: 不就此取舍做选择, 继续执行与它无关的工作$'
+pair status
+stdout '等待开发者回应的请求: 1'
+
+# 再回应 s1: 选方案并附备注.
+http -H 'Cookie: '$COOKIE -H 'Content-Type: application/json' POST $RPC/Respond '{"id":"r-1","pick":"opt-b","note":"先保留, 下版再议"}'
+wait s1
+stdout '^请求 r-1「歇业门店如何展示」$'
+stdout '^开发者选择方案 opt-b \(全部保留\)$'
+stdout '^备注: 先保留, 下版再议$'
+stdout '^default_option: opt-a \(发现页剔除\)$'
+stdout '^targets: discover#list$'
+stdout '^下一步: 按开发者的结论继续执行'
+! stdout '等待开发者回应的请求'
+
+# 已结束的请求不能再回应; 不合法的回应被拒绝.
+! http -H 'Cookie: '$COOKIE -H 'Content-Type: application/json' POST $RPC/Respond '{"id":"r-1","skip":true}'
+stdout '请求「r-1」已结束'
+stdin in/card.md
+pair ask --timeout 1
+! http -H 'Cookie: '$COOKIE -H 'Content-Type: application/json' POST $RPC/Respond '{"id":"r-3","pick":"opt-c"}'
+stdout '方案「opt-c」不在决策卡片中'
+
+# 自定义回复; 开发者也可以取消.
+http -H 'Cookie: '$COOKIE -H 'Content-Type: application/json' POST $RPC/Respond '{"id":"r-3","reply":"两种都不要, 改为置灰"}'
+pair wait r-3
+stdout '^开发者回复: 两种都不要, 改为置灰$'
+stdin in/card.md
+pair ask --timeout 1
+http -H 'Cookie: '$COOKIE -H 'Content-Type: application/json' POST $RPC/Respond '{"id":"r-4","cancel":true}'
+pair wait r-4
+stdout '^请求 r-4「歇业门店如何展示」已取消, 未得到开发者回应$'
+stdout '^下一步: 如实告知开发者该请求未得到回应, 不要自行假定结论$'
+
+# 卡片校验: 缺少方案对比容器或默认方案不在其中时拒绝, 退出码 2.
+stdin in/card-bad.md
+exitcode 2 pair ask
+stderr '^决策卡片未通过校验, 未提交:$'
+stderr '^- 正文第 1 行: 决策卡片缺少 pw:compare 方案对比容器$'
+stderr '^  修复操作: 用 `<!-- pw:compare id="options" -->`'
+stdin in/card-bad-default.md
+exitcode 2 pair ask
+stderr 'default_option「opt-z」不是 pw:compare 中的方案'
+
+-- .gitignore --
+.tmp/
+-- in/discover.md --
+---
+id: discover
+scope:
+  - "src/discover/**"
+---
+
+# 发现页
+
+## 列表 <!-- #list -->
+
+列表正文.
+-- in/card.md --
+---
+title: 歇业门店如何展示
+targets: [discover#list]
+default_option: opt-a
+---
+歇业门店在 @discover#list 中的处理.
+
+<!-- pw:compare id="options" -->
+#### 发现页剔除 <!-- #opt-a -->
+从列表剔除.
+#### 全部保留 <!-- #opt-b -->
+保留并置灰.
+<!-- /pw:compare -->
+-- in/card-early.md --
+---
+title: 早期取舍
+---
+还没有模块文档时的取舍.
+
+<!-- pw:compare id="options" -->
+#### 方案 A <!-- #a -->
+甲.
+#### 方案 B <!-- #b -->
+乙.
+<!-- /pw:compare -->
+-- in/card-bad.md --
+---
+title: 缺对比
+default_option: opt-z
+---
+只有正文.
+-- in/card-bad-default.md --
+---
+title: 默认方案不存在
+default_option: opt-z
+---
+<!-- pw:compare id="options" -->
+#### 方案 A <!-- #a -->
+甲.
+<!-- /pw:compare -->

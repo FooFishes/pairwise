@@ -110,23 +110,6 @@ id: meal
 
 先看 @discover#list, 再看 @pick-shop#list.
 `
-	closedShop = `---
-id: closed-shop
-targets:
-  - discover#list
-  - pick-shop#list
-default_option: opt-a
----
-
-# 歇业店铺如何展示
-
-<!-- pw:compare id="options" -->
-#### 方案 A <!-- #opt-a -->
-发现页剔除, 选店保留
-#### 方案 B <!-- #opt-b -->
-全部保留
-<!-- /pw:compare -->
-`
 )
 
 func TestRun(t *testing.T) {
@@ -134,7 +117,7 @@ func TestRun(t *testing.T) {
 		".pair/modules/discover.md":      discover,
 		".pair/modules/pick-shop.md":     pickShop,
 		".pair/flows/meal.md":            meal,
-		".pair/decisions/closed-shop.md": closedShop,
+		".pair/decisions/closed-shop.md": "---\nid: other\n---\n", // 旧版目录不加载也不校验
 	}
 	tests := []struct {
 		name   string
@@ -143,33 +126,15 @@ func TestRun(t *testing.T) {
 		want   []string
 	}{
 		{"全部合法", nil, false, nil},
-		{"strict 报告未决问题", nil, true, []string{".pair/decisions/closed-shop.md:pending-decision"}},
+		{"骨架模块没有区块", map[string]string{
+			".pair/modules/skeleton.md": "---\nid: skeleton\nscope: [\"src/skeleton/**\"]\n---\n\n# 骨架\n\n待补齐.\n",
+		}, false, nil},
 		{"引用不可解析", map[string]string{
 			".pair/flows/meal.md": "---\nid: meal\n---\n\n## 步骤 <!-- #steps -->\n" +
 				"@nope#x @discover#missing @discover#states/night @discover#list/day @closed-shop#options\n",
 		}, false, []string{
 			".pair/flows/meal.md:unresolved-ref", ".pair/flows/meal.md:unresolved-ref", ".pair/flows/meal.md:unresolved-ref",
 			".pair/flows/meal.md:unresolved-ref", ".pair/flows/meal.md:unresolved-ref",
-		}},
-		{"问题缺 default_option", map[string]string{
-			".pair/decisions/closed-shop.md": strings.Replace(closedShop, "default_option: opt-a\n", "", 1),
-		}, false, []string{".pair/decisions/closed-shop.md:missing-default-option"}},
-		{"default_option 不是方案", map[string]string{
-			".pair/decisions/closed-shop.md": strings.Replace(closedShop, "opt-a\n---", "opt-c\n---", 1),
-		}, false, []string{".pair/decisions/closed-shop.md:invalid-default-option"}},
-		{"问题缺对比容器且目标不可解析", map[string]string{
-			".pair/decisions/closed-shop.md": "---\nid: closed-shop\ntargets: [\"discover#nope\", \"bad target\"]\ndefault_option: opt-a\n---\n\n正文\n",
-		}, false, []string{
-			".pair/decisions/closed-shop.md:missing-compare",
-			".pair/decisions/closed-shop.md:unresolved-target",
-			".pair/decisions/closed-shop.md:invalid-target",
-		}},
-		{"问题目标须是 ## 区块的规范路径", map[string]string{
-			".pair/decisions/closed-shop.md": strings.Replace(closedShop, "  - pick-shop#list\n",
-				"  - pick-shop\n  - \"@pick-shop#list\"\n  - discover#states\n  - discover#states/day\n", 1),
-		}, false, []string{
-			".pair/decisions/closed-shop.md:invalid-target", ".pair/decisions/closed-shop.md:invalid-target",
-			".pair/decisions/closed-shop.md:invalid-target", ".pair/decisions/closed-shop.md:invalid-target",
 		}},
 		{"id 与文件名不一致", map[string]string{
 			".pair/modules/discover.md": strings.Replace(discover, "id: discover", "id: discovery", 1),
@@ -228,6 +193,50 @@ func TestRunStrictPromotesWarnings(t *testing.T) {
 	}
 }
 
+func TestCard(t *testing.T) {
+	r, _ := newRepo(t, map[string]string{
+		".pair/modules/discover.md":  discover,
+		".pair/modules/pick-shop.md": pickShop,
+	})
+	ix := load(t, r)
+	const body = "# 歇业店铺如何展示\n\n影响 @discover#list.\n\n<!-- pw:compare id=\"options\" -->\n#### 方案 A <!-- #opt-a -->\n剔除\n#### 方案 B <!-- #opt-b -->\n保留\n<!-- /pw:compare -->\n"
+	tests := []struct {
+		name          string
+		body          string
+		targets       []string
+		defaultOption string
+		want          []string
+	}{
+		{"targets 与默认方案都可省略", body, nil, "", nil},
+		{"全部合法", body, []string{"discover#list", "pick-shop#list"}, "opt-b", nil},
+		{"默认方案不是方案", body, nil, "opt-c", []string{"invalid-default-option"}},
+		{"缺对比容器且引用与目标不可解析", "影响 @discover#nope.\n", []string{"discover#nope", "bad target"}, "", []string{
+			"unresolved-ref", "unresolved-target", "invalid-target", "missing-compare",
+		}},
+		{"目标须是 ## 区块的规范路径", body, []string{"pick-shop", "@pick-shop#list", "discover#states", "discover#states/day"}, "", []string{
+			"invalid-target", "invalid-target", "invalid-target", "invalid-target",
+		}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			d, err := doc.Parse([]byte(tt.body), 0)
+			if err != nil {
+				t.Fatal(err)
+			}
+			var got []string
+			for _, dg := range Card(ix, d, tt.targets, tt.defaultOption) {
+				got = append(got, dg.Code)
+				if dg.Fix == "" {
+					t.Errorf("诊断缺少修复指引: %+v", dg)
+				}
+			}
+			if !slices.Equal(got, tt.want) {
+				t.Errorf("Card = %q, want %q", got, tt.want)
+			}
+		})
+	}
+}
+
 func TestDiff(t *testing.T) {
 	ctx := context.Background()
 	r, git := newRepo(t, map[string]string{
@@ -251,7 +260,7 @@ func TestDiff(t *testing.T) {
 	})
 	git("add", ".")
 	ix := load(t, r)
-	res, err := Diff(ctx, r, ix, DiffOptions{Message: "调整发现页\n"})
+	res, err := Diff(ctx, r, ix, DiffOptions{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -259,36 +268,22 @@ func TestDiff(t *testing.T) {
 		t.Errorf("Changed = %q, want %q", res.Changed, want)
 	}
 	if len(res.Missing) != 1 || res.Missing[0].DocID != "discover" || res.Missing[0].Path != ".pair/modules/discover.md" ||
-		!slices.Equal(res.Missing[0].Files, []string{"src/discover/a.go"}) || res.OK() {
+		!slices.Equal(res.Missing[0].Files, []string{"src/discover/a.go"}) {
 		t.Errorf("暂存区模式 = %+v, want discover 漏更新", res)
-	}
-	res, err = Diff(ctx, r, ix, DiffOptions{Message: "调整发现页\n\nPair-Skip: 只调样式\n"})
-	if err != nil {
-		t.Fatal(err)
-	}
-	if !slices.Equal(res.SkipReasons, []string{"只调样式"}) || !res.OK() {
-		t.Errorf("Pair-Skip 应放行: %+v", res)
 	}
 	git("commit", "-q", "-m", "chore")
 
-	// 区间模式: 分支上第一个提交漏改文档, 第二个提交带 Pair-Skip trailer.
+	// 区间模式: 分支上的两个提交都漏改文档.
 	git("checkout", "-q", "-b", "feat")
 	writeFiles(t, root, map[string]string{"src/discover/a.go": "package discover // 再改"})
 	git("commit", "-q", "-am", "fix")
-	res, err = Diff(ctx, r, ix, DiffOptions{BaseRef: "main"})
-	if err != nil {
-		t.Fatal(err)
-	}
-	if len(res.Missing) != 1 || res.Missing[0].DocID != "discover" || len(res.SkipReasons) != 0 || res.OK() {
-		t.Errorf("区间模式 = %+v, want discover 漏更新", res)
-	}
 	writeFiles(t, root, map[string]string{"src/shop/b.go": "package shop // 再改"})
-	git("commit", "-q", "-am", "refactor", "-m", "Pair-Skip: 内部重构")
+	git("commit", "-q", "-am", "refactor")
 	res, err = Diff(ctx, r, ix, DiffOptions{BaseRef: "main"})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(res.Missing) != 2 || !slices.Equal(res.SkipReasons, []string{"内部重构"}) || !res.OK() {
-		t.Errorf("区间内的 Pair-Skip 应放行: %+v", res)
+	if len(res.Missing) != 2 || res.Missing[0].DocID != "discover" || res.Missing[1].DocID != "pick-shop" {
+		t.Errorf("区间模式 = %+v, want discover 与 pick-shop 漏更新", res)
 	}
 }

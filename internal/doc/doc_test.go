@@ -22,9 +22,6 @@ sections:
         text: "三个分类共用同一排序状态，切换分类不重置"
       - id: no-mealtime
         text: "按非推荐排序请求列表时不传饭点过滤参数"
-    retracted:
-      - id: auto-reset-tab
-        text: "切走页面再返回时自动重置回第一个分类"
 ---
 `
 
@@ -101,17 +98,17 @@ func TestDocumentLayout(t *testing.T) {
 	if got := string(d.Text(tabs.Body)); got != "### 浮层交互\n内容\n" {
 		t.Errorf("tabs body = %q", got)
 	}
-	if tabs.Line != 28 {
+	if tabs.Line != 25 {
 		t.Errorf("tabs line = %d", tabs.Line)
 	}
 	if !slices.Equal(d.Front.SectionOrder, []string{"stage", "tabs"}) || len(d.Meta("tabs").Assumptions) != 2 {
 		t.Errorf("front = %+v", d.Front)
 	}
-	if d.Status(tabs) != StatusChanged {
+	if d.Status(tabs) != StatusPending || d.Meta("tabs").ConfirmedHash == "" {
 		t.Errorf("status = %v", d.Status(tabs))
 	}
 	d.Front.Sections["tabs"].ConfirmedHash = tabs.Hash
-	if d.Status(tabs) != StatusConfirmed || d.Status(&Section{ID: "none"}) != StatusUnconfirmed {
+	if d.Status(tabs) != StatusConfirmed || d.Status(&Section{ID: "none"}) != StatusPending {
 		t.Error("status after confirm")
 	}
 	if got := Assemble(d.Raw[:d.FrontEnd], d.Text(d.Preamble), d.Text(d.Section("stage").Span), d.Text(tabs.Span)); string(got) != raw {
@@ -296,8 +293,8 @@ func TestSetMeta(t *testing.T) {
 		t.Fatal(err)
 	}
 	f.SetMeta("tabs", &SectionMeta{ConfirmedHash: "123456789012", Assumptions: []Assumption{{"x", "旧"}, {"y", "新"}}})
-	f.SetMeta("list", &SectionMeta{Retracted: []Assumption{{"z", "撤回"}}})
-	want := "---\nid: discover # 模块 ID\n# 关联源码\nscope:\n  - a/**\nsections:\n  stage:\n    # 已确认\n    confirmed_hash: \"a84f21c09e12\"\n  tabs:\n    confirmed_hash: \"123456789012\"\n    assumptions:\n      - id: x\n        text: 旧\n      - id: y\n        text: \"新\"\n  list:\n    retracted:\n      - id: z\n        text: \"撤回\"\nowner: me\n---\n"
+	f.SetMeta("list", &SectionMeta{Assumptions: []Assumption{{"z", "新增"}}})
+	want := "---\nid: discover # 模块 ID\n# 关联源码\nscope:\n  - a/**\nsections:\n  stage:\n    # 已确认\n    confirmed_hash: \"a84f21c09e12\"\n  tabs:\n    confirmed_hash: \"123456789012\"\n    assumptions:\n      - id: x\n        text: 旧\n      - id: y\n        text: \"新\"\n  list:\n    assumptions:\n      - id: z\n        text: \"新增\"\nowner: me\n---\n"
 	if got := string(f.Encode()); got != want {
 		t.Errorf("encode =\n%s\nwant\n%s", got, want)
 	}

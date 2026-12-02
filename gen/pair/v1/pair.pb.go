@@ -27,7 +27,6 @@ const (
 	DocKind_DOC_KIND_UNSPECIFIED DocKind = 0
 	DocKind_DOC_KIND_MODULE      DocKind = 1
 	DocKind_DOC_KIND_FLOW        DocKind = 2
-	DocKind_DOC_KIND_DECISION    DocKind = 3
 )
 
 // Enum value maps for DocKind.
@@ -36,13 +35,11 @@ var (
 		0: "DOC_KIND_UNSPECIFIED",
 		1: "DOC_KIND_MODULE",
 		2: "DOC_KIND_FLOW",
-		3: "DOC_KIND_DECISION",
 	}
 	DocKind_value = map[string]int32{
 		"DOC_KIND_UNSPECIFIED": 0,
 		"DOC_KIND_MODULE":      1,
 		"DOC_KIND_FLOW":        2,
-		"DOC_KIND_DECISION":    3,
 	}
 )
 
@@ -77,27 +74,23 @@ type SectionStatus int32
 
 const (
 	SectionStatus_SECTION_STATUS_UNSPECIFIED SectionStatus = 0
-	// 无 confirmed_hash.
-	SectionStatus_SECTION_STATUS_UNCONFIRMED SectionStatus = 1
-	// confirmed_hash 与当前哈希一致.
+	// 待核对: 没有 confirmed_hash, 或确认后又被改动.
+	SectionStatus_SECTION_STATUS_PENDING SectionStatus = 1
+	// 已确认: confirmed_hash 与当前哈希一致.
 	SectionStatus_SECTION_STATUS_CONFIRMED SectionStatus = 2
-	// 已确认区块含未审阅改动.
-	SectionStatus_SECTION_STATUS_CHANGED SectionStatus = 3
 )
 
 // Enum value maps for SectionStatus.
 var (
 	SectionStatus_name = map[int32]string{
 		0: "SECTION_STATUS_UNSPECIFIED",
-		1: "SECTION_STATUS_UNCONFIRMED",
+		1: "SECTION_STATUS_PENDING",
 		2: "SECTION_STATUS_CONFIRMED",
-		3: "SECTION_STATUS_CHANGED",
 	}
 	SectionStatus_value = map[string]int32{
 		"SECTION_STATUS_UNSPECIFIED": 0,
-		"SECTION_STATUS_UNCONFIRMED": 1,
+		"SECTION_STATUS_PENDING":     1,
 		"SECTION_STATUS_CONFIRMED":   2,
-		"SECTION_STATUS_CHANGED":     3,
 	}
 )
 
@@ -238,107 +231,112 @@ func (Severity) EnumDescriptor() ([]byte, []int) {
 	return file_pair_v1_pair_proto_rawDescGZIP(), []int{3}
 }
 
-type FeedbackKind int32
+type InteractionKind int32
 
 const (
-	FeedbackKind_FEEDBACK_KIND_UNSPECIFIED FeedbackKind = 0
-	FeedbackKind_FEEDBACK_KIND_DECISION    FeedbackKind = 1
-	FeedbackKind_FEEDBACK_KIND_NOTE        FeedbackKind = 2
+	InteractionKind_INTERACTION_KIND_UNSPECIFIED InteractionKind = 0
+	// 决策拍板.
+	InteractionKind_INTERACTION_KIND_ASK InteractionKind = 1
+	// 文档过目.
+	InteractionKind_INTERACTION_KIND_REVIEW InteractionKind = 2
 )
 
-// Enum value maps for FeedbackKind.
+// Enum value maps for InteractionKind.
 var (
-	FeedbackKind_name = map[int32]string{
-		0: "FEEDBACK_KIND_UNSPECIFIED",
-		1: "FEEDBACK_KIND_DECISION",
-		2: "FEEDBACK_KIND_NOTE",
+	InteractionKind_name = map[int32]string{
+		0: "INTERACTION_KIND_UNSPECIFIED",
+		1: "INTERACTION_KIND_ASK",
+		2: "INTERACTION_KIND_REVIEW",
 	}
-	FeedbackKind_value = map[string]int32{
-		"FEEDBACK_KIND_UNSPECIFIED": 0,
-		"FEEDBACK_KIND_DECISION":    1,
-		"FEEDBACK_KIND_NOTE":        2,
+	InteractionKind_value = map[string]int32{
+		"INTERACTION_KIND_UNSPECIFIED": 0,
+		"INTERACTION_KIND_ASK":         1,
+		"INTERACTION_KIND_REVIEW":      2,
 	}
 )
 
-func (x FeedbackKind) Enum() *FeedbackKind {
-	p := new(FeedbackKind)
+func (x InteractionKind) Enum() *InteractionKind {
+	p := new(InteractionKind)
 	*p = x
 	return p
 }
 
-func (x FeedbackKind) String() string {
+func (x InteractionKind) String() string {
 	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
 }
 
-func (FeedbackKind) Descriptor() protoreflect.EnumDescriptor {
+func (InteractionKind) Descriptor() protoreflect.EnumDescriptor {
 	return file_pair_v1_pair_proto_enumTypes[4].Descriptor()
 }
 
-func (FeedbackKind) Type() protoreflect.EnumType {
+func (InteractionKind) Type() protoreflect.EnumType {
 	return &file_pair_v1_pair_proto_enumTypes[4]
 }
 
-func (x FeedbackKind) Number() protoreflect.EnumNumber {
+func (x InteractionKind) Number() protoreflect.EnumNumber {
 	return protoreflect.EnumNumber(x)
 }
 
-// Deprecated: Use FeedbackKind.Descriptor instead.
-func (FeedbackKind) EnumDescriptor() ([]byte, []int) {
+// Deprecated: Use InteractionKind.Descriptor instead.
+func (InteractionKind) EnumDescriptor() ([]byte, []int) {
 	return file_pair_v1_pair_proto_rawDescGZIP(), []int{4}
 }
 
-type FeedbackState int32
+type InteractionState int32
 
 const (
-	FeedbackState_FEEDBACK_STATE_UNSPECIFIED FeedbackState = 0
-	FeedbackState_FEEDBACK_STATE_STAGED      FeedbackState = 1
-	FeedbackState_FEEDBACK_STATE_TRIGGERED   FeedbackState = 2
-	FeedbackState_FEEDBACK_STATE_DRAINED     FeedbackState = 3
-	FeedbackState_FEEDBACK_STATE_RESOLVED    FeedbackState = 4
+	InteractionState_INTERACTION_STATE_UNSPECIFIED InteractionState = 0
+	InteractionState_INTERACTION_STATE_PENDING     InteractionState = 1
+	// 开发者选了方案、写了自定义回复, 或过目点了「通过 / 继续」.
+	InteractionState_INTERACTION_STATE_ANSWERED InteractionState = 2
+	// 仅 ask: 按默认 / 暂不决定.
+	InteractionState_INTERACTION_STATE_SKIPPED InteractionState = 3
+	// 宿主取消等待、MCP 连接断开或开发者取消.
+	InteractionState_INTERACTION_STATE_CANCELLED InteractionState = 4
 )
 
-// Enum value maps for FeedbackState.
+// Enum value maps for InteractionState.
 var (
-	FeedbackState_name = map[int32]string{
-		0: "FEEDBACK_STATE_UNSPECIFIED",
-		1: "FEEDBACK_STATE_STAGED",
-		2: "FEEDBACK_STATE_TRIGGERED",
-		3: "FEEDBACK_STATE_DRAINED",
-		4: "FEEDBACK_STATE_RESOLVED",
+	InteractionState_name = map[int32]string{
+		0: "INTERACTION_STATE_UNSPECIFIED",
+		1: "INTERACTION_STATE_PENDING",
+		2: "INTERACTION_STATE_ANSWERED",
+		3: "INTERACTION_STATE_SKIPPED",
+		4: "INTERACTION_STATE_CANCELLED",
 	}
-	FeedbackState_value = map[string]int32{
-		"FEEDBACK_STATE_UNSPECIFIED": 0,
-		"FEEDBACK_STATE_STAGED":      1,
-		"FEEDBACK_STATE_TRIGGERED":   2,
-		"FEEDBACK_STATE_DRAINED":     3,
-		"FEEDBACK_STATE_RESOLVED":    4,
+	InteractionState_value = map[string]int32{
+		"INTERACTION_STATE_UNSPECIFIED": 0,
+		"INTERACTION_STATE_PENDING":     1,
+		"INTERACTION_STATE_ANSWERED":    2,
+		"INTERACTION_STATE_SKIPPED":     3,
+		"INTERACTION_STATE_CANCELLED":   4,
 	}
 )
 
-func (x FeedbackState) Enum() *FeedbackState {
-	p := new(FeedbackState)
+func (x InteractionState) Enum() *InteractionState {
+	p := new(InteractionState)
 	*p = x
 	return p
 }
 
-func (x FeedbackState) String() string {
+func (x InteractionState) String() string {
 	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
 }
 
-func (FeedbackState) Descriptor() protoreflect.EnumDescriptor {
+func (InteractionState) Descriptor() protoreflect.EnumDescriptor {
 	return file_pair_v1_pair_proto_enumTypes[5].Descriptor()
 }
 
-func (FeedbackState) Type() protoreflect.EnumType {
+func (InteractionState) Type() protoreflect.EnumType {
 	return &file_pair_v1_pair_proto_enumTypes[5]
 }
 
-func (x FeedbackState) Number() protoreflect.EnumNumber {
+func (x InteractionState) Number() protoreflect.EnumNumber {
 	return protoreflect.EnumNumber(x)
 }
 
-// Deprecated: Use FeedbackState.Descriptor instead.
-func (FeedbackState) EnumDescriptor() ([]byte, []int) {
+// Deprecated: Use InteractionState.Descriptor instead.
+func (InteractionState) EnumDescriptor() ([]byte, []int) {
 	return file_pair_v1_pair_proto_rawDescGZIP(), []int{5}
 }
 
@@ -621,13 +619,12 @@ type Section struct {
 	ConfirmedHash string                 `protobuf:"bytes,4,opt,name=confirmed_hash,json=confirmedHash,proto3" json:"confirmed_hash,omitempty"`
 	Status        SectionStatus          `protobuf:"varint,5,opt,name=status,proto3,enum=pair.v1.SectionStatus" json:"status,omitempty"`
 	Assumptions   []*Assumption          `protobuf:"bytes,6,rep,name=assumptions,proto3" json:"assumptions,omitempty"`
-	Retracted     []*Assumption          `protobuf:"bytes,7,rep,name=retracted,proto3" json:"retracted,omitempty"`
 	// 不含标题行的正文.
-	Markdown string   `protobuf:"bytes,8,opt,name=markdown,proto3" json:"markdown,omitempty"`
-	Blocks   []*Block `protobuf:"bytes,9,rep,name=blocks,proto3" json:"blocks,omitempty"`
+	Markdown string   `protobuf:"bytes,7,opt,name=markdown,proto3" json:"markdown,omitempty"`
+	Blocks   []*Block `protobuf:"bytes,8,rep,name=blocks,proto3" json:"blocks,omitempty"`
 	// 正文中的 @doc#sec 引用.
-	Refs          []string `protobuf:"bytes,10,rep,name=refs,proto3" json:"refs,omitempty"`
-	Line          int32    `protobuf:"varint,11,opt,name=line,proto3" json:"line,omitempty"`
+	Refs          []string `protobuf:"bytes,9,rep,name=refs,proto3" json:"refs,omitempty"`
+	Line          int32    `protobuf:"varint,10,opt,name=line,proto3" json:"line,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -700,13 +697,6 @@ func (x *Section) GetStatus() SectionStatus {
 func (x *Section) GetAssumptions() []*Assumption {
 	if x != nil {
 		return x.Assumptions
-	}
-	return nil
-}
-
-func (x *Section) GetRetracted() []*Assumption {
-	if x != nil {
-		return x.Retracted
 	}
 	return nil
 }
@@ -825,19 +815,18 @@ func (x *Diagnostic) GetFix() string {
 }
 
 type DocSummary struct {
-	state            protoimpl.MessageState `protogen:"open.v1"`
-	Id               string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
-	Kind             DocKind                `protobuf:"varint,2,opt,name=kind,proto3,enum=pair.v1.DocKind" json:"kind,omitempty"`
-	Path             string                 `protobuf:"bytes,3,opt,name=path,proto3" json:"path,omitempty"`
-	Title            string                 `protobuf:"bytes,4,opt,name=title,proto3" json:"title,omitempty"`
-	SectionCount     int32                  `protobuf:"varint,5,opt,name=section_count,json=sectionCount,proto3" json:"section_count,omitempty"`
-	UnconfirmedCount int32                  `protobuf:"varint,6,opt,name=unconfirmed_count,json=unconfirmedCount,proto3" json:"unconfirmed_count,omitempty"`
-	ChangedCount     int32                  `protobuf:"varint,7,opt,name=changed_count,json=changedCount,proto3" json:"changed_count,omitempty"`
-	AssumptionCount  int32                  `protobuf:"varint,8,opt,name=assumption_count,json=assumptionCount,proto3" json:"assumption_count,omitempty"`
-	RetractedCount   int32                  `protobuf:"varint,9,opt,name=retracted_count,json=retractedCount,proto3" json:"retracted_count,omitempty"`
-	WorkaroundCount  int32                  `protobuf:"varint,10,opt,name=workaround_count,json=workaroundCount,proto3" json:"workaround_count,omitempty"`
-	unknownFields    protoimpl.UnknownFields
-	sizeCache        protoimpl.SizeCache
+	state        protoimpl.MessageState `protogen:"open.v1"`
+	Id           string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	Kind         DocKind                `protobuf:"varint,2,opt,name=kind,proto3,enum=pair.v1.DocKind" json:"kind,omitempty"`
+	Path         string                 `protobuf:"bytes,3,opt,name=path,proto3" json:"path,omitempty"`
+	Title        string                 `protobuf:"bytes,4,opt,name=title,proto3" json:"title,omitempty"`
+	SectionCount int32                  `protobuf:"varint,5,opt,name=section_count,json=sectionCount,proto3" json:"section_count,omitempty"`
+	// 待核对区块数.
+	PendingCount    int32 `protobuf:"varint,6,opt,name=pending_count,json=pendingCount,proto3" json:"pending_count,omitempty"`
+	AssumptionCount int32 `protobuf:"varint,7,opt,name=assumption_count,json=assumptionCount,proto3" json:"assumption_count,omitempty"`
+	WorkaroundCount int32 `protobuf:"varint,8,opt,name=workaround_count,json=workaroundCount,proto3" json:"workaround_count,omitempty"`
+	unknownFields   protoimpl.UnknownFields
+	sizeCache       protoimpl.SizeCache
 }
 
 func (x *DocSummary) Reset() {
@@ -905,16 +894,9 @@ func (x *DocSummary) GetSectionCount() int32 {
 	return 0
 }
 
-func (x *DocSummary) GetUnconfirmedCount() int32 {
+func (x *DocSummary) GetPendingCount() int32 {
 	if x != nil {
-		return x.UnconfirmedCount
-	}
-	return 0
-}
-
-func (x *DocSummary) GetChangedCount() int32 {
-	if x != nil {
-		return x.ChangedCount
+		return x.PendingCount
 	}
 	return 0
 }
@@ -926,149 +908,11 @@ func (x *DocSummary) GetAssumptionCount() int32 {
 	return 0
 }
 
-func (x *DocSummary) GetRetractedCount() int32 {
-	if x != nil {
-		return x.RetractedCount
-	}
-	return 0
-}
-
 func (x *DocSummary) GetWorkaroundCount() int32 {
 	if x != nil {
 		return x.WorkaroundCount
 	}
 	return 0
-}
-
-// TargetProgress 是待确认问题某个 target 的闭环进度.
-type TargetProgress struct {
-	state  protoimpl.MessageState `protogen:"open.v1"`
-	Target string                 `protobuf:"bytes,1,opt,name=target,proto3" json:"target,omitempty"`
-	// pending | updated | no_change
-	Status        string `protobuf:"bytes,2,opt,name=status,proto3" json:"status,omitempty"`
-	Reason        string `protobuf:"bytes,3,opt,name=reason,proto3" json:"reason,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *TargetProgress) Reset() {
-	*x = TargetProgress{}
-	mi := &file_pair_v1_pair_proto_msgTypes[7]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *TargetProgress) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*TargetProgress) ProtoMessage() {}
-
-func (x *TargetProgress) ProtoReflect() protoreflect.Message {
-	mi := &file_pair_v1_pair_proto_msgTypes[7]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use TargetProgress.ProtoReflect.Descriptor instead.
-func (*TargetProgress) Descriptor() ([]byte, []int) {
-	return file_pair_v1_pair_proto_rawDescGZIP(), []int{7}
-}
-
-func (x *TargetProgress) GetTarget() string {
-	if x != nil {
-		return x.Target
-	}
-	return ""
-}
-
-func (x *TargetProgress) GetStatus() string {
-	if x != nil {
-		return x.Status
-	}
-	return ""
-}
-
-func (x *TargetProgress) GetReason() string {
-	if x != nil {
-		return x.Reason
-	}
-	return ""
-}
-
-type Decision struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Targets       []string               `protobuf:"bytes,1,rep,name=targets,proto3" json:"targets,omitempty"`
-	DefaultOption string                 `protobuf:"bytes,2,opt,name=default_option,json=defaultOption,proto3" json:"default_option,omitempty"`
-	// 首个 pw:compare 容器的方案.
-	Options       []*BlockItem      `protobuf:"bytes,3,rep,name=options,proto3" json:"options,omitempty"`
-	Progress      []*TargetProgress `protobuf:"bytes,4,rep,name=progress,proto3" json:"progress,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *Decision) Reset() {
-	*x = Decision{}
-	mi := &file_pair_v1_pair_proto_msgTypes[8]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *Decision) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*Decision) ProtoMessage() {}
-
-func (x *Decision) ProtoReflect() protoreflect.Message {
-	mi := &file_pair_v1_pair_proto_msgTypes[8]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use Decision.ProtoReflect.Descriptor instead.
-func (*Decision) Descriptor() ([]byte, []int) {
-	return file_pair_v1_pair_proto_rawDescGZIP(), []int{8}
-}
-
-func (x *Decision) GetTargets() []string {
-	if x != nil {
-		return x.Targets
-	}
-	return nil
-}
-
-func (x *Decision) GetDefaultOption() string {
-	if x != nil {
-		return x.DefaultOption
-	}
-	return ""
-}
-
-func (x *Decision) GetOptions() []*BlockItem {
-	if x != nil {
-		return x.Options
-	}
-	return nil
-}
-
-func (x *Decision) GetProgress() []*TargetProgress {
-	if x != nil {
-		return x.Progress
-	}
-	return nil
 }
 
 type Doc struct {
@@ -1085,16 +929,15 @@ type Doc struct {
 	Sections         []*Section `protobuf:"bytes,9,rep,name=sections,proto3" json:"sections,omitempty"`
 	// flow 正文引用推导出的关联文档.
 	Refs          []string      `protobuf:"bytes,10,rep,name=refs,proto3" json:"refs,omitempty"`
-	Decision      *Decision     `protobuf:"bytes,11,opt,name=decision,proto3" json:"decision,omitempty"`
-	Diagnostics   []*Diagnostic `protobuf:"bytes,12,rep,name=diagnostics,proto3" json:"diagnostics,omitempty"`
-	Raw           string        `protobuf:"bytes,13,opt,name=raw,proto3" json:"raw,omitempty"`
+	Diagnostics   []*Diagnostic `protobuf:"bytes,11,rep,name=diagnostics,proto3" json:"diagnostics,omitempty"`
+	Raw           string        `protobuf:"bytes,12,opt,name=raw,proto3" json:"raw,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
 func (x *Doc) Reset() {
 	*x = Doc{}
-	mi := &file_pair_v1_pair_proto_msgTypes[9]
+	mi := &file_pair_v1_pair_proto_msgTypes[7]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1106,7 +949,7 @@ func (x *Doc) String() string {
 func (*Doc) ProtoMessage() {}
 
 func (x *Doc) ProtoReflect() protoreflect.Message {
-	mi := &file_pair_v1_pair_proto_msgTypes[9]
+	mi := &file_pair_v1_pair_proto_msgTypes[7]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1119,7 +962,7 @@ func (x *Doc) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Doc.ProtoReflect.Descriptor instead.
 func (*Doc) Descriptor() ([]byte, []int) {
-	return file_pair_v1_pair_proto_rawDescGZIP(), []int{9}
+	return file_pair_v1_pair_proto_rawDescGZIP(), []int{7}
 }
 
 func (x *Doc) GetId() string {
@@ -1192,13 +1035,6 @@ func (x *Doc) GetRefs() []string {
 	return nil
 }
 
-func (x *Doc) GetDecision() *Decision {
-	if x != nil {
-		return x.Decision
-	}
-	return nil
-}
-
 func (x *Doc) GetDiagnostics() []*Diagnostic {
 	if x != nil {
 		return x.Diagnostics
@@ -1213,49 +1049,149 @@ func (x *Doc) GetRaw() string {
 	return ""
 }
 
-type Feedback struct {
-	state protoimpl.MessageState `protogen:"open.v1"`
-	// decision ID 或 fb-<n>.
-	Id     string        `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
-	Kind   FeedbackKind  `protobuf:"varint,2,opt,name=kind,proto3,enum=pair.v1.FeedbackKind" json:"kind,omitempty"`
-	State  FeedbackState `protobuf:"varint,3,opt,name=state,proto3,enum=pair.v1.FeedbackState" json:"state,omitempty"`
-	Branch string        `protobuf:"bytes,4,opt,name=branch,proto3" json:"branch,omitempty"`
-	// DECISION: 所选方案及其标题.
-	Pick      string `protobuf:"bytes,5,opt,name=pick,proto3" json:"pick,omitempty"`
-	PickTitle string `protobuf:"bytes,6,opt,name=pick_title,json=pickTitle,proto3" json:"pick_title,omitempty"`
-	// 附带的说明.
-	Note string `protobuf:"bytes,7,opt,name=note,proto3" json:"note,omitempty"`
-	// NOTE: 目标区块 doc#sec 与可选的假设.
-	Target         string `protobuf:"bytes,8,opt,name=target,proto3" json:"target,omitempty"`
-	AssumptionId   string `protobuf:"bytes,9,opt,name=assumption_id,json=assumptionId,proto3" json:"assumption_id,omitempty"`
-	AssumptionText string `protobuf:"bytes,10,opt,name=assumption_text,json=assumptionText,proto3" json:"assumption_text,omitempty"`
-	// DECISION: 受影响目标与闭环进度.
-	Targets       []string          `protobuf:"bytes,11,rep,name=targets,proto3" json:"targets,omitempty"`
-	Progress      []*TargetProgress `protobuf:"bytes,12,rep,name=progress,proto3" json:"progress,omitempty"`
-	Steer         bool              `protobuf:"varint,13,opt,name=steer,proto3" json:"steer,omitempty"`
-	DrainedBy     string            `protobuf:"bytes,14,opt,name=drained_by,json=drainedBy,proto3" json:"drained_by,omitempty"`
-	CreatedAt     int64             `protobuf:"varint,15,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty"`
-	TriggeredAt   int64             `protobuf:"varint,16,opt,name=triggered_at,json=triggeredAt,proto3" json:"triggered_at,omitempty"`
-	DrainedAt     int64             `protobuf:"varint,17,opt,name=drained_at,json=drainedAt,proto3" json:"drained_at,omitempty"`
-	ResolvedAt    int64             `protobuf:"varint,18,opt,name=resolved_at,json=resolvedAt,proto3" json:"resolved_at,omitempty"`
+// DocBase 是某个文档的整文件 base 哈希.
+type DocBase struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	DocId         string                 `protobuf:"bytes,1,opt,name=doc_id,json=docId,proto3" json:"doc_id,omitempty"`
+	Base          string                 `protobuf:"bytes,2,opt,name=base,proto3" json:"base,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
-func (x *Feedback) Reset() {
-	*x = Feedback{}
+func (x *DocBase) Reset() {
+	*x = DocBase{}
+	mi := &file_pair_v1_pair_proto_msgTypes[8]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *DocBase) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*DocBase) ProtoMessage() {}
+
+func (x *DocBase) ProtoReflect() protoreflect.Message {
+	mi := &file_pair_v1_pair_proto_msgTypes[8]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use DocBase.ProtoReflect.Descriptor instead.
+func (*DocBase) Descriptor() ([]byte, []int) {
+	return file_pair_v1_pair_proto_rawDescGZIP(), []int{8}
+}
+
+func (x *DocBase) GetDocId() string {
+	if x != nil {
+		return x.DocId
+	}
+	return ""
+}
+
+func (x *DocBase) GetBase() string {
+	if x != nil {
+		return x.Base
+	}
+	return ""
+}
+
+// SessionRef 是发起请求的宿主会话, 只是请求上的标签.
+type SessionRef struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	Id    string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	// 宿主名, MCP 取 initialize 的 clientInfo.name, CLI 为 cli.
+	Client        string `protobuf:"bytes,2,opt,name=client,proto3" json:"client,omitempty"`
+	Cwd           string `protobuf:"bytes,3,opt,name=cwd,proto3" json:"cwd,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SessionRef) Reset() {
+	*x = SessionRef{}
+	mi := &file_pair_v1_pair_proto_msgTypes[9]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SessionRef) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SessionRef) ProtoMessage() {}
+
+func (x *SessionRef) ProtoReflect() protoreflect.Message {
+	mi := &file_pair_v1_pair_proto_msgTypes[9]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SessionRef.ProtoReflect.Descriptor instead.
+func (*SessionRef) Descriptor() ([]byte, []int) {
+	return file_pair_v1_pair_proto_rawDescGZIP(), []int{9}
+}
+
+func (x *SessionRef) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
+func (x *SessionRef) GetClient() string {
+	if x != nil {
+		return x.Client
+	}
+	return ""
+}
+
+func (x *SessionRef) GetCwd() string {
+	if x != nil {
+		return x.Cwd
+	}
+	return ""
+}
+
+// AskCard 是决策卡片.
+type AskCard struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	Body  string                 `protobuf:"bytes,1,opt,name=body,proto3" json:"body,omitempty"`
+	// body 按预设组件切分后的结果.
+	Blocks  []*Block `protobuf:"bytes,2,rep,name=blocks,proto3" json:"blocks,omitempty"`
+	Targets []string `protobuf:"bytes,3,rep,name=targets,proto3" json:"targets,omitempty"`
+	// 首个 pw:compare 容器的方案.
+	Options       []*BlockItem `protobuf:"bytes,4,rep,name=options,proto3" json:"options,omitempty"`
+	DefaultOption string       `protobuf:"bytes,5,opt,name=default_option,json=defaultOption,proto3" json:"default_option,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *AskCard) Reset() {
+	*x = AskCard{}
 	mi := &file_pair_v1_pair_proto_msgTypes[10]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
 
-func (x *Feedback) String() string {
+func (x *AskCard) String() string {
 	return protoimpl.X.MessageStringOf(x)
 }
 
-func (*Feedback) ProtoMessage() {}
+func (*AskCard) ProtoMessage() {}
 
-func (x *Feedback) ProtoReflect() protoreflect.Message {
+func (x *AskCard) ProtoReflect() protoreflect.Message {
 	mi := &file_pair_v1_pair_proto_msgTypes[10]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
@@ -1267,135 +1203,525 @@ func (x *Feedback) ProtoReflect() protoreflect.Message {
 	return mi.MessageOf(x)
 }
 
-// Deprecated: Use Feedback.ProtoReflect.Descriptor instead.
-func (*Feedback) Descriptor() ([]byte, []int) {
+// Deprecated: Use AskCard.ProtoReflect.Descriptor instead.
+func (*AskCard) Descriptor() ([]byte, []int) {
 	return file_pair_v1_pair_proto_rawDescGZIP(), []int{10}
 }
 
-func (x *Feedback) GetId() string {
+func (x *AskCard) GetBody() string {
 	if x != nil {
-		return x.Id
+		return x.Body
 	}
 	return ""
 }
 
-func (x *Feedback) GetKind() FeedbackKind {
+func (x *AskCard) GetBlocks() []*Block {
 	if x != nil {
-		return x.Kind
+		return x.Blocks
 	}
-	return FeedbackKind_FEEDBACK_KIND_UNSPECIFIED
+	return nil
 }
 
-func (x *Feedback) GetState() FeedbackState {
-	if x != nil {
-		return x.State
-	}
-	return FeedbackState_FEEDBACK_STATE_UNSPECIFIED
-}
-
-func (x *Feedback) GetBranch() string {
-	if x != nil {
-		return x.Branch
-	}
-	return ""
-}
-
-func (x *Feedback) GetPick() string {
-	if x != nil {
-		return x.Pick
-	}
-	return ""
-}
-
-func (x *Feedback) GetPickTitle() string {
-	if x != nil {
-		return x.PickTitle
-	}
-	return ""
-}
-
-func (x *Feedback) GetNote() string {
-	if x != nil {
-		return x.Note
-	}
-	return ""
-}
-
-func (x *Feedback) GetTarget() string {
-	if x != nil {
-		return x.Target
-	}
-	return ""
-}
-
-func (x *Feedback) GetAssumptionId() string {
-	if x != nil {
-		return x.AssumptionId
-	}
-	return ""
-}
-
-func (x *Feedback) GetAssumptionText() string {
-	if x != nil {
-		return x.AssumptionText
-	}
-	return ""
-}
-
-func (x *Feedback) GetTargets() []string {
+func (x *AskCard) GetTargets() []string {
 	if x != nil {
 		return x.Targets
 	}
 	return nil
 }
 
-func (x *Feedback) GetProgress() []*TargetProgress {
+func (x *AskCard) GetOptions() []*BlockItem {
 	if x != nil {
-		return x.Progress
+		return x.Options
 	}
 	return nil
 }
 
-func (x *Feedback) GetSteer() bool {
+func (x *AskCard) GetDefaultOption() string {
 	if x != nil {
-		return x.Steer
-	}
-	return false
-}
-
-func (x *Feedback) GetDrainedBy() string {
-	if x != nil {
-		return x.DrainedBy
+		return x.DefaultOption
 	}
 	return ""
 }
 
-func (x *Feedback) GetCreatedAt() int64 {
+// ReviewSection 是过目起点时的区块快照.
+type ReviewSection struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// doc#sec
+	Target string `protobuf:"bytes,1,opt,name=target,proto3" json:"target,omitempty"`
+	// 含标题行的区块原文.
+	Content       string        `protobuf:"bytes,2,opt,name=content,proto3" json:"content,omitempty"`
+	Status        SectionStatus `protobuf:"varint,3,opt,name=status,proto3,enum=pair.v1.SectionStatus" json:"status,omitempty"`
+	Assumptions   []*Assumption `protobuf:"bytes,4,rep,name=assumptions,proto3" json:"assumptions,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ReviewSection) Reset() {
+	*x = ReviewSection{}
+	mi := &file_pair_v1_pair_proto_msgTypes[11]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ReviewSection) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ReviewSection) ProtoMessage() {}
+
+func (x *ReviewSection) ProtoReflect() protoreflect.Message {
+	mi := &file_pair_v1_pair_proto_msgTypes[11]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ReviewSection.ProtoReflect.Descriptor instead.
+func (*ReviewSection) Descriptor() ([]byte, []int) {
+	return file_pair_v1_pair_proto_rawDescGZIP(), []int{11}
+}
+
+func (x *ReviewSection) GetTarget() string {
+	if x != nil {
+		return x.Target
+	}
+	return ""
+}
+
+func (x *ReviewSection) GetContent() string {
+	if x != nil {
+		return x.Content
+	}
+	return ""
+}
+
+func (x *ReviewSection) GetStatus() SectionStatus {
+	if x != nil {
+		return x.Status
+	}
+	return SectionStatus_SECTION_STATUS_UNSPECIFIED
+}
+
+func (x *ReviewSection) GetAssumptions() []*Assumption {
+	if x != nil {
+		return x.Assumptions
+	}
+	return nil
+}
+
+type ReviewSpec struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Message       string                 `protobuf:"bytes,1,opt,name=message,proto3" json:"message,omitempty"`
+	Targets       []string               `protobuf:"bytes,2,rep,name=targets,proto3" json:"targets,omitempty"`
+	Sections      []*ReviewSection       `protobuf:"bytes,3,rep,name=sections,proto3" json:"sections,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ReviewSpec) Reset() {
+	*x = ReviewSpec{}
+	mi := &file_pair_v1_pair_proto_msgTypes[12]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ReviewSpec) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ReviewSpec) ProtoMessage() {}
+
+func (x *ReviewSpec) ProtoReflect() protoreflect.Message {
+	mi := &file_pair_v1_pair_proto_msgTypes[12]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ReviewSpec.ProtoReflect.Descriptor instead.
+func (*ReviewSpec) Descriptor() ([]byte, []int) {
+	return file_pair_v1_pair_proto_rawDescGZIP(), []int{12}
+}
+
+func (x *ReviewSpec) GetMessage() string {
+	if x != nil {
+		return x.Message
+	}
+	return ""
+}
+
+func (x *ReviewSpec) GetTargets() []string {
+	if x != nil {
+		return x.Targets
+	}
+	return nil
+}
+
+func (x *ReviewSpec) GetSections() []*ReviewSection {
+	if x != nil {
+		return x.Sections
+	}
+	return nil
+}
+
+// ReviewOutcome 是过目结束时单个区块的判定.
+type ReviewOutcome struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// doc#sec
+	Target string `protobuf:"bytes,1,opt,name=target,proto3" json:"target,omitempty"`
+	// confirmed | edited | noted | untouched
+	Outcome string `protobuf:"bytes,2,opt,name=outcome,proto3" json:"outcome,omitempty"`
+	Note    string `protobuf:"bytes,3,opt,name=note,proto3" json:"note,omitempty"`
+	// 相对过目起点的统一格式差异, 区块未被编辑时为空.
+	Diff          string `protobuf:"bytes,4,opt,name=diff,proto3" json:"diff,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ReviewOutcome) Reset() {
+	*x = ReviewOutcome{}
+	mi := &file_pair_v1_pair_proto_msgTypes[13]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ReviewOutcome) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ReviewOutcome) ProtoMessage() {}
+
+func (x *ReviewOutcome) ProtoReflect() protoreflect.Message {
+	mi := &file_pair_v1_pair_proto_msgTypes[13]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ReviewOutcome.ProtoReflect.Descriptor instead.
+func (*ReviewOutcome) Descriptor() ([]byte, []int) {
+	return file_pair_v1_pair_proto_rawDescGZIP(), []int{13}
+}
+
+func (x *ReviewOutcome) GetTarget() string {
+	if x != nil {
+		return x.Target
+	}
+	return ""
+}
+
+func (x *ReviewOutcome) GetOutcome() string {
+	if x != nil {
+		return x.Outcome
+	}
+	return ""
+}
+
+func (x *ReviewOutcome) GetNote() string {
+	if x != nil {
+		return x.Note
+	}
+	return ""
+}
+
+func (x *ReviewOutcome) GetDiff() string {
+	if x != nil {
+		return x.Diff
+	}
+	return ""
+}
+
+type Answer struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// ask: 所选方案及其标题.
+	Pick      string `protobuf:"bytes,1,opt,name=pick,proto3" json:"pick,omitempty"`
+	PickTitle string `protobuf:"bytes,2,opt,name=pick_title,json=pickTitle,proto3" json:"pick_title,omitempty"`
+	// ask: 选方案时附的备注.
+	Note string `protobuf:"bytes,3,opt,name=note,proto3" json:"note,omitempty"`
+	// ask: 自定义回复.
+	Reply string `protobuf:"bytes,4,opt,name=reply,proto3" json:"reply,omitempty"`
+	// review: 总体意见.
+	Comment  string           `protobuf:"bytes,5,opt,name=comment,proto3" json:"comment,omitempty"`
+	Sections []*ReviewOutcome `protobuf:"bytes,6,rep,name=sections,proto3" json:"sections,omitempty"`
+	// review: 回应时各文档的最新 base.
+	Bases         []*DocBase `protobuf:"bytes,7,rep,name=bases,proto3" json:"bases,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *Answer) Reset() {
+	*x = Answer{}
+	mi := &file_pair_v1_pair_proto_msgTypes[14]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *Answer) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*Answer) ProtoMessage() {}
+
+func (x *Answer) ProtoReflect() protoreflect.Message {
+	mi := &file_pair_v1_pair_proto_msgTypes[14]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use Answer.ProtoReflect.Descriptor instead.
+func (*Answer) Descriptor() ([]byte, []int) {
+	return file_pair_v1_pair_proto_rawDescGZIP(), []int{14}
+}
+
+func (x *Answer) GetPick() string {
+	if x != nil {
+		return x.Pick
+	}
+	return ""
+}
+
+func (x *Answer) GetPickTitle() string {
+	if x != nil {
+		return x.PickTitle
+	}
+	return ""
+}
+
+func (x *Answer) GetNote() string {
+	if x != nil {
+		return x.Note
+	}
+	return ""
+}
+
+func (x *Answer) GetReply() string {
+	if x != nil {
+		return x.Reply
+	}
+	return ""
+}
+
+func (x *Answer) GetComment() string {
+	if x != nil {
+		return x.Comment
+	}
+	return ""
+}
+
+func (x *Answer) GetSections() []*ReviewOutcome {
+	if x != nil {
+		return x.Sections
+	}
+	return nil
+}
+
+func (x *Answer) GetBases() []*DocBase {
+	if x != nil {
+		return x.Bases
+	}
+	return nil
+}
+
+// Interaction 是一次 ask 或 review 阻塞请求.
+type Interaction struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// r-<n>
+	Id      string           `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	Kind    InteractionKind  `protobuf:"varint,2,opt,name=kind,proto3,enum=pair.v1.InteractionKind" json:"kind,omitempty"`
+	State   InteractionState `protobuf:"varint,3,opt,name=state,proto3,enum=pair.v1.InteractionState" json:"state,omitempty"`
+	Session *SessionRef      `protobuf:"bytes,4,opt,name=session,proto3" json:"session,omitempty"`
+	// 发起时的分支.
+	Branch        string      `protobuf:"bytes,5,opt,name=branch,proto3" json:"branch,omitempty"`
+	Title         string      `protobuf:"bytes,6,opt,name=title,proto3" json:"title,omitempty"`
+	CreatedAt     int64       `protobuf:"varint,7,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty"`
+	ClosedAt      int64       `protobuf:"varint,8,opt,name=closed_at,json=closedAt,proto3" json:"closed_at,omitempty"`
+	Ask           *AskCard    `protobuf:"bytes,9,opt,name=ask,proto3" json:"ask,omitempty"`
+	Review        *ReviewSpec `protobuf:"bytes,10,opt,name=review,proto3" json:"review,omitempty"`
+	Answer        *Answer     `protobuf:"bytes,11,opt,name=answer,proto3" json:"answer,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *Interaction) Reset() {
+	*x = Interaction{}
+	mi := &file_pair_v1_pair_proto_msgTypes[15]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *Interaction) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*Interaction) ProtoMessage() {}
+
+func (x *Interaction) ProtoReflect() protoreflect.Message {
+	mi := &file_pair_v1_pair_proto_msgTypes[15]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use Interaction.ProtoReflect.Descriptor instead.
+func (*Interaction) Descriptor() ([]byte, []int) {
+	return file_pair_v1_pair_proto_rawDescGZIP(), []int{15}
+}
+
+func (x *Interaction) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
+func (x *Interaction) GetKind() InteractionKind {
+	if x != nil {
+		return x.Kind
+	}
+	return InteractionKind_INTERACTION_KIND_UNSPECIFIED
+}
+
+func (x *Interaction) GetState() InteractionState {
+	if x != nil {
+		return x.State
+	}
+	return InteractionState_INTERACTION_STATE_UNSPECIFIED
+}
+
+func (x *Interaction) GetSession() *SessionRef {
+	if x != nil {
+		return x.Session
+	}
+	return nil
+}
+
+func (x *Interaction) GetBranch() string {
+	if x != nil {
+		return x.Branch
+	}
+	return ""
+}
+
+func (x *Interaction) GetTitle() string {
+	if x != nil {
+		return x.Title
+	}
+	return ""
+}
+
+func (x *Interaction) GetCreatedAt() int64 {
 	if x != nil {
 		return x.CreatedAt
 	}
 	return 0
 }
 
-func (x *Feedback) GetTriggeredAt() int64 {
+func (x *Interaction) GetClosedAt() int64 {
 	if x != nil {
-		return x.TriggeredAt
+		return x.ClosedAt
 	}
 	return 0
 }
 
-func (x *Feedback) GetDrainedAt() int64 {
+func (x *Interaction) GetAsk() *AskCard {
 	if x != nil {
-		return x.DrainedAt
+		return x.Ask
 	}
-	return 0
+	return nil
 }
 
-func (x *Feedback) GetResolvedAt() int64 {
+func (x *Interaction) GetReview() *ReviewSpec {
 	if x != nil {
-		return x.ResolvedAt
+		return x.Review
 	}
-	return 0
+	return nil
+}
+
+func (x *Interaction) GetAnswer() *Answer {
+	if x != nil {
+		return x.Answer
+	}
+	return nil
+}
+
+// SectionNote 是过目时对单个区块的意见.
+type SectionNote struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// doc#sec
+	Target        string `protobuf:"bytes,1,opt,name=target,proto3" json:"target,omitempty"`
+	Note          string `protobuf:"bytes,2,opt,name=note,proto3" json:"note,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SectionNote) Reset() {
+	*x = SectionNote{}
+	mi := &file_pair_v1_pair_proto_msgTypes[16]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SectionNote) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SectionNote) ProtoMessage() {}
+
+func (x *SectionNote) ProtoReflect() protoreflect.Message {
+	mi := &file_pair_v1_pair_proto_msgTypes[16]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SectionNote.ProtoReflect.Descriptor instead.
+func (*SectionNote) Descriptor() ([]byte, []int) {
+	return file_pair_v1_pair_proto_rawDescGZIP(), []int{16}
+}
+
+func (x *SectionNote) GetTarget() string {
+	if x != nil {
+		return x.Target
+	}
+	return ""
+}
+
+func (x *SectionNote) GetNote() string {
+	if x != nil {
+		return x.Note
+	}
+	return ""
 }
 
 type PingRequest struct {
@@ -1406,7 +1732,7 @@ type PingRequest struct {
 
 func (x *PingRequest) Reset() {
 	*x = PingRequest{}
-	mi := &file_pair_v1_pair_proto_msgTypes[11]
+	mi := &file_pair_v1_pair_proto_msgTypes[17]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1418,7 +1744,7 @@ func (x *PingRequest) String() string {
 func (*PingRequest) ProtoMessage() {}
 
 func (x *PingRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_pair_v1_pair_proto_msgTypes[11]
+	mi := &file_pair_v1_pair_proto_msgTypes[17]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1431,7 +1757,7 @@ func (x *PingRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PingRequest.ProtoReflect.Descriptor instead.
 func (*PingRequest) Descriptor() ([]byte, []int) {
-	return file_pair_v1_pair_proto_rawDescGZIP(), []int{11}
+	return file_pair_v1_pair_proto_rawDescGZIP(), []int{17}
 }
 
 type PingResponse struct {
@@ -1449,7 +1775,7 @@ type PingResponse struct {
 
 func (x *PingResponse) Reset() {
 	*x = PingResponse{}
-	mi := &file_pair_v1_pair_proto_msgTypes[12]
+	mi := &file_pair_v1_pair_proto_msgTypes[18]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1461,7 +1787,7 @@ func (x *PingResponse) String() string {
 func (*PingResponse) ProtoMessage() {}
 
 func (x *PingResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_pair_v1_pair_proto_msgTypes[12]
+	mi := &file_pair_v1_pair_proto_msgTypes[18]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1474,7 +1800,7 @@ func (x *PingResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PingResponse.ProtoReflect.Descriptor instead.
 func (*PingResponse) Descriptor() ([]byte, []int) {
-	return file_pair_v1_pair_proto_rawDescGZIP(), []int{12}
+	return file_pair_v1_pair_proto_rawDescGZIP(), []int{18}
 }
 
 func (x *PingResponse) GetVersion() string {
@@ -1527,7 +1853,7 @@ type StatusRequest struct {
 
 func (x *StatusRequest) Reset() {
 	*x = StatusRequest{}
-	mi := &file_pair_v1_pair_proto_msgTypes[13]
+	mi := &file_pair_v1_pair_proto_msgTypes[19]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1539,7 +1865,7 @@ func (x *StatusRequest) String() string {
 func (*StatusRequest) ProtoMessage() {}
 
 func (x *StatusRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_pair_v1_pair_proto_msgTypes[13]
+	mi := &file_pair_v1_pair_proto_msgTypes[19]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1552,27 +1878,28 @@ func (x *StatusRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use StatusRequest.ProtoReflect.Descriptor instead.
 func (*StatusRequest) Descriptor() ([]byte, []int) {
-	return file_pair_v1_pair_proto_rawDescGZIP(), []int{13}
+	return file_pair_v1_pair_proto_rawDescGZIP(), []int{19}
 }
 
 type StatusResponse struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Root          string                 `protobuf:"bytes,1,opt,name=root,proto3" json:"root,omitempty"`
-	Branch        string                 `protobuf:"bytes,2,opt,name=branch,proto3" json:"branch,omitempty"`
-	Docs          []*DocSummary          `protobuf:"bytes,3,rep,name=docs,proto3" json:"docs,omitempty"`
-	Staged        int32                  `protobuf:"varint,4,opt,name=staged,proto3" json:"staged,omitempty"`
-	Triggered     int32                  `protobuf:"varint,5,opt,name=triggered,proto3" json:"triggered,omitempty"`
-	Drained       int32                  `protobuf:"varint,6,opt,name=drained,proto3" json:"drained,omitempty"`
-	ErrorCount    int32                  `protobuf:"varint,7,opt,name=error_count,json=errorCount,proto3" json:"error_count,omitempty"`
-	WarningCount  int32                  `protobuf:"varint,8,opt,name=warning_count,json=warningCount,proto3" json:"warning_count,omitempty"`
-	UiUrl         string                 `protobuf:"bytes,9,opt,name=ui_url,json=uiUrl,proto3" json:"ui_url,omitempty"`
+	state           protoimpl.MessageState `protogen:"open.v1"`
+	Root            string                 `protobuf:"bytes,1,opt,name=root,proto3" json:"root,omitempty"`
+	Branch          string                 `protobuf:"bytes,2,opt,name=branch,proto3" json:"branch,omitempty"`
+	Docs            []*DocSummary          `protobuf:"bytes,3,rep,name=docs,proto3" json:"docs,omitempty"`
+	PendingCount    int32                  `protobuf:"varint,4,opt,name=pending_count,json=pendingCount,proto3" json:"pending_count,omitempty"`
+	AssumptionCount int32                  `protobuf:"varint,5,opt,name=assumption_count,json=assumptionCount,proto3" json:"assumption_count,omitempty"`
+	// 等待回应的阻塞请求数.
+	Waiting       int32  `protobuf:"varint,6,opt,name=waiting,proto3" json:"waiting,omitempty"`
+	ErrorCount    int32  `protobuf:"varint,7,opt,name=error_count,json=errorCount,proto3" json:"error_count,omitempty"`
+	WarningCount  int32  `protobuf:"varint,8,opt,name=warning_count,json=warningCount,proto3" json:"warning_count,omitempty"`
+	UiUrl         string `protobuf:"bytes,9,opt,name=ui_url,json=uiUrl,proto3" json:"ui_url,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
 func (x *StatusResponse) Reset() {
 	*x = StatusResponse{}
-	mi := &file_pair_v1_pair_proto_msgTypes[14]
+	mi := &file_pair_v1_pair_proto_msgTypes[20]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1584,7 +1911,7 @@ func (x *StatusResponse) String() string {
 func (*StatusResponse) ProtoMessage() {}
 
 func (x *StatusResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_pair_v1_pair_proto_msgTypes[14]
+	mi := &file_pair_v1_pair_proto_msgTypes[20]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1597,7 +1924,7 @@ func (x *StatusResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use StatusResponse.ProtoReflect.Descriptor instead.
 func (*StatusResponse) Descriptor() ([]byte, []int) {
-	return file_pair_v1_pair_proto_rawDescGZIP(), []int{14}
+	return file_pair_v1_pair_proto_rawDescGZIP(), []int{20}
 }
 
 func (x *StatusResponse) GetRoot() string {
@@ -1621,23 +1948,23 @@ func (x *StatusResponse) GetDocs() []*DocSummary {
 	return nil
 }
 
-func (x *StatusResponse) GetStaged() int32 {
+func (x *StatusResponse) GetPendingCount() int32 {
 	if x != nil {
-		return x.Staged
+		return x.PendingCount
 	}
 	return 0
 }
 
-func (x *StatusResponse) GetTriggered() int32 {
+func (x *StatusResponse) GetAssumptionCount() int32 {
 	if x != nil {
-		return x.Triggered
+		return x.AssumptionCount
 	}
 	return 0
 }
 
-func (x *StatusResponse) GetDrained() int32 {
+func (x *StatusResponse) GetWaiting() int32 {
 	if x != nil {
-		return x.Drained
+		return x.Waiting
 	}
 	return 0
 }
@@ -1672,7 +1999,7 @@ type ListDocsRequest struct {
 
 func (x *ListDocsRequest) Reset() {
 	*x = ListDocsRequest{}
-	mi := &file_pair_v1_pair_proto_msgTypes[15]
+	mi := &file_pair_v1_pair_proto_msgTypes[21]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1684,7 +2011,7 @@ func (x *ListDocsRequest) String() string {
 func (*ListDocsRequest) ProtoMessage() {}
 
 func (x *ListDocsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_pair_v1_pair_proto_msgTypes[15]
+	mi := &file_pair_v1_pair_proto_msgTypes[21]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1697,7 +2024,7 @@ func (x *ListDocsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListDocsRequest.ProtoReflect.Descriptor instead.
 func (*ListDocsRequest) Descriptor() ([]byte, []int) {
-	return file_pair_v1_pair_proto_rawDescGZIP(), []int{15}
+	return file_pair_v1_pair_proto_rawDescGZIP(), []int{21}
 }
 
 func (x *ListDocsRequest) GetKind() DocKind {
@@ -1716,7 +2043,7 @@ type ListDocsResponse struct {
 
 func (x *ListDocsResponse) Reset() {
 	*x = ListDocsResponse{}
-	mi := &file_pair_v1_pair_proto_msgTypes[16]
+	mi := &file_pair_v1_pair_proto_msgTypes[22]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1728,7 +2055,7 @@ func (x *ListDocsResponse) String() string {
 func (*ListDocsResponse) ProtoMessage() {}
 
 func (x *ListDocsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_pair_v1_pair_proto_msgTypes[16]
+	mi := &file_pair_v1_pair_proto_msgTypes[22]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1741,7 +2068,7 @@ func (x *ListDocsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListDocsResponse.ProtoReflect.Descriptor instead.
 func (*ListDocsResponse) Descriptor() ([]byte, []int) {
-	return file_pair_v1_pair_proto_rawDescGZIP(), []int{16}
+	return file_pair_v1_pair_proto_rawDescGZIP(), []int{22}
 }
 
 func (x *ListDocsResponse) GetDocs() []*DocSummary {
@@ -1761,7 +2088,7 @@ type GetDocRequest struct {
 
 func (x *GetDocRequest) Reset() {
 	*x = GetDocRequest{}
-	mi := &file_pair_v1_pair_proto_msgTypes[17]
+	mi := &file_pair_v1_pair_proto_msgTypes[23]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1773,7 +2100,7 @@ func (x *GetDocRequest) String() string {
 func (*GetDocRequest) ProtoMessage() {}
 
 func (x *GetDocRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_pair_v1_pair_proto_msgTypes[17]
+	mi := &file_pair_v1_pair_proto_msgTypes[23]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1786,7 +2113,7 @@ func (x *GetDocRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetDocRequest.ProtoReflect.Descriptor instead.
 func (*GetDocRequest) Descriptor() ([]byte, []int) {
-	return file_pair_v1_pair_proto_rawDescGZIP(), []int{17}
+	return file_pair_v1_pair_proto_rawDescGZIP(), []int{23}
 }
 
 func (x *GetDocRequest) GetId() string {
@@ -1812,7 +2139,7 @@ type GetDocResponse struct {
 
 func (x *GetDocResponse) Reset() {
 	*x = GetDocResponse{}
-	mi := &file_pair_v1_pair_proto_msgTypes[18]
+	mi := &file_pair_v1_pair_proto_msgTypes[24]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1824,7 +2151,7 @@ func (x *GetDocResponse) String() string {
 func (*GetDocResponse) ProtoMessage() {}
 
 func (x *GetDocResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_pair_v1_pair_proto_msgTypes[18]
+	mi := &file_pair_v1_pair_proto_msgTypes[24]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1837,7 +2164,7 @@ func (x *GetDocResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetDocResponse.ProtoReflect.Descriptor instead.
 func (*GetDocResponse) Descriptor() ([]byte, []int) {
-	return file_pair_v1_pair_proto_rawDescGZIP(), []int{18}
+	return file_pair_v1_pair_proto_rawDescGZIP(), []int{24}
 }
 
 func (x *GetDocResponse) GetDoc() *Doc {
@@ -1849,16 +2176,15 @@ func (x *GetDocResponse) GetDoc() *Doc {
 
 type ShowRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// doc 或 doc#sec, 也可以是 decision ID.
+	// doc 或 doc#sec.
 	Target        string `protobuf:"bytes,1,opt,name=target,proto3" json:"target,omitempty"`
-	SessionId     string `protobuf:"bytes,2,opt,name=session_id,json=sessionId,proto3" json:"session_id,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
 func (x *ShowRequest) Reset() {
 	*x = ShowRequest{}
-	mi := &file_pair_v1_pair_proto_msgTypes[19]
+	mi := &file_pair_v1_pair_proto_msgTypes[25]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1870,7 +2196,7 @@ func (x *ShowRequest) String() string {
 func (*ShowRequest) ProtoMessage() {}
 
 func (x *ShowRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_pair_v1_pair_proto_msgTypes[19]
+	mi := &file_pair_v1_pair_proto_msgTypes[25]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1883,19 +2209,12 @@ func (x *ShowRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ShowRequest.ProtoReflect.Descriptor instead.
 func (*ShowRequest) Descriptor() ([]byte, []int) {
-	return file_pair_v1_pair_proto_rawDescGZIP(), []int{19}
+	return file_pair_v1_pair_proto_rawDescGZIP(), []int{25}
 }
 
 func (x *ShowRequest) GetTarget() string {
 	if x != nil {
 		return x.Target
-	}
-	return ""
-}
-
-func (x *ShowRequest) GetSessionId() string {
-	if x != nil {
-		return x.SessionId
 	}
 	return ""
 }
@@ -1913,7 +2232,7 @@ type ShowResponse struct {
 
 func (x *ShowResponse) Reset() {
 	*x = ShowResponse{}
-	mi := &file_pair_v1_pair_proto_msgTypes[20]
+	mi := &file_pair_v1_pair_proto_msgTypes[26]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1925,7 +2244,7 @@ func (x *ShowResponse) String() string {
 func (*ShowResponse) ProtoMessage() {}
 
 func (x *ShowResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_pair_v1_pair_proto_msgTypes[20]
+	mi := &file_pair_v1_pair_proto_msgTypes[26]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1938,7 +2257,7 @@ func (x *ShowResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ShowResponse.ProtoReflect.Descriptor instead.
 func (*ShowResponse) Descriptor() ([]byte, []int) {
-	return file_pair_v1_pair_proto_rawDescGZIP(), []int{20}
+	return file_pair_v1_pair_proto_rawDescGZIP(), []int{26}
 }
 
 func (x *ShowResponse) GetDoc() *Doc {
@@ -1978,7 +2297,7 @@ type LookupRequest struct {
 
 func (x *LookupRequest) Reset() {
 	*x = LookupRequest{}
-	mi := &file_pair_v1_pair_proto_msgTypes[21]
+	mi := &file_pair_v1_pair_proto_msgTypes[27]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1990,7 +2309,7 @@ func (x *LookupRequest) String() string {
 func (*LookupRequest) ProtoMessage() {}
 
 func (x *LookupRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_pair_v1_pair_proto_msgTypes[21]
+	mi := &file_pair_v1_pair_proto_msgTypes[27]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2003,7 +2322,7 @@ func (x *LookupRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use LookupRequest.ProtoReflect.Descriptor instead.
 func (*LookupRequest) Descriptor() ([]byte, []int) {
-	return file_pair_v1_pair_proto_rawDescGZIP(), []int{21}
+	return file_pair_v1_pair_proto_rawDescGZIP(), []int{27}
 }
 
 func (x *LookupRequest) GetPaths() []string {
@@ -2024,7 +2343,7 @@ type LookupResult struct {
 
 func (x *LookupResult) Reset() {
 	*x = LookupResult{}
-	mi := &file_pair_v1_pair_proto_msgTypes[22]
+	mi := &file_pair_v1_pair_proto_msgTypes[28]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2036,7 +2355,7 @@ func (x *LookupResult) String() string {
 func (*LookupResult) ProtoMessage() {}
 
 func (x *LookupResult) ProtoReflect() protoreflect.Message {
-	mi := &file_pair_v1_pair_proto_msgTypes[22]
+	mi := &file_pair_v1_pair_proto_msgTypes[28]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2049,7 +2368,7 @@ func (x *LookupResult) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use LookupResult.ProtoReflect.Descriptor instead.
 func (*LookupResult) Descriptor() ([]byte, []int) {
-	return file_pair_v1_pair_proto_rawDescGZIP(), []int{22}
+	return file_pair_v1_pair_proto_rawDescGZIP(), []int{28}
 }
 
 func (x *LookupResult) GetPath() string {
@@ -2082,7 +2401,7 @@ type LookupResponse struct {
 
 func (x *LookupResponse) Reset() {
 	*x = LookupResponse{}
-	mi := &file_pair_v1_pair_proto_msgTypes[23]
+	mi := &file_pair_v1_pair_proto_msgTypes[29]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2094,7 +2413,7 @@ func (x *LookupResponse) String() string {
 func (*LookupResponse) ProtoMessage() {}
 
 func (x *LookupResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_pair_v1_pair_proto_msgTypes[23]
+	mi := &file_pair_v1_pair_proto_msgTypes[29]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2107,7 +2426,7 @@ func (x *LookupResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use LookupResponse.ProtoReflect.Descriptor instead.
 func (*LookupResponse) Descriptor() ([]byte, []int) {
-	return file_pair_v1_pair_proto_rawDescGZIP(), []int{23}
+	return file_pair_v1_pair_proto_rawDescGZIP(), []int{29}
 }
 
 func (x *LookupResponse) GetResults() []*LookupResult {
@@ -2126,7 +2445,7 @@ type CheckRequest struct {
 
 func (x *CheckRequest) Reset() {
 	*x = CheckRequest{}
-	mi := &file_pair_v1_pair_proto_msgTypes[24]
+	mi := &file_pair_v1_pair_proto_msgTypes[30]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2138,7 +2457,7 @@ func (x *CheckRequest) String() string {
 func (*CheckRequest) ProtoMessage() {}
 
 func (x *CheckRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_pair_v1_pair_proto_msgTypes[24]
+	mi := &file_pair_v1_pair_proto_msgTypes[30]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2151,7 +2470,7 @@ func (x *CheckRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CheckRequest.ProtoReflect.Descriptor instead.
 func (*CheckRequest) Descriptor() ([]byte, []int) {
-	return file_pair_v1_pair_proto_rawDescGZIP(), []int{24}
+	return file_pair_v1_pair_proto_rawDescGZIP(), []int{30}
 }
 
 func (x *CheckRequest) GetStrict() bool {
@@ -2170,7 +2489,7 @@ type CheckResponse struct {
 
 func (x *CheckResponse) Reset() {
 	*x = CheckResponse{}
-	mi := &file_pair_v1_pair_proto_msgTypes[25]
+	mi := &file_pair_v1_pair_proto_msgTypes[31]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2182,7 +2501,7 @@ func (x *CheckResponse) String() string {
 func (*CheckResponse) ProtoMessage() {}
 
 func (x *CheckResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_pair_v1_pair_proto_msgTypes[25]
+	mi := &file_pair_v1_pair_proto_msgTypes[31]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2195,7 +2514,7 @@ func (x *CheckResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CheckResponse.ProtoReflect.Descriptor instead.
 func (*CheckResponse) Descriptor() ([]byte, []int) {
-	return file_pair_v1_pair_proto_rawDescGZIP(), []int{25}
+	return file_pair_v1_pair_proto_rawDescGZIP(), []int{31}
 }
 
 func (x *CheckResponse) GetDiagnostics() []*Diagnostic {
@@ -2215,7 +2534,7 @@ type SectionDiffRequest struct {
 
 func (x *SectionDiffRequest) Reset() {
 	*x = SectionDiffRequest{}
-	mi := &file_pair_v1_pair_proto_msgTypes[26]
+	mi := &file_pair_v1_pair_proto_msgTypes[32]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2227,7 +2546,7 @@ func (x *SectionDiffRequest) String() string {
 func (*SectionDiffRequest) ProtoMessage() {}
 
 func (x *SectionDiffRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_pair_v1_pair_proto_msgTypes[26]
+	mi := &file_pair_v1_pair_proto_msgTypes[32]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2240,7 +2559,7 @@ func (x *SectionDiffRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SectionDiffRequest.ProtoReflect.Descriptor instead.
 func (*SectionDiffRequest) Descriptor() ([]byte, []int) {
-	return file_pair_v1_pair_proto_rawDescGZIP(), []int{26}
+	return file_pair_v1_pair_proto_rawDescGZIP(), []int{32}
 }
 
 func (x *SectionDiffRequest) GetTarget() string {
@@ -2262,7 +2581,7 @@ type SectionDiffResponse struct {
 
 func (x *SectionDiffResponse) Reset() {
 	*x = SectionDiffResponse{}
-	mi := &file_pair_v1_pair_proto_msgTypes[27]
+	mi := &file_pair_v1_pair_proto_msgTypes[33]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2274,7 +2593,7 @@ func (x *SectionDiffResponse) String() string {
 func (*SectionDiffResponse) ProtoMessage() {}
 
 func (x *SectionDiffResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_pair_v1_pair_proto_msgTypes[27]
+	mi := &file_pair_v1_pair_proto_msgTypes[33]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2287,7 +2606,7 @@ func (x *SectionDiffResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SectionDiffResponse.ProtoReflect.Descriptor instead.
 func (*SectionDiffResponse) Descriptor() ([]byte, []int) {
-	return file_pair_v1_pair_proto_rawDescGZIP(), []int{27}
+	return file_pair_v1_pair_proto_rawDescGZIP(), []int{33}
 }
 
 func (x *SectionDiffResponse) GetAvailable() bool {
@@ -2321,22 +2640,20 @@ func (x *SectionDiffResponse) GetReason() string {
 type UpdateRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// doc 或 doc#sec.
-	Target   string   `protobuf:"bytes,1,opt,name=target,proto3" json:"target,omitempty"`
-	Content  string   `protobuf:"bytes,2,opt,name=content,proto3" json:"content,omitempty"`
-	Base     string   `protobuf:"bytes,3,opt,name=base,proto3" json:"base,omitempty"`
-	Resolves []string `protobuf:"bytes,4,rep,name=resolves,proto3" json:"resolves,omitempty"`
-	// 非空时为 --no-change 结案, 不写正文.
-	NoChange string `protobuf:"bytes,5,opt,name=no_change,json=noChange,proto3" json:"no_change,omitempty"`
+	Target  string `protobuf:"bytes,1,opt,name=target,proto3" json:"target,omitempty"`
+	Content string `protobuf:"bytes,2,opt,name=content,proto3" json:"content,omitempty"`
+	Base    string `protobuf:"bytes,3,opt,name=base,proto3" json:"base,omitempty"`
 	// module | flow, 仅新建时生效.
-	Kind          string `protobuf:"bytes,6,opt,name=kind,proto3" json:"kind,omitempty"`
-	SessionId     string `protobuf:"bytes,7,opt,name=session_id,json=sessionId,proto3" json:"session_id,omitempty"`
+	Kind string `protobuf:"bytes,4,opt,name=kind,proto3" json:"kind,omitempty"`
+	// 为本次新增的区块写入 confirmed_hash.
+	Baseline      bool `protobuf:"varint,5,opt,name=baseline,proto3" json:"baseline,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
 func (x *UpdateRequest) Reset() {
 	*x = UpdateRequest{}
-	mi := &file_pair_v1_pair_proto_msgTypes[28]
+	mi := &file_pair_v1_pair_proto_msgTypes[34]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2348,7 +2665,7 @@ func (x *UpdateRequest) String() string {
 func (*UpdateRequest) ProtoMessage() {}
 
 func (x *UpdateRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_pair_v1_pair_proto_msgTypes[28]
+	mi := &file_pair_v1_pair_proto_msgTypes[34]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2361,7 +2678,7 @@ func (x *UpdateRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UpdateRequest.ProtoReflect.Descriptor instead.
 func (*UpdateRequest) Descriptor() ([]byte, []int) {
-	return file_pair_v1_pair_proto_rawDescGZIP(), []int{28}
+	return file_pair_v1_pair_proto_rawDescGZIP(), []int{34}
 }
 
 func (x *UpdateRequest) GetTarget() string {
@@ -2385,20 +2702,6 @@ func (x *UpdateRequest) GetBase() string {
 	return ""
 }
 
-func (x *UpdateRequest) GetResolves() []string {
-	if x != nil {
-		return x.Resolves
-	}
-	return nil
-}
-
-func (x *UpdateRequest) GetNoChange() string {
-	if x != nil {
-		return x.NoChange
-	}
-	return ""
-}
-
 func (x *UpdateRequest) GetKind() string {
 	if x != nil {
 		return x.Kind
@@ -2406,33 +2709,28 @@ func (x *UpdateRequest) GetKind() string {
 	return ""
 }
 
-func (x *UpdateRequest) GetSessionId() string {
+func (x *UpdateRequest) GetBaseline() bool {
 	if x != nil {
-		return x.SessionId
+		return x.Baseline
 	}
-	return ""
+	return false
 }
 
 type UpdateResponse struct {
-	state              protoimpl.MessageState `protogen:"open.v1"`
-	DocId              string                 `protobuf:"bytes,1,opt,name=doc_id,json=docId,proto3" json:"doc_id,omitempty"`
-	Path               string                 `protobuf:"bytes,2,opt,name=path,proto3" json:"path,omitempty"`
-	Base               string                 `protobuf:"bytes,3,opt,name=base,proto3" json:"base,omitempty"`
-	Created            bool                   `protobuf:"varint,4,opt,name=created,proto3" json:"created,omitempty"`
-	Changed            bool                   `protobuf:"varint,5,opt,name=changed,proto3" json:"changed,omitempty"`
-	Diff               string                 `protobuf:"bytes,6,opt,name=diff,proto3" json:"diff,omitempty"`
-	Resolved           []string               `protobuf:"bytes,7,rep,name=resolved,proto3" json:"resolved,omitempty"`
-	DeletedDecisions   []string               `protobuf:"bytes,8,rep,name=deleted_decisions,json=deletedDecisions,proto3" json:"deleted_decisions,omitempty"`
-	RemovedAssumptions []string               `protobuf:"bytes,9,rep,name=removed_assumptions,json=removedAssumptions,proto3" json:"removed_assumptions,omitempty"`
-	Retracted          []*Assumption          `protobuf:"bytes,10,rep,name=retracted,proto3" json:"retracted,omitempty"`
-	OpenDecisions      []*Feedback            `protobuf:"bytes,11,rep,name=open_decisions,json=openDecisions,proto3" json:"open_decisions,omitempty"`
-	unknownFields      protoimpl.UnknownFields
-	sizeCache          protoimpl.SizeCache
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	DocId         string                 `protobuf:"bytes,1,opt,name=doc_id,json=docId,proto3" json:"doc_id,omitempty"`
+	Path          string                 `protobuf:"bytes,2,opt,name=path,proto3" json:"path,omitempty"`
+	Base          string                 `protobuf:"bytes,3,opt,name=base,proto3" json:"base,omitempty"`
+	Created       bool                   `protobuf:"varint,4,opt,name=created,proto3" json:"created,omitempty"`
+	Changed       bool                   `protobuf:"varint,5,opt,name=changed,proto3" json:"changed,omitempty"`
+	Diff          string                 `protobuf:"bytes,6,opt,name=diff,proto3" json:"diff,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *UpdateResponse) Reset() {
 	*x = UpdateResponse{}
-	mi := &file_pair_v1_pair_proto_msgTypes[29]
+	mi := &file_pair_v1_pair_proto_msgTypes[35]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2444,7 +2742,7 @@ func (x *UpdateResponse) String() string {
 func (*UpdateResponse) ProtoMessage() {}
 
 func (x *UpdateResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_pair_v1_pair_proto_msgTypes[29]
+	mi := &file_pair_v1_pair_proto_msgTypes[35]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2457,7 +2755,7 @@ func (x *UpdateResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UpdateResponse.ProtoReflect.Descriptor instead.
 func (*UpdateResponse) Descriptor() ([]byte, []int) {
-	return file_pair_v1_pair_proto_rawDescGZIP(), []int{29}
+	return file_pair_v1_pair_proto_rawDescGZIP(), []int{35}
 }
 
 func (x *UpdateResponse) GetDocId() string {
@@ -2502,426 +2800,30 @@ func (x *UpdateResponse) GetDiff() string {
 	return ""
 }
 
-func (x *UpdateResponse) GetResolved() []string {
-	if x != nil {
-		return x.Resolved
-	}
-	return nil
-}
-
-func (x *UpdateResponse) GetDeletedDecisions() []string {
-	if x != nil {
-		return x.DeletedDecisions
-	}
-	return nil
-}
-
-func (x *UpdateResponse) GetRemovedAssumptions() []string {
-	if x != nil {
-		return x.RemovedAssumptions
-	}
-	return nil
-}
-
-func (x *UpdateResponse) GetRetracted() []*Assumption {
-	if x != nil {
-		return x.Retracted
-	}
-	return nil
-}
-
-func (x *UpdateResponse) GetOpenDecisions() []*Feedback {
-	if x != nil {
-		return x.OpenDecisions
-	}
-	return nil
-}
-
-type AskRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Id            string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
-	Content       string                 `protobuf:"bytes,2,opt,name=content,proto3" json:"content,omitempty"`
-	SessionId     string                 `protobuf:"bytes,3,opt,name=session_id,json=sessionId,proto3" json:"session_id,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *AskRequest) Reset() {
-	*x = AskRequest{}
-	mi := &file_pair_v1_pair_proto_msgTypes[30]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *AskRequest) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*AskRequest) ProtoMessage() {}
-
-func (x *AskRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_pair_v1_pair_proto_msgTypes[30]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use AskRequest.ProtoReflect.Descriptor instead.
-func (*AskRequest) Descriptor() ([]byte, []int) {
-	return file_pair_v1_pair_proto_rawDescGZIP(), []int{30}
-}
-
-func (x *AskRequest) GetId() string {
-	if x != nil {
-		return x.Id
-	}
-	return ""
-}
-
-func (x *AskRequest) GetContent() string {
-	if x != nil {
-		return x.Content
-	}
-	return ""
-}
-
-func (x *AskRequest) GetSessionId() string {
-	if x != nil {
-		return x.SessionId
-	}
-	return ""
-}
-
-type AskResponse struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Id            string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
-	Path          string                 `protobuf:"bytes,2,opt,name=path,proto3" json:"path,omitempty"`
-	Replaced      bool                   `protobuf:"varint,3,opt,name=replaced,proto3" json:"replaced,omitempty"`
-	Decision      *Decision              `protobuf:"bytes,4,opt,name=decision,proto3" json:"decision,omitempty"`
-	UiUrl         string                 `protobuf:"bytes,5,opt,name=ui_url,json=uiUrl,proto3" json:"ui_url,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *AskResponse) Reset() {
-	*x = AskResponse{}
-	mi := &file_pair_v1_pair_proto_msgTypes[31]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *AskResponse) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*AskResponse) ProtoMessage() {}
-
-func (x *AskResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_pair_v1_pair_proto_msgTypes[31]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use AskResponse.ProtoReflect.Descriptor instead.
-func (*AskResponse) Descriptor() ([]byte, []int) {
-	return file_pair_v1_pair_proto_rawDescGZIP(), []int{31}
-}
-
-func (x *AskResponse) GetId() string {
-	if x != nil {
-		return x.Id
-	}
-	return ""
-}
-
-func (x *AskResponse) GetPath() string {
-	if x != nil {
-		return x.Path
-	}
-	return ""
-}
-
-func (x *AskResponse) GetReplaced() bool {
-	if x != nil {
-		return x.Replaced
-	}
-	return false
-}
-
-func (x *AskResponse) GetDecision() *Decision {
-	if x != nil {
-		return x.Decision
-	}
-	return nil
-}
-
-func (x *AskResponse) GetUiUrl() string {
-	if x != nil {
-		return x.UiUrl
-	}
-	return ""
-}
-
-type WaitDecisionRequest struct {
+type EditRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	Id    string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
-	// 0 时取 config.toml 的 ask_wait_timeout_secs.
-	TimeoutSecs   int32  `protobuf:"varint,2,opt,name=timeout_secs,json=timeoutSecs,proto3" json:"timeout_secs,omitempty"`
-	SessionId     string `protobuf:"bytes,3,opt,name=session_id,json=sessionId,proto3" json:"session_id,omitempty"`
+	// doc 或 doc#sec, 输入格式与 Update 相同.
+	Target        string `protobuf:"bytes,1,opt,name=target,proto3" json:"target,omitempty"`
+	Content       string `protobuf:"bytes,2,opt,name=content,proto3" json:"content,omitempty"`
+	Base          string `protobuf:"bytes,3,opt,name=base,proto3" json:"base,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
-func (x *WaitDecisionRequest) Reset() {
-	*x = WaitDecisionRequest{}
-	mi := &file_pair_v1_pair_proto_msgTypes[32]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *WaitDecisionRequest) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*WaitDecisionRequest) ProtoMessage() {}
-
-func (x *WaitDecisionRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_pair_v1_pair_proto_msgTypes[32]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use WaitDecisionRequest.ProtoReflect.Descriptor instead.
-func (*WaitDecisionRequest) Descriptor() ([]byte, []int) {
-	return file_pair_v1_pair_proto_rawDescGZIP(), []int{32}
-}
-
-func (x *WaitDecisionRequest) GetId() string {
-	if x != nil {
-		return x.Id
-	}
-	return ""
-}
-
-func (x *WaitDecisionRequest) GetTimeoutSecs() int32 {
-	if x != nil {
-		return x.TimeoutSecs
-	}
-	return 0
-}
-
-func (x *WaitDecisionRequest) GetSessionId() string {
-	if x != nil {
-		return x.SessionId
-	}
-	return ""
-}
-
-type WaitDecisionResponse struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Decided       bool                   `protobuf:"varint,1,opt,name=decided,proto3" json:"decided,omitempty"`
-	Feedback      *Feedback              `protobuf:"bytes,2,opt,name=feedback,proto3" json:"feedback,omitempty"`
-	DefaultOption string                 `protobuf:"bytes,3,opt,name=default_option,json=defaultOption,proto3" json:"default_option,omitempty"`
-	TimeoutSecs   int32                  `protobuf:"varint,4,opt,name=timeout_secs,json=timeoutSecs,proto3" json:"timeout_secs,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *WaitDecisionResponse) Reset() {
-	*x = WaitDecisionResponse{}
-	mi := &file_pair_v1_pair_proto_msgTypes[33]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *WaitDecisionResponse) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*WaitDecisionResponse) ProtoMessage() {}
-
-func (x *WaitDecisionResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_pair_v1_pair_proto_msgTypes[33]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use WaitDecisionResponse.ProtoReflect.Descriptor instead.
-func (*WaitDecisionResponse) Descriptor() ([]byte, []int) {
-	return file_pair_v1_pair_proto_rawDescGZIP(), []int{33}
-}
-
-func (x *WaitDecisionResponse) GetDecided() bool {
-	if x != nil {
-		return x.Decided
-	}
-	return false
-}
-
-func (x *WaitDecisionResponse) GetFeedback() *Feedback {
-	if x != nil {
-		return x.Feedback
-	}
-	return nil
-}
-
-func (x *WaitDecisionResponse) GetDefaultOption() string {
-	if x != nil {
-		return x.DefaultOption
-	}
-	return ""
-}
-
-func (x *WaitDecisionResponse) GetTimeoutSecs() int32 {
-	if x != nil {
-		return x.TimeoutSecs
-	}
-	return 0
-}
-
-type DrainRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	SessionId     string                 `protobuf:"bytes,1,opt,name=session_id,json=sessionId,proto3" json:"session_id,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *DrainRequest) Reset() {
-	*x = DrainRequest{}
-	mi := &file_pair_v1_pair_proto_msgTypes[34]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *DrainRequest) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*DrainRequest) ProtoMessage() {}
-
-func (x *DrainRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_pair_v1_pair_proto_msgTypes[34]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use DrainRequest.ProtoReflect.Descriptor instead.
-func (*DrainRequest) Descriptor() ([]byte, []int) {
-	return file_pair_v1_pair_proto_rawDescGZIP(), []int{34}
-}
-
-func (x *DrainRequest) GetSessionId() string {
-	if x != nil {
-		return x.SessionId
-	}
-	return ""
-}
-
-type DrainResponse struct {
-	state protoimpl.MessageState `protogen:"open.v1"`
-	Items []*Feedback            `protobuf:"bytes,1,rep,name=items,proto3" json:"items,omitempty"`
-	// 此前已读取但尚未闭环的反馈, 不含本次读取的条目; 读取它们的会话中断后由后续会话接手闭环.
-	Unresolved    []*Feedback `protobuf:"bytes,2,rep,name=unresolved,proto3" json:"unresolved,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *DrainResponse) Reset() {
-	*x = DrainResponse{}
-	mi := &file_pair_v1_pair_proto_msgTypes[35]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *DrainResponse) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*DrainResponse) ProtoMessage() {}
-
-func (x *DrainResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_pair_v1_pair_proto_msgTypes[35]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use DrainResponse.ProtoReflect.Descriptor instead.
-func (*DrainResponse) Descriptor() ([]byte, []int) {
-	return file_pair_v1_pair_proto_rawDescGZIP(), []int{35}
-}
-
-func (x *DrainResponse) GetItems() []*Feedback {
-	if x != nil {
-		return x.Items
-	}
-	return nil
-}
-
-func (x *DrainResponse) GetUnresolved() []*Feedback {
-	if x != nil {
-		return x.Unresolved
-	}
-	return nil
-}
-
-type StageDecideRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	DecisionId    string                 `protobuf:"bytes,1,opt,name=decision_id,json=decisionId,proto3" json:"decision_id,omitempty"`
-	Pick          string                 `protobuf:"bytes,2,opt,name=pick,proto3" json:"pick,omitempty"`
-	Note          string                 `protobuf:"bytes,3,opt,name=note,proto3" json:"note,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *StageDecideRequest) Reset() {
-	*x = StageDecideRequest{}
+func (x *EditRequest) Reset() {
+	*x = EditRequest{}
 	mi := &file_pair_v1_pair_proto_msgTypes[36]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
 
-func (x *StageDecideRequest) String() string {
+func (x *EditRequest) String() string {
 	return protoimpl.X.MessageStringOf(x)
 }
 
-func (*StageDecideRequest) ProtoMessage() {}
+func (*EditRequest) ProtoMessage() {}
 
-func (x *StageDecideRequest) ProtoReflect() protoreflect.Message {
+func (x *EditRequest) ProtoReflect() protoreflect.Message {
 	mi := &file_pair_v1_pair_proto_msgTypes[36]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
@@ -2933,159 +2835,55 @@ func (x *StageDecideRequest) ProtoReflect() protoreflect.Message {
 	return mi.MessageOf(x)
 }
 
-// Deprecated: Use StageDecideRequest.ProtoReflect.Descriptor instead.
-func (*StageDecideRequest) Descriptor() ([]byte, []int) {
+// Deprecated: Use EditRequest.ProtoReflect.Descriptor instead.
+func (*EditRequest) Descriptor() ([]byte, []int) {
 	return file_pair_v1_pair_proto_rawDescGZIP(), []int{36}
 }
 
-func (x *StageDecideRequest) GetDecisionId() string {
-	if x != nil {
-		return x.DecisionId
-	}
-	return ""
-}
-
-func (x *StageDecideRequest) GetPick() string {
-	if x != nil {
-		return x.Pick
-	}
-	return ""
-}
-
-func (x *StageDecideRequest) GetNote() string {
-	if x != nil {
-		return x.Note
-	}
-	return ""
-}
-
-type StageDecideResponse struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Item          *Feedback              `protobuf:"bytes,1,opt,name=item,proto3" json:"item,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *StageDecideResponse) Reset() {
-	*x = StageDecideResponse{}
-	mi := &file_pair_v1_pair_proto_msgTypes[37]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *StageDecideResponse) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*StageDecideResponse) ProtoMessage() {}
-
-func (x *StageDecideResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_pair_v1_pair_proto_msgTypes[37]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use StageDecideResponse.ProtoReflect.Descriptor instead.
-func (*StageDecideResponse) Descriptor() ([]byte, []int) {
-	return file_pair_v1_pair_proto_rawDescGZIP(), []int{37}
-}
-
-func (x *StageDecideResponse) GetItem() *Feedback {
-	if x != nil {
-		return x.Item
-	}
-	return nil
-}
-
-type StageNoteRequest struct {
-	state protoimpl.MessageState `protogen:"open.v1"`
-	// doc#sec
-	Target        string `protobuf:"bytes,1,opt,name=target,proto3" json:"target,omitempty"`
-	AssumptionId  string `protobuf:"bytes,2,opt,name=assumption_id,json=assumptionId,proto3" json:"assumption_id,omitempty"`
-	Message       string `protobuf:"bytes,3,opt,name=message,proto3" json:"message,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *StageNoteRequest) Reset() {
-	*x = StageNoteRequest{}
-	mi := &file_pair_v1_pair_proto_msgTypes[38]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *StageNoteRequest) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*StageNoteRequest) ProtoMessage() {}
-
-func (x *StageNoteRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_pair_v1_pair_proto_msgTypes[38]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use StageNoteRequest.ProtoReflect.Descriptor instead.
-func (*StageNoteRequest) Descriptor() ([]byte, []int) {
-	return file_pair_v1_pair_proto_rawDescGZIP(), []int{38}
-}
-
-func (x *StageNoteRequest) GetTarget() string {
+func (x *EditRequest) GetTarget() string {
 	if x != nil {
 		return x.Target
 	}
 	return ""
 }
 
-func (x *StageNoteRequest) GetAssumptionId() string {
+func (x *EditRequest) GetContent() string {
 	if x != nil {
-		return x.AssumptionId
+		return x.Content
 	}
 	return ""
 }
 
-func (x *StageNoteRequest) GetMessage() string {
+func (x *EditRequest) GetBase() string {
 	if x != nil {
-		return x.Message
+		return x.Base
 	}
 	return ""
 }
 
-type StageNoteResponse struct {
+type EditResponse struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
-	Item          *Feedback              `protobuf:"bytes,1,opt,name=item,proto3" json:"item,omitempty"`
+	DocId         string                 `protobuf:"bytes,1,opt,name=doc_id,json=docId,proto3" json:"doc_id,omitempty"`
+	Base          string                 `protobuf:"bytes,2,opt,name=base,proto3" json:"base,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
-func (x *StageNoteResponse) Reset() {
-	*x = StageNoteResponse{}
-	mi := &file_pair_v1_pair_proto_msgTypes[39]
+func (x *EditResponse) Reset() {
+	*x = EditResponse{}
+	mi := &file_pair_v1_pair_proto_msgTypes[37]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
 
-func (x *StageNoteResponse) String() string {
+func (x *EditResponse) String() string {
 	return protoimpl.X.MessageStringOf(x)
 }
 
-func (*StageNoteResponse) ProtoMessage() {}
+func (*EditResponse) ProtoMessage() {}
 
-func (x *StageNoteResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_pair_v1_pair_proto_msgTypes[39]
+func (x *EditResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_pair_v1_pair_proto_msgTypes[37]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3096,185 +2894,23 @@ func (x *StageNoteResponse) ProtoReflect() protoreflect.Message {
 	return mi.MessageOf(x)
 }
 
-// Deprecated: Use StageNoteResponse.ProtoReflect.Descriptor instead.
-func (*StageNoteResponse) Descriptor() ([]byte, []int) {
-	return file_pair_v1_pair_proto_rawDescGZIP(), []int{39}
+// Deprecated: Use EditResponse.ProtoReflect.Descriptor instead.
+func (*EditResponse) Descriptor() ([]byte, []int) {
+	return file_pair_v1_pair_proto_rawDescGZIP(), []int{37}
 }
 
-func (x *StageNoteResponse) GetItem() *Feedback {
+func (x *EditResponse) GetDocId() string {
 	if x != nil {
-		return x.Item
-	}
-	return nil
-}
-
-type StageRemoveRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Id            string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *StageRemoveRequest) Reset() {
-	*x = StageRemoveRequest{}
-	mi := &file_pair_v1_pair_proto_msgTypes[40]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *StageRemoveRequest) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*StageRemoveRequest) ProtoMessage() {}
-
-func (x *StageRemoveRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_pair_v1_pair_proto_msgTypes[40]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use StageRemoveRequest.ProtoReflect.Descriptor instead.
-func (*StageRemoveRequest) Descriptor() ([]byte, []int) {
-	return file_pair_v1_pair_proto_rawDescGZIP(), []int{40}
-}
-
-func (x *StageRemoveRequest) GetId() string {
-	if x != nil {
-		return x.Id
+		return x.DocId
 	}
 	return ""
 }
 
-type StageRemoveResponse struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *StageRemoveResponse) Reset() {
-	*x = StageRemoveResponse{}
-	mi := &file_pair_v1_pair_proto_msgTypes[41]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *StageRemoveResponse) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*StageRemoveResponse) ProtoMessage() {}
-
-func (x *StageRemoveResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_pair_v1_pair_proto_msgTypes[41]
+func (x *EditResponse) GetBase() string {
 	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
+		return x.Base
 	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use StageRemoveResponse.ProtoReflect.Descriptor instead.
-func (*StageRemoveResponse) Descriptor() ([]byte, []int) {
-	return file_pair_v1_pair_proto_rawDescGZIP(), []int{41}
-}
-
-type ListFeedbackRequest struct {
-	state protoimpl.MessageState `protogen:"open.v1"`
-	// 为空时返回当前分支全部未闭环条目.
-	States        []FeedbackState `protobuf:"varint,1,rep,packed,name=states,proto3,enum=pair.v1.FeedbackState" json:"states,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *ListFeedbackRequest) Reset() {
-	*x = ListFeedbackRequest{}
-	mi := &file_pair_v1_pair_proto_msgTypes[42]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *ListFeedbackRequest) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*ListFeedbackRequest) ProtoMessage() {}
-
-func (x *ListFeedbackRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_pair_v1_pair_proto_msgTypes[42]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use ListFeedbackRequest.ProtoReflect.Descriptor instead.
-func (*ListFeedbackRequest) Descriptor() ([]byte, []int) {
-	return file_pair_v1_pair_proto_rawDescGZIP(), []int{42}
-}
-
-func (x *ListFeedbackRequest) GetStates() []FeedbackState {
-	if x != nil {
-		return x.States
-	}
-	return nil
-}
-
-type ListFeedbackResponse struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Items         []*Feedback            `protobuf:"bytes,1,rep,name=items,proto3" json:"items,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *ListFeedbackResponse) Reset() {
-	*x = ListFeedbackResponse{}
-	mi := &file_pair_v1_pair_proto_msgTypes[43]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *ListFeedbackResponse) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*ListFeedbackResponse) ProtoMessage() {}
-
-func (x *ListFeedbackResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_pair_v1_pair_proto_msgTypes[43]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use ListFeedbackResponse.ProtoReflect.Descriptor instead.
-func (*ListFeedbackResponse) Descriptor() ([]byte, []int) {
-	return file_pair_v1_pair_proto_rawDescGZIP(), []int{43}
-}
-
-func (x *ListFeedbackResponse) GetItems() []*Feedback {
-	if x != nil {
-		return x.Items
-	}
-	return nil
+	return ""
 }
 
 type ConfirmRequest struct {
@@ -3287,7 +2923,7 @@ type ConfirmRequest struct {
 
 func (x *ConfirmRequest) Reset() {
 	*x = ConfirmRequest{}
-	mi := &file_pair_v1_pair_proto_msgTypes[44]
+	mi := &file_pair_v1_pair_proto_msgTypes[38]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3299,7 +2935,7 @@ func (x *ConfirmRequest) String() string {
 func (*ConfirmRequest) ProtoMessage() {}
 
 func (x *ConfirmRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_pair_v1_pair_proto_msgTypes[44]
+	mi := &file_pair_v1_pair_proto_msgTypes[38]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3312,7 +2948,7 @@ func (x *ConfirmRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ConfirmRequest.ProtoReflect.Descriptor instead.
 func (*ConfirmRequest) Descriptor() ([]byte, []int) {
-	return file_pair_v1_pair_proto_rawDescGZIP(), []int{44}
+	return file_pair_v1_pair_proto_rawDescGZIP(), []int{38}
 }
 
 func (x *ConfirmRequest) GetTarget() string {
@@ -3333,7 +2969,7 @@ type ConfirmResponse struct {
 
 func (x *ConfirmResponse) Reset() {
 	*x = ConfirmResponse{}
-	mi := &file_pair_v1_pair_proto_msgTypes[45]
+	mi := &file_pair_v1_pair_proto_msgTypes[39]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3345,7 +2981,7 @@ func (x *ConfirmResponse) String() string {
 func (*ConfirmResponse) ProtoMessage() {}
 
 func (x *ConfirmResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_pair_v1_pair_proto_msgTypes[45]
+	mi := &file_pair_v1_pair_proto_msgTypes[39]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3358,7 +2994,7 @@ func (x *ConfirmResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ConfirmResponse.ProtoReflect.Descriptor instead.
 func (*ConfirmResponse) Descriptor() ([]byte, []int) {
-	return file_pair_v1_pair_proto_rawDescGZIP(), []int{45}
+	return file_pair_v1_pair_proto_rawDescGZIP(), []int{39}
 }
 
 func (x *ConfirmResponse) GetDocId() string {
@@ -3382,80 +3018,32 @@ func (x *ConfirmResponse) GetBase() string {
 	return ""
 }
 
-type AckRetractedRequest struct {
-	state protoimpl.MessageState `protogen:"open.v1"`
-	// doc#sec
-	Target        string `protobuf:"bytes,1,opt,name=target,proto3" json:"target,omitempty"`
-	AssumptionId  string `protobuf:"bytes,2,opt,name=assumption_id,json=assumptionId,proto3" json:"assumption_id,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *AckRetractedRequest) Reset() {
-	*x = AckRetractedRequest{}
-	mi := &file_pair_v1_pair_proto_msgTypes[46]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *AckRetractedRequest) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*AckRetractedRequest) ProtoMessage() {}
-
-func (x *AckRetractedRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_pair_v1_pair_proto_msgTypes[46]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use AckRetractedRequest.ProtoReflect.Descriptor instead.
-func (*AckRetractedRequest) Descriptor() ([]byte, []int) {
-	return file_pair_v1_pair_proto_rawDescGZIP(), []int{46}
-}
-
-func (x *AckRetractedRequest) GetTarget() string {
-	if x != nil {
-		return x.Target
-	}
-	return ""
-}
-
-func (x *AckRetractedRequest) GetAssumptionId() string {
-	if x != nil {
-		return x.AssumptionId
-	}
-	return ""
-}
-
-type AckRetractedResponse struct {
+type AskRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
+	Session       *SessionRef            `protobuf:"bytes,1,opt,name=session,proto3" json:"session,omitempty"`
+	Title         string                 `protobuf:"bytes,2,opt,name=title,proto3" json:"title,omitempty"`
+	Body          string                 `protobuf:"bytes,3,opt,name=body,proto3" json:"body,omitempty"`
+	Targets       []string               `protobuf:"bytes,4,rep,name=targets,proto3" json:"targets,omitempty"`
+	DefaultOption string                 `protobuf:"bytes,5,opt,name=default_option,json=defaultOption,proto3" json:"default_option,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
-func (x *AckRetractedResponse) Reset() {
-	*x = AckRetractedResponse{}
-	mi := &file_pair_v1_pair_proto_msgTypes[47]
+func (x *AskRequest) Reset() {
+	*x = AskRequest{}
+	mi := &file_pair_v1_pair_proto_msgTypes[40]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
 
-func (x *AckRetractedResponse) String() string {
+func (x *AskRequest) String() string {
 	return protoimpl.X.MessageStringOf(x)
 }
 
-func (*AckRetractedResponse) ProtoMessage() {}
+func (*AskRequest) ProtoMessage() {}
 
-func (x *AckRetractedResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_pair_v1_pair_proto_msgTypes[47]
+func (x *AskRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_pair_v1_pair_proto_msgTypes[40]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3466,183 +3054,68 @@ func (x *AckRetractedResponse) ProtoReflect() protoreflect.Message {
 	return mi.MessageOf(x)
 }
 
-// Deprecated: Use AckRetractedResponse.ProtoReflect.Descriptor instead.
-func (*AckRetractedResponse) Descriptor() ([]byte, []int) {
-	return file_pair_v1_pair_proto_rawDescGZIP(), []int{47}
+// Deprecated: Use AskRequest.ProtoReflect.Descriptor instead.
+func (*AskRequest) Descriptor() ([]byte, []int) {
+	return file_pair_v1_pair_proto_rawDescGZIP(), []int{40}
 }
 
-type TriggerRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Steer         bool                   `protobuf:"varint,1,opt,name=steer,proto3" json:"steer,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *TriggerRequest) Reset() {
-	*x = TriggerRequest{}
-	mi := &file_pair_v1_pair_proto_msgTypes[48]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *TriggerRequest) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*TriggerRequest) ProtoMessage() {}
-
-func (x *TriggerRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_pair_v1_pair_proto_msgTypes[48]
+func (x *AskRequest) GetSession() *SessionRef {
 	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use TriggerRequest.ProtoReflect.Descriptor instead.
-func (*TriggerRequest) Descriptor() ([]byte, []int) {
-	return file_pair_v1_pair_proto_rawDescGZIP(), []int{48}
-}
-
-func (x *TriggerRequest) GetSteer() bool {
-	if x != nil {
-		return x.Steer
-	}
-	return false
-}
-
-type TriggerResponse struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Items         []*Feedback            `protobuf:"bytes,1,rep,name=items,proto3" json:"items,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *TriggerResponse) Reset() {
-	*x = TriggerResponse{}
-	mi := &file_pair_v1_pair_proto_msgTypes[49]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *TriggerResponse) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*TriggerResponse) ProtoMessage() {}
-
-func (x *TriggerResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_pair_v1_pair_proto_msgTypes[49]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use TriggerResponse.ProtoReflect.Descriptor instead.
-func (*TriggerResponse) Descriptor() ([]byte, []int) {
-	return file_pair_v1_pair_proto_rawDescGZIP(), []int{49}
-}
-
-func (x *TriggerResponse) GetItems() []*Feedback {
-	if x != nil {
-		return x.Items
+		return x.Session
 	}
 	return nil
 }
 
-type BindRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Targets       []string               `protobuf:"bytes,1,rep,name=targets,proto3" json:"targets,omitempty"`
-	SessionId     string                 `protobuf:"bytes,2,opt,name=session_id,json=sessionId,proto3" json:"session_id,omitempty"`
-	Preserve      string                 `protobuf:"bytes,3,opt,name=preserve,proto3" json:"preserve,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *BindRequest) Reset() {
-	*x = BindRequest{}
-	mi := &file_pair_v1_pair_proto_msgTypes[50]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *BindRequest) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*BindRequest) ProtoMessage() {}
-
-func (x *BindRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_pair_v1_pair_proto_msgTypes[50]
+func (x *AskRequest) GetTitle() string {
 	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
+		return x.Title
 	}
-	return mi.MessageOf(x)
+	return ""
 }
 
-// Deprecated: Use BindRequest.ProtoReflect.Descriptor instead.
-func (*BindRequest) Descriptor() ([]byte, []int) {
-	return file_pair_v1_pair_proto_rawDescGZIP(), []int{50}
+func (x *AskRequest) GetBody() string {
+	if x != nil {
+		return x.Body
+	}
+	return ""
 }
 
-func (x *BindRequest) GetTargets() []string {
+func (x *AskRequest) GetTargets() []string {
 	if x != nil {
 		return x.Targets
 	}
 	return nil
 }
 
-func (x *BindRequest) GetSessionId() string {
+func (x *AskRequest) GetDefaultOption() string {
 	if x != nil {
-		return x.SessionId
+		return x.DefaultOption
 	}
 	return ""
 }
 
-func (x *BindRequest) GetPreserve() string {
-	if x != nil {
-		return x.Preserve
-	}
-	return ""
-}
-
-type BoundDoc struct {
+type AskResponse struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
-	DocId         string                 `protobuf:"bytes,1,opt,name=doc_id,json=docId,proto3" json:"doc_id,omitempty"`
-	Sections      []string               `protobuf:"bytes,2,rep,name=sections,proto3" json:"sections,omitempty"`
-	Base          string                 `protobuf:"bytes,3,opt,name=base,proto3" json:"base,omitempty"`
+	Request       *Interaction           `protobuf:"bytes,1,opt,name=request,proto3" json:"request,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
-func (x *BoundDoc) Reset() {
-	*x = BoundDoc{}
-	mi := &file_pair_v1_pair_proto_msgTypes[51]
+func (x *AskResponse) Reset() {
+	*x = AskResponse{}
+	mi := &file_pair_v1_pair_proto_msgTypes[41]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
 
-func (x *BoundDoc) String() string {
+func (x *AskResponse) String() string {
 	return protoimpl.X.MessageStringOf(x)
 }
 
-func (*BoundDoc) ProtoMessage() {}
+func (*AskResponse) ProtoMessage() {}
 
-func (x *BoundDoc) ProtoReflect() protoreflect.Message {
-	mi := &file_pair_v1_pair_proto_msgTypes[51]
+func (x *AskResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_pair_v1_pair_proto_msgTypes[41]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3653,142 +3126,43 @@ func (x *BoundDoc) ProtoReflect() protoreflect.Message {
 	return mi.MessageOf(x)
 }
 
-// Deprecated: Use BoundDoc.ProtoReflect.Descriptor instead.
-func (*BoundDoc) Descriptor() ([]byte, []int) {
-	return file_pair_v1_pair_proto_rawDescGZIP(), []int{51}
+// Deprecated: Use AskResponse.ProtoReflect.Descriptor instead.
+func (*AskResponse) Descriptor() ([]byte, []int) {
+	return file_pair_v1_pair_proto_rawDescGZIP(), []int{41}
 }
 
-func (x *BoundDoc) GetDocId() string {
+func (x *AskResponse) GetRequest() *Interaction {
 	if x != nil {
-		return x.DocId
-	}
-	return ""
-}
-
-func (x *BoundDoc) GetSections() []string {
-	if x != nil {
-		return x.Sections
+		return x.Request
 	}
 	return nil
 }
 
-func (x *BoundDoc) GetBase() string {
-	if x != nil {
-		return x.Base
-	}
-	return ""
-}
-
-type BindResponse struct {
-	state     protoimpl.MessageState `protogen:"open.v1"`
-	BindId    string                 `protobuf:"bytes,1,opt,name=bind_id,json=bindId,proto3" json:"bind_id,omitempty"`
-	SessionId string                 `protobuf:"bytes,2,opt,name=session_id,json=sessionId,proto3" json:"session_id,omitempty"`
-	Docs      []*BoundDoc            `protobuf:"bytes,3,rep,name=docs,proto3" json:"docs,omitempty"`
-	// 与其他会话命中同一区块的冲突.
-	Conflicts []string `protobuf:"bytes,4,rep,name=conflicts,proto3" json:"conflicts,omitempty"`
-	// 其他会话正在修改的区块等单向提示.
-	Notices []string `protobuf:"bytes,5,rep,name=notices,proto3" json:"notices,omitempty"`
-	// 压成一行后记录的保持规格原因.
-	Preserve      string `protobuf:"bytes,6,opt,name=preserve,proto3" json:"preserve,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *BindResponse) Reset() {
-	*x = BindResponse{}
-	mi := &file_pair_v1_pair_proto_msgTypes[52]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *BindResponse) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*BindResponse) ProtoMessage() {}
-
-func (x *BindResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_pair_v1_pair_proto_msgTypes[52]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use BindResponse.ProtoReflect.Descriptor instead.
-func (*BindResponse) Descriptor() ([]byte, []int) {
-	return file_pair_v1_pair_proto_rawDescGZIP(), []int{52}
-}
-
-func (x *BindResponse) GetBindId() string {
-	if x != nil {
-		return x.BindId
-	}
-	return ""
-}
-
-func (x *BindResponse) GetSessionId() string {
-	if x != nil {
-		return x.SessionId
-	}
-	return ""
-}
-
-func (x *BindResponse) GetDocs() []*BoundDoc {
-	if x != nil {
-		return x.Docs
-	}
-	return nil
-}
-
-func (x *BindResponse) GetConflicts() []string {
-	if x != nil {
-		return x.Conflicts
-	}
-	return nil
-}
-
-func (x *BindResponse) GetNotices() []string {
-	if x != nil {
-		return x.Notices
-	}
-	return nil
-}
-
-func (x *BindResponse) GetPreserve() string {
-	if x != nil {
-		return x.Preserve
-	}
-	return ""
-}
-
-type SkipUpdateRequest struct {
+type ReviewRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
-	SessionId     string                 `protobuf:"bytes,1,opt,name=session_id,json=sessionId,proto3" json:"session_id,omitempty"`
-	Reason        string                 `protobuf:"bytes,2,opt,name=reason,proto3" json:"reason,omitempty"`
+	Session       *SessionRef            `protobuf:"bytes,1,opt,name=session,proto3" json:"session,omitempty"`
+	Title         string                 `protobuf:"bytes,2,opt,name=title,proto3" json:"title,omitempty"`
+	Message       string                 `protobuf:"bytes,3,opt,name=message,proto3" json:"message,omitempty"`
+	Targets       []string               `protobuf:"bytes,4,rep,name=targets,proto3" json:"targets,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
-func (x *SkipUpdateRequest) Reset() {
-	*x = SkipUpdateRequest{}
-	mi := &file_pair_v1_pair_proto_msgTypes[53]
+func (x *ReviewRequest) Reset() {
+	*x = ReviewRequest{}
+	mi := &file_pair_v1_pair_proto_msgTypes[42]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
 
-func (x *SkipUpdateRequest) String() string {
+func (x *ReviewRequest) String() string {
 	return protoimpl.X.MessageStringOf(x)
 }
 
-func (*SkipUpdateRequest) ProtoMessage() {}
+func (*ReviewRequest) ProtoMessage() {}
 
-func (x *SkipUpdateRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_pair_v1_pair_proto_msgTypes[53]
+func (x *ReviewRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_pair_v1_pair_proto_msgTypes[42]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3799,48 +3173,109 @@ func (x *SkipUpdateRequest) ProtoReflect() protoreflect.Message {
 	return mi.MessageOf(x)
 }
 
-// Deprecated: Use SkipUpdateRequest.ProtoReflect.Descriptor instead.
-func (*SkipUpdateRequest) Descriptor() ([]byte, []int) {
-	return file_pair_v1_pair_proto_rawDescGZIP(), []int{53}
+// Deprecated: Use ReviewRequest.ProtoReflect.Descriptor instead.
+func (*ReviewRequest) Descriptor() ([]byte, []int) {
+	return file_pair_v1_pair_proto_rawDescGZIP(), []int{42}
 }
 
-func (x *SkipUpdateRequest) GetSessionId() string {
+func (x *ReviewRequest) GetSession() *SessionRef {
 	if x != nil {
-		return x.SessionId
+		return x.Session
+	}
+	return nil
+}
+
+func (x *ReviewRequest) GetTitle() string {
+	if x != nil {
+		return x.Title
 	}
 	return ""
 }
 
-func (x *SkipUpdateRequest) GetReason() string {
+func (x *ReviewRequest) GetMessage() string {
 	if x != nil {
-		return x.Reason
+		return x.Message
 	}
 	return ""
 }
 
-type SkipUpdateResponse struct {
+func (x *ReviewRequest) GetTargets() []string {
+	if x != nil {
+		return x.Targets
+	}
+	return nil
+}
+
+type ReviewResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Request       *Interaction           `protobuf:"bytes,1,opt,name=request,proto3" json:"request,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ReviewResponse) Reset() {
+	*x = ReviewResponse{}
+	mi := &file_pair_v1_pair_proto_msgTypes[43]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ReviewResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ReviewResponse) ProtoMessage() {}
+
+func (x *ReviewResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_pair_v1_pair_proto_msgTypes[43]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ReviewResponse.ProtoReflect.Descriptor instead.
+func (*ReviewResponse) Descriptor() ([]byte, []int) {
+	return file_pair_v1_pair_proto_rawDescGZIP(), []int{43}
+}
+
+func (x *ReviewResponse) GetRequest() *Interaction {
+	if x != nil {
+		return x.Request
+	}
+	return nil
+}
+
+type WaitRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// 压成一行后登记的跳过原因, 即写入 Pair-Skip trailer 的内容.
-	Reason        string `protobuf:"bytes,1,opt,name=reason,proto3" json:"reason,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	Id    string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	// 0 表示不限.
+	TimeoutSecs int32 `protobuf:"varint,2,opt,name=timeout_secs,json=timeoutSecs,proto3" json:"timeout_secs,omitempty"`
+	// 调用方断开 (MCP 取消或连接断开) 时把仍在等待的请求标为 cancelled; CLI 不设, 超时后可续等.
+	CancelOnDisconnect bool `protobuf:"varint,3,opt,name=cancel_on_disconnect,json=cancelOnDisconnect,proto3" json:"cancel_on_disconnect,omitempty"`
+	unknownFields      protoimpl.UnknownFields
+	sizeCache          protoimpl.SizeCache
 }
 
-func (x *SkipUpdateResponse) Reset() {
-	*x = SkipUpdateResponse{}
-	mi := &file_pair_v1_pair_proto_msgTypes[54]
+func (x *WaitRequest) Reset() {
+	*x = WaitRequest{}
+	mi := &file_pair_v1_pair_proto_msgTypes[44]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
 
-func (x *SkipUpdateResponse) String() string {
+func (x *WaitRequest) String() string {
 	return protoimpl.X.MessageStringOf(x)
 }
 
-func (*SkipUpdateResponse) ProtoMessage() {}
+func (*WaitRequest) ProtoMessage() {}
 
-func (x *SkipUpdateResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_pair_v1_pair_proto_msgTypes[54]
+func (x *WaitRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_pair_v1_pair_proto_msgTypes[44]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3851,237 +3286,203 @@ func (x *SkipUpdateResponse) ProtoReflect() protoreflect.Message {
 	return mi.MessageOf(x)
 }
 
-// Deprecated: Use SkipUpdateResponse.ProtoReflect.Descriptor instead.
-func (*SkipUpdateResponse) Descriptor() ([]byte, []int) {
-	return file_pair_v1_pair_proto_rawDescGZIP(), []int{54}
+// Deprecated: Use WaitRequest.ProtoReflect.Descriptor instead.
+func (*WaitRequest) Descriptor() ([]byte, []int) {
+	return file_pair_v1_pair_proto_rawDescGZIP(), []int{44}
 }
 
-func (x *SkipUpdateResponse) GetReason() string {
-	if x != nil {
-		return x.Reason
-	}
-	return ""
-}
-
-type SetSessionStateRequest struct {
-	state     protoimpl.MessageState `protogen:"open.v1"`
-	SessionId string                 `protobuf:"bytes,1,opt,name=session_id,json=sessionId,proto3" json:"session_id,omitempty"`
-	// idle | running | waiting
-	State         string   `protobuf:"bytes,2,opt,name=state,proto3" json:"state,omitempty"`
-	Capabilities  []string `protobuf:"bytes,3,rep,name=capabilities,proto3" json:"capabilities,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *SetSessionStateRequest) Reset() {
-	*x = SetSessionStateRequest{}
-	mi := &file_pair_v1_pair_proto_msgTypes[55]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *SetSessionStateRequest) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*SetSessionStateRequest) ProtoMessage() {}
-
-func (x *SetSessionStateRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_pair_v1_pair_proto_msgTypes[55]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use SetSessionStateRequest.ProtoReflect.Descriptor instead.
-func (*SetSessionStateRequest) Descriptor() ([]byte, []int) {
-	return file_pair_v1_pair_proto_rawDescGZIP(), []int{55}
-}
-
-func (x *SetSessionStateRequest) GetSessionId() string {
-	if x != nil {
-		return x.SessionId
-	}
-	return ""
-}
-
-func (x *SetSessionStateRequest) GetState() string {
-	if x != nil {
-		return x.State
-	}
-	return ""
-}
-
-func (x *SetSessionStateRequest) GetCapabilities() []string {
-	if x != nil {
-		return x.Capabilities
-	}
-	return nil
-}
-
-type SetSessionStateResponse struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *SetSessionStateResponse) Reset() {
-	*x = SetSessionStateResponse{}
-	mi := &file_pair_v1_pair_proto_msgTypes[56]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *SetSessionStateResponse) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*SetSessionStateResponse) ProtoMessage() {}
-
-func (x *SetSessionStateResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_pair_v1_pair_proto_msgTypes[56]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use SetSessionStateResponse.ProtoReflect.Descriptor instead.
-func (*SetSessionStateResponse) Descriptor() ([]byte, []int) {
-	return file_pair_v1_pair_proto_rawDescGZIP(), []int{56}
-}
-
-type Session struct {
-	state        protoimpl.MessageState `protogen:"open.v1"`
-	Id           string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
-	ShortCode    string                 `protobuf:"bytes,2,opt,name=short_code,json=shortCode,proto3" json:"short_code,omitempty"`
-	State        string                 `protobuf:"bytes,3,opt,name=state,proto3" json:"state,omitempty"`
-	Capabilities []string               `protobuf:"bytes,4,rep,name=capabilities,proto3" json:"capabilities,omitempty"`
-	Bindings     []*BoundDoc            `protobuf:"bytes,5,rep,name=bindings,proto3" json:"bindings,omitempty"`
-	Preserve     string                 `protobuf:"bytes,6,opt,name=preserve,proto3" json:"preserve,omitempty"`
-	UpdatedAt    int64                  `protobuf:"varint,7,opt,name=updated_at,json=updatedAt,proto3" json:"updated_at,omitempty"`
-	// before-stop 同一原因第二次放行时仍未解决的拦截原因, 工作台标记为待核对; 新回合开始时清空.
-	Unverified    string `protobuf:"bytes,8,opt,name=unverified,proto3" json:"unverified,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *Session) Reset() {
-	*x = Session{}
-	mi := &file_pair_v1_pair_proto_msgTypes[57]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *Session) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*Session) ProtoMessage() {}
-
-func (x *Session) ProtoReflect() protoreflect.Message {
-	mi := &file_pair_v1_pair_proto_msgTypes[57]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use Session.ProtoReflect.Descriptor instead.
-func (*Session) Descriptor() ([]byte, []int) {
-	return file_pair_v1_pair_proto_rawDescGZIP(), []int{57}
-}
-
-func (x *Session) GetId() string {
+func (x *WaitRequest) GetId() string {
 	if x != nil {
 		return x.Id
 	}
 	return ""
 }
 
-func (x *Session) GetShortCode() string {
+func (x *WaitRequest) GetTimeoutSecs() int32 {
 	if x != nil {
-		return x.ShortCode
-	}
-	return ""
-}
-
-func (x *Session) GetState() string {
-	if x != nil {
-		return x.State
-	}
-	return ""
-}
-
-func (x *Session) GetCapabilities() []string {
-	if x != nil {
-		return x.Capabilities
-	}
-	return nil
-}
-
-func (x *Session) GetBindings() []*BoundDoc {
-	if x != nil {
-		return x.Bindings
-	}
-	return nil
-}
-
-func (x *Session) GetPreserve() string {
-	if x != nil {
-		return x.Preserve
-	}
-	return ""
-}
-
-func (x *Session) GetUpdatedAt() int64 {
-	if x != nil {
-		return x.UpdatedAt
+		return x.TimeoutSecs
 	}
 	return 0
 }
 
-func (x *Session) GetUnverified() string {
+func (x *WaitRequest) GetCancelOnDisconnect() bool {
 	if x != nil {
-		return x.Unverified
+		return x.CancelOnDisconnect
+	}
+	return false
+}
+
+type WaitResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Request       *Interaction           `protobuf:"bytes,1,opt,name=request,proto3" json:"request,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *WaitResponse) Reset() {
+	*x = WaitResponse{}
+	mi := &file_pair_v1_pair_proto_msgTypes[45]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *WaitResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*WaitResponse) ProtoMessage() {}
+
+func (x *WaitResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_pair_v1_pair_proto_msgTypes[45]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use WaitResponse.ProtoReflect.Descriptor instead.
+func (*WaitResponse) Descriptor() ([]byte, []int) {
+	return file_pair_v1_pair_proto_rawDescGZIP(), []int{45}
+}
+
+func (x *WaitResponse) GetRequest() *Interaction {
+	if x != nil {
+		return x.Request
+	}
+	return nil
+}
+
+type RespondRequest struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	Id    string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	// ask: 所选方案与备注.
+	Pick string `protobuf:"bytes,2,opt,name=pick,proto3" json:"pick,omitempty"`
+	Note string `protobuf:"bytes,3,opt,name=note,proto3" json:"note,omitempty"`
+	// ask: 自定义回复.
+	Reply string `protobuf:"bytes,4,opt,name=reply,proto3" json:"reply,omitempty"`
+	// ask: 按默认 / 暂不决定.
+	Skip bool `protobuf:"varint,5,opt,name=skip,proto3" json:"skip,omitempty"`
+	// 开发者取消.
+	Cancel bool `protobuf:"varint,6,opt,name=cancel,proto3" json:"cancel,omitempty"`
+	// review: 总体意见与单个区块的意见.
+	Comment       string         `protobuf:"bytes,7,opt,name=comment,proto3" json:"comment,omitempty"`
+	SectionNotes  []*SectionNote `protobuf:"bytes,8,rep,name=section_notes,json=sectionNotes,proto3" json:"section_notes,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *RespondRequest) Reset() {
+	*x = RespondRequest{}
+	mi := &file_pair_v1_pair_proto_msgTypes[46]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *RespondRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*RespondRequest) ProtoMessage() {}
+
+func (x *RespondRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_pair_v1_pair_proto_msgTypes[46]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use RespondRequest.ProtoReflect.Descriptor instead.
+func (*RespondRequest) Descriptor() ([]byte, []int) {
+	return file_pair_v1_pair_proto_rawDescGZIP(), []int{46}
+}
+
+func (x *RespondRequest) GetId() string {
+	if x != nil {
+		return x.Id
 	}
 	return ""
 }
 
-type ListSessionsRequest struct {
+func (x *RespondRequest) GetPick() string {
+	if x != nil {
+		return x.Pick
+	}
+	return ""
+}
+
+func (x *RespondRequest) GetNote() string {
+	if x != nil {
+		return x.Note
+	}
+	return ""
+}
+
+func (x *RespondRequest) GetReply() string {
+	if x != nil {
+		return x.Reply
+	}
+	return ""
+}
+
+func (x *RespondRequest) GetSkip() bool {
+	if x != nil {
+		return x.Skip
+	}
+	return false
+}
+
+func (x *RespondRequest) GetCancel() bool {
+	if x != nil {
+		return x.Cancel
+	}
+	return false
+}
+
+func (x *RespondRequest) GetComment() string {
+	if x != nil {
+		return x.Comment
+	}
+	return ""
+}
+
+func (x *RespondRequest) GetSectionNotes() []*SectionNote {
+	if x != nil {
+		return x.SectionNotes
+	}
+	return nil
+}
+
+type RespondResponse struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
+	Request       *Interaction           `protobuf:"bytes,1,opt,name=request,proto3" json:"request,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
-func (x *ListSessionsRequest) Reset() {
-	*x = ListSessionsRequest{}
-	mi := &file_pair_v1_pair_proto_msgTypes[58]
+func (x *RespondResponse) Reset() {
+	*x = RespondResponse{}
+	mi := &file_pair_v1_pair_proto_msgTypes[47]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
 
-func (x *ListSessionsRequest) String() string {
+func (x *RespondResponse) String() string {
 	return protoimpl.X.MessageStringOf(x)
 }
 
-func (*ListSessionsRequest) ProtoMessage() {}
+func (*RespondResponse) ProtoMessage() {}
 
-func (x *ListSessionsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_pair_v1_pair_proto_msgTypes[58]
+func (x *RespondResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_pair_v1_pair_proto_msgTypes[47]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4092,33 +3493,41 @@ func (x *ListSessionsRequest) ProtoReflect() protoreflect.Message {
 	return mi.MessageOf(x)
 }
 
-// Deprecated: Use ListSessionsRequest.ProtoReflect.Descriptor instead.
-func (*ListSessionsRequest) Descriptor() ([]byte, []int) {
-	return file_pair_v1_pair_proto_rawDescGZIP(), []int{58}
+// Deprecated: Use RespondResponse.ProtoReflect.Descriptor instead.
+func (*RespondResponse) Descriptor() ([]byte, []int) {
+	return file_pair_v1_pair_proto_rawDescGZIP(), []int{47}
 }
 
-type ListSessionsResponse struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Sessions      []*Session             `protobuf:"bytes,1,rep,name=sessions,proto3" json:"sessions,omitempty"`
+func (x *RespondResponse) GetRequest() *Interaction {
+	if x != nil {
+		return x.Request
+	}
+	return nil
+}
+
+type ListRequestsRequest struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// 为真时同时返回已结束的请求.
+	IncludeClosed bool `protobuf:"varint,1,opt,name=include_closed,json=includeClosed,proto3" json:"include_closed,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
-func (x *ListSessionsResponse) Reset() {
-	*x = ListSessionsResponse{}
-	mi := &file_pair_v1_pair_proto_msgTypes[59]
+func (x *ListRequestsRequest) Reset() {
+	*x = ListRequestsRequest{}
+	mi := &file_pair_v1_pair_proto_msgTypes[48]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
 
-func (x *ListSessionsResponse) String() string {
+func (x *ListRequestsRequest) String() string {
 	return protoimpl.X.MessageStringOf(x)
 }
 
-func (*ListSessionsResponse) ProtoMessage() {}
+func (*ListRequestsRequest) ProtoMessage() {}
 
-func (x *ListSessionsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_pair_v1_pair_proto_msgTypes[59]
+func (x *ListRequestsRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_pair_v1_pair_proto_msgTypes[48]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4129,33 +3538,75 @@ func (x *ListSessionsResponse) ProtoReflect() protoreflect.Message {
 	return mi.MessageOf(x)
 }
 
-// Deprecated: Use ListSessionsResponse.ProtoReflect.Descriptor instead.
-func (*ListSessionsResponse) Descriptor() ([]byte, []int) {
-	return file_pair_v1_pair_proto_rawDescGZIP(), []int{59}
+// Deprecated: Use ListRequestsRequest.ProtoReflect.Descriptor instead.
+func (*ListRequestsRequest) Descriptor() ([]byte, []int) {
+	return file_pair_v1_pair_proto_rawDescGZIP(), []int{48}
 }
 
-func (x *ListSessionsResponse) GetSessions() []*Session {
+func (x *ListRequestsRequest) GetIncludeClosed() bool {
 	if x != nil {
-		return x.Sessions
+		return x.IncludeClosed
+	}
+	return false
+}
+
+type ListRequestsResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Requests      []*Interaction         `protobuf:"bytes,1,rep,name=requests,proto3" json:"requests,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListRequestsResponse) Reset() {
+	*x = ListRequestsResponse{}
+	mi := &file_pair_v1_pair_proto_msgTypes[49]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListRequestsResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListRequestsResponse) ProtoMessage() {}
+
+func (x *ListRequestsResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_pair_v1_pair_proto_msgTypes[49]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListRequestsResponse.ProtoReflect.Descriptor instead.
+func (*ListRequestsResponse) Descriptor() ([]byte, []int) {
+	return file_pair_v1_pair_proto_rawDescGZIP(), []int{49}
+}
+
+func (x *ListRequestsResponse) GetRequests() []*Interaction {
+	if x != nil {
+		return x.Requests
 	}
 	return nil
 }
 
 type HookRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// session-start | session-end | prompt-submit | before-tool | after-tool | before-stop
+	// 只有 before-tool.
 	Event string `protobuf:"bytes,1,opt,name=event,proto3" json:"event,omitempty"`
 	// 宿主写入 stdin 的原始 JSON.
-	Payload []byte `protobuf:"bytes,2,opt,name=payload,proto3" json:"payload,omitempty"`
-	// 宿主提供的会话环境文件路径, 如 CLAUDE_ENV_FILE.
-	EnvFile       string `protobuf:"bytes,3,opt,name=env_file,json=envFile,proto3" json:"env_file,omitempty"`
+	Payload       []byte `protobuf:"bytes,2,opt,name=payload,proto3" json:"payload,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
 func (x *HookRequest) Reset() {
 	*x = HookRequest{}
-	mi := &file_pair_v1_pair_proto_msgTypes[60]
+	mi := &file_pair_v1_pair_proto_msgTypes[50]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4167,7 +3618,7 @@ func (x *HookRequest) String() string {
 func (*HookRequest) ProtoMessage() {}
 
 func (x *HookRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_pair_v1_pair_proto_msgTypes[60]
+	mi := &file_pair_v1_pair_proto_msgTypes[50]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4180,7 +3631,7 @@ func (x *HookRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use HookRequest.ProtoReflect.Descriptor instead.
 func (*HookRequest) Descriptor() ([]byte, []int) {
-	return file_pair_v1_pair_proto_rawDescGZIP(), []int{60}
+	return file_pair_v1_pair_proto_rawDescGZIP(), []int{50}
 }
 
 func (x *HookRequest) GetEvent() string {
@@ -4197,26 +3648,17 @@ func (x *HookRequest) GetPayload() []byte {
 	return nil
 }
 
-func (x *HookRequest) GetEnvFile() string {
-	if x != nil {
-		return x.EnvFile
-	}
-	return ""
-}
-
 type HookResponse struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// 写到 stdout 的宿主 JSON, 为空时不输出.
-	Output []byte `protobuf:"bytes,1,opt,name=output,proto3" json:"output,omitempty"`
-	// 需要追加写入会话环境文件的内容.
-	EnvFileAppend string `protobuf:"bytes,2,opt,name=env_file_append,json=envFileAppend,proto3" json:"env_file_append,omitempty"`
+	Output        []byte `protobuf:"bytes,1,opt,name=output,proto3" json:"output,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
 func (x *HookResponse) Reset() {
 	*x = HookResponse{}
-	mi := &file_pair_v1_pair_proto_msgTypes[61]
+	mi := &file_pair_v1_pair_proto_msgTypes[51]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4228,7 +3670,7 @@ func (x *HookResponse) String() string {
 func (*HookResponse) ProtoMessage() {}
 
 func (x *HookResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_pair_v1_pair_proto_msgTypes[61]
+	mi := &file_pair_v1_pair_proto_msgTypes[51]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4241,7 +3683,7 @@ func (x *HookResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use HookResponse.ProtoReflect.Descriptor instead.
 func (*HookResponse) Descriptor() ([]byte, []int) {
-	return file_pair_v1_pair_proto_rawDescGZIP(), []int{61}
+	return file_pair_v1_pair_proto_rawDescGZIP(), []int{51}
 }
 
 func (x *HookResponse) GetOutput() []byte {
@@ -4249,13 +3691,6 @@ func (x *HookResponse) GetOutput() []byte {
 		return x.Output
 	}
 	return nil
-}
-
-func (x *HookResponse) GetEnvFileAppend() string {
-	if x != nil {
-		return x.EnvFileAppend
-	}
-	return ""
 }
 
 type ShutdownRequest struct {
@@ -4266,7 +3701,7 @@ type ShutdownRequest struct {
 
 func (x *ShutdownRequest) Reset() {
 	*x = ShutdownRequest{}
-	mi := &file_pair_v1_pair_proto_msgTypes[62]
+	mi := &file_pair_v1_pair_proto_msgTypes[52]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4278,7 +3713,7 @@ func (x *ShutdownRequest) String() string {
 func (*ShutdownRequest) ProtoMessage() {}
 
 func (x *ShutdownRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_pair_v1_pair_proto_msgTypes[62]
+	mi := &file_pair_v1_pair_proto_msgTypes[52]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4291,7 +3726,7 @@ func (x *ShutdownRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ShutdownRequest.ProtoReflect.Descriptor instead.
 func (*ShutdownRequest) Descriptor() ([]byte, []int) {
-	return file_pair_v1_pair_proto_rawDescGZIP(), []int{62}
+	return file_pair_v1_pair_proto_rawDescGZIP(), []int{52}
 }
 
 type ShutdownResponse struct {
@@ -4302,7 +3737,7 @@ type ShutdownResponse struct {
 
 func (x *ShutdownResponse) Reset() {
 	*x = ShutdownResponse{}
-	mi := &file_pair_v1_pair_proto_msgTypes[63]
+	mi := &file_pair_v1_pair_proto_msgTypes[53]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4314,7 +3749,7 @@ func (x *ShutdownResponse) String() string {
 func (*ShutdownResponse) ProtoMessage() {}
 
 func (x *ShutdownResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_pair_v1_pair_proto_msgTypes[63]
+	mi := &file_pair_v1_pair_proto_msgTypes[53]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4327,27 +3762,26 @@ func (x *ShutdownResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ShutdownResponse.ProtoReflect.Descriptor instead.
 func (*ShutdownResponse) Descriptor() ([]byte, []int) {
-	return file_pair_v1_pair_proto_rawDescGZIP(), []int{63}
+	return file_pair_v1_pair_proto_rawDescGZIP(), []int{53}
 }
 
 // Event 经 SSE 以 JSON 推送, seq 同时作为 SSE 的 id.
 type Event struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	Seq   int64                  `protobuf:"varint,1,opt,name=seq,proto3" json:"seq,omitempty"`
-	// doc_changed | branch_changed | stage_changed | trigger | drained | resolved | decision_closed | session_changed
-	Type          string   `protobuf:"bytes,2,opt,name=type,proto3" json:"type,omitempty"`
-	At            int64    `protobuf:"varint,3,opt,name=at,proto3" json:"at,omitempty"`
-	Branch        string   `protobuf:"bytes,4,opt,name=branch,proto3" json:"branch,omitempty"`
+	// doc_changed | branch_changed | request_changed
+	Type   string `protobuf:"bytes,2,opt,name=type,proto3" json:"type,omitempty"`
+	At     int64  `protobuf:"varint,3,opt,name=at,proto3" json:"at,omitempty"`
+	Branch string `protobuf:"bytes,4,opt,name=branch,proto3" json:"branch,omitempty"`
+	// 文档 ID 或请求 ID.
 	Ids           []string `protobuf:"bytes,5,rep,name=ids,proto3" json:"ids,omitempty"`
-	Steer         bool     `protobuf:"varint,6,opt,name=steer,proto3" json:"steer,omitempty"`
-	SessionId     string   `protobuf:"bytes,7,opt,name=session_id,json=sessionId,proto3" json:"session_id,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
 func (x *Event) Reset() {
 	*x = Event{}
-	mi := &file_pair_v1_pair_proto_msgTypes[64]
+	mi := &file_pair_v1_pair_proto_msgTypes[54]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4359,7 +3793,7 @@ func (x *Event) String() string {
 func (*Event) ProtoMessage() {}
 
 func (x *Event) ProtoReflect() protoreflect.Message {
-	mi := &file_pair_v1_pair_proto_msgTypes[64]
+	mi := &file_pair_v1_pair_proto_msgTypes[54]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4372,7 +3806,7 @@ func (x *Event) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Event.ProtoReflect.Descriptor instead.
 func (*Event) Descriptor() ([]byte, []int) {
-	return file_pair_v1_pair_proto_rawDescGZIP(), []int{64}
+	return file_pair_v1_pair_proto_rawDescGZIP(), []int{54}
 }
 
 func (x *Event) GetSeq() int64 {
@@ -4410,20 +3844,6 @@ func (x *Event) GetIds() []string {
 	return nil
 }
 
-func (x *Event) GetSteer() bool {
-	if x != nil {
-		return x.Steer
-	}
-	return false
-}
-
-func (x *Event) GetSessionId() string {
-	if x != nil {
-		return x.SessionId
-	}
-	return ""
-}
-
 var File_pair_v1_pair_proto protoreflect.FileDescriptor
 
 const file_pair_v1_pair_proto_rawDesc = "" +
@@ -4449,20 +3869,19 @@ const file_pair_v1_pair_proto_rawDesc = "" +
 	"\x06layout\x18\x04 \x03(\v2\x13.pair.v1.LayoutNodeR\x06layout\x12\x0e\n" +
 	"\x02id\x18\x05 \x01(\tR\x02id\x12(\n" +
 	"\x05items\x18\x06 \x03(\v2\x12.pair.v1.BlockItemR\x05items\x12\x1c\n" +
-	"\tcondition\x18\a \x01(\tR\tcondition\"\xf0\x02\n" +
+	"\tcondition\x18\a \x01(\tR\tcondition\"\xbd\x02\n" +
 	"\aSection\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x14\n" +
 	"\x05title\x18\x02 \x01(\tR\x05title\x12\x12\n" +
 	"\x04hash\x18\x03 \x01(\tR\x04hash\x12%\n" +
 	"\x0econfirmed_hash\x18\x04 \x01(\tR\rconfirmedHash\x12.\n" +
 	"\x06status\x18\x05 \x01(\x0e2\x16.pair.v1.SectionStatusR\x06status\x125\n" +
-	"\vassumptions\x18\x06 \x03(\v2\x13.pair.v1.AssumptionR\vassumptions\x121\n" +
-	"\tretracted\x18\a \x03(\v2\x13.pair.v1.AssumptionR\tretracted\x12\x1a\n" +
-	"\bmarkdown\x18\b \x01(\tR\bmarkdown\x12&\n" +
-	"\x06blocks\x18\t \x03(\v2\x0e.pair.v1.BlockR\x06blocks\x12\x12\n" +
-	"\x04refs\x18\n" +
-	" \x03(\tR\x04refs\x12\x12\n" +
-	"\x04line\x18\v \x01(\x05R\x04line\"\xa3\x01\n" +
+	"\vassumptions\x18\x06 \x03(\v2\x13.pair.v1.AssumptionR\vassumptions\x12\x1a\n" +
+	"\bmarkdown\x18\a \x01(\tR\bmarkdown\x12&\n" +
+	"\x06blocks\x18\b \x03(\v2\x0e.pair.v1.BlockR\x06blocks\x12\x12\n" +
+	"\x04refs\x18\t \x03(\tR\x04refs\x12\x12\n" +
+	"\x04line\x18\n" +
+	" \x01(\x05R\x04line\"\xa3\x01\n" +
 	"\n" +
 	"Diagnostic\x12-\n" +
 	"\bseverity\x18\x01 \x01(\x0e2\x11.pair.v1.SeverityR\bseverity\x12\x12\n" +
@@ -4470,29 +3889,17 @@ const file_pair_v1_pair_proto_rawDesc = "" +
 	"\x04line\x18\x03 \x01(\x05R\x04line\x12\x12\n" +
 	"\x04code\x18\x04 \x01(\tR\x04code\x12\x18\n" +
 	"\amessage\x18\x05 \x01(\tR\amessage\x12\x10\n" +
-	"\x03fix\x18\x06 \x01(\tR\x03fix\"\xe2\x02\n" +
+	"\x03fix\x18\x06 \x01(\tR\x03fix\"\x8c\x02\n" +
 	"\n" +
 	"DocSummary\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12$\n" +
 	"\x04kind\x18\x02 \x01(\x0e2\x10.pair.v1.DocKindR\x04kind\x12\x12\n" +
 	"\x04path\x18\x03 \x01(\tR\x04path\x12\x14\n" +
 	"\x05title\x18\x04 \x01(\tR\x05title\x12#\n" +
-	"\rsection_count\x18\x05 \x01(\x05R\fsectionCount\x12+\n" +
-	"\x11unconfirmed_count\x18\x06 \x01(\x05R\x10unconfirmedCount\x12#\n" +
-	"\rchanged_count\x18\a \x01(\x05R\fchangedCount\x12)\n" +
-	"\x10assumption_count\x18\b \x01(\x05R\x0fassumptionCount\x12'\n" +
-	"\x0fretracted_count\x18\t \x01(\x05R\x0eretractedCount\x12)\n" +
-	"\x10workaround_count\x18\n" +
-	" \x01(\x05R\x0fworkaroundCount\"X\n" +
-	"\x0eTargetProgress\x12\x16\n" +
-	"\x06target\x18\x01 \x01(\tR\x06target\x12\x16\n" +
-	"\x06status\x18\x02 \x01(\tR\x06status\x12\x16\n" +
-	"\x06reason\x18\x03 \x01(\tR\x06reason\"\xae\x01\n" +
-	"\bDecision\x12\x18\n" +
-	"\atargets\x18\x01 \x03(\tR\atargets\x12%\n" +
-	"\x0edefault_option\x18\x02 \x01(\tR\rdefaultOption\x12,\n" +
-	"\aoptions\x18\x03 \x03(\v2\x12.pair.v1.BlockItemR\aoptions\x123\n" +
-	"\bprogress\x18\x04 \x03(\v2\x17.pair.v1.TargetProgressR\bprogress\"\xaf\x03\n" +
+	"\rsection_count\x18\x05 \x01(\x05R\fsectionCount\x12#\n" +
+	"\rpending_count\x18\x06 \x01(\x05R\fpendingCount\x12)\n" +
+	"\x10assumption_count\x18\a \x01(\x05R\x0fassumptionCount\x12)\n" +
+	"\x10workaround_count\x18\b \x01(\x05R\x0fworkaroundCount\"\x80\x03\n" +
 	"\x03Doc\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12$\n" +
 	"\x04kind\x18\x02 \x01(\x0e2\x10.pair.v1.DocKindR\x04kind\x12\x12\n" +
@@ -4504,35 +3911,64 @@ const file_pair_v1_pair_proto_rawDesc = "" +
 	"\x0fpreamble_blocks\x18\b \x03(\v2\x0e.pair.v1.BlockR\x0epreambleBlocks\x12,\n" +
 	"\bsections\x18\t \x03(\v2\x10.pair.v1.SectionR\bsections\x12\x12\n" +
 	"\x04refs\x18\n" +
-	" \x03(\tR\x04refs\x12-\n" +
-	"\bdecision\x18\v \x01(\v2\x11.pair.v1.DecisionR\bdecision\x125\n" +
-	"\vdiagnostics\x18\f \x03(\v2\x13.pair.v1.DiagnosticR\vdiagnostics\x12\x10\n" +
-	"\x03raw\x18\r \x01(\tR\x03raw\"\xbe\x04\n" +
-	"\bFeedback\x12\x0e\n" +
-	"\x02id\x18\x01 \x01(\tR\x02id\x12)\n" +
-	"\x04kind\x18\x02 \x01(\x0e2\x15.pair.v1.FeedbackKindR\x04kind\x12,\n" +
-	"\x05state\x18\x03 \x01(\x0e2\x16.pair.v1.FeedbackStateR\x05state\x12\x16\n" +
-	"\x06branch\x18\x04 \x01(\tR\x06branch\x12\x12\n" +
-	"\x04pick\x18\x05 \x01(\tR\x04pick\x12\x1d\n" +
+	" \x03(\tR\x04refs\x125\n" +
+	"\vdiagnostics\x18\v \x03(\v2\x13.pair.v1.DiagnosticR\vdiagnostics\x12\x10\n" +
+	"\x03raw\x18\f \x01(\tR\x03raw\"4\n" +
+	"\aDocBase\x12\x15\n" +
+	"\x06doc_id\x18\x01 \x01(\tR\x05docId\x12\x12\n" +
+	"\x04base\x18\x02 \x01(\tR\x04base\"F\n" +
 	"\n" +
-	"pick_title\x18\x06 \x01(\tR\tpickTitle\x12\x12\n" +
-	"\x04note\x18\a \x01(\tR\x04note\x12\x16\n" +
-	"\x06target\x18\b \x01(\tR\x06target\x12#\n" +
-	"\rassumption_id\x18\t \x01(\tR\fassumptionId\x12'\n" +
-	"\x0fassumption_text\x18\n" +
-	" \x01(\tR\x0eassumptionText\x12\x18\n" +
-	"\atargets\x18\v \x03(\tR\atargets\x123\n" +
-	"\bprogress\x18\f \x03(\v2\x17.pair.v1.TargetProgressR\bprogress\x12\x14\n" +
-	"\x05steer\x18\r \x01(\bR\x05steer\x12\x1d\n" +
+	"SessionRef\x12\x0e\n" +
+	"\x02id\x18\x01 \x01(\tR\x02id\x12\x16\n" +
+	"\x06client\x18\x02 \x01(\tR\x06client\x12\x10\n" +
+	"\x03cwd\x18\x03 \x01(\tR\x03cwd\"\xb4\x01\n" +
+	"\aAskCard\x12\x12\n" +
+	"\x04body\x18\x01 \x01(\tR\x04body\x12&\n" +
+	"\x06blocks\x18\x02 \x03(\v2\x0e.pair.v1.BlockR\x06blocks\x12\x18\n" +
+	"\atargets\x18\x03 \x03(\tR\atargets\x12,\n" +
+	"\aoptions\x18\x04 \x03(\v2\x12.pair.v1.BlockItemR\aoptions\x12%\n" +
+	"\x0edefault_option\x18\x05 \x01(\tR\rdefaultOption\"\xa8\x01\n" +
+	"\rReviewSection\x12\x16\n" +
+	"\x06target\x18\x01 \x01(\tR\x06target\x12\x18\n" +
+	"\acontent\x18\x02 \x01(\tR\acontent\x12.\n" +
+	"\x06status\x18\x03 \x01(\x0e2\x16.pair.v1.SectionStatusR\x06status\x125\n" +
+	"\vassumptions\x18\x04 \x03(\v2\x13.pair.v1.AssumptionR\vassumptions\"t\n" +
 	"\n" +
-	"drained_by\x18\x0e \x01(\tR\tdrainedBy\x12\x1d\n" +
+	"ReviewSpec\x12\x18\n" +
+	"\amessage\x18\x01 \x01(\tR\amessage\x12\x18\n" +
+	"\atargets\x18\x02 \x03(\tR\atargets\x122\n" +
+	"\bsections\x18\x03 \x03(\v2\x16.pair.v1.ReviewSectionR\bsections\"i\n" +
+	"\rReviewOutcome\x12\x16\n" +
+	"\x06target\x18\x01 \x01(\tR\x06target\x12\x18\n" +
+	"\aoutcome\x18\x02 \x01(\tR\aoutcome\x12\x12\n" +
+	"\x04note\x18\x03 \x01(\tR\x04note\x12\x12\n" +
+	"\x04diff\x18\x04 \x01(\tR\x04diff\"\xdb\x01\n" +
+	"\x06Answer\x12\x12\n" +
+	"\x04pick\x18\x01 \x01(\tR\x04pick\x12\x1d\n" +
 	"\n" +
-	"created_at\x18\x0f \x01(\x03R\tcreatedAt\x12!\n" +
-	"\ftriggered_at\x18\x10 \x01(\x03R\vtriggeredAt\x12\x1d\n" +
+	"pick_title\x18\x02 \x01(\tR\tpickTitle\x12\x12\n" +
+	"\x04note\x18\x03 \x01(\tR\x04note\x12\x14\n" +
+	"\x05reply\x18\x04 \x01(\tR\x05reply\x12\x18\n" +
+	"\acomment\x18\x05 \x01(\tR\acomment\x122\n" +
+	"\bsections\x18\x06 \x03(\v2\x16.pair.v1.ReviewOutcomeR\bsections\x12&\n" +
+	"\x05bases\x18\a \x03(\v2\x10.pair.v1.DocBaseR\x05bases\"\x8f\x03\n" +
+	"\vInteraction\x12\x0e\n" +
+	"\x02id\x18\x01 \x01(\tR\x02id\x12,\n" +
+	"\x04kind\x18\x02 \x01(\x0e2\x18.pair.v1.InteractionKindR\x04kind\x12/\n" +
+	"\x05state\x18\x03 \x01(\x0e2\x19.pair.v1.InteractionStateR\x05state\x12-\n" +
+	"\asession\x18\x04 \x01(\v2\x13.pair.v1.SessionRefR\asession\x12\x16\n" +
+	"\x06branch\x18\x05 \x01(\tR\x06branch\x12\x14\n" +
+	"\x05title\x18\x06 \x01(\tR\x05title\x12\x1d\n" +
 	"\n" +
-	"drained_at\x18\x11 \x01(\x03R\tdrainedAt\x12\x1f\n" +
-	"\vresolved_at\x18\x12 \x01(\x03R\n" +
-	"resolvedAt\"\r\n" +
+	"created_at\x18\a \x01(\x03R\tcreatedAt\x12\x1b\n" +
+	"\tclosed_at\x18\b \x01(\x03R\bclosedAt\x12\"\n" +
+	"\x03ask\x18\t \x01(\v2\x10.pair.v1.AskCardR\x03ask\x12+\n" +
+	"\x06review\x18\n" +
+	" \x01(\v2\x13.pair.v1.ReviewSpecR\x06review\x12'\n" +
+	"\x06answer\x18\v \x01(\v2\x0f.pair.v1.AnswerR\x06answer\"9\n" +
+	"\vSectionNote\x12\x16\n" +
+	"\x06target\x18\x01 \x01(\tR\x06target\x12\x12\n" +
+	"\x04note\x18\x02 \x01(\tR\x04note\"\r\n" +
 	"\vPingRequest\"\xa3\x01\n" +
 	"\fPingResponse\x12\x18\n" +
 	"\aversion\x18\x01 \x01(\tR\aversion\x12 \n" +
@@ -4541,14 +3977,14 @@ const file_pair_v1_pair_proto_rawDesc = "" +
 	"\x06branch\x18\x04 \x01(\tR\x06branch\x12\x10\n" +
 	"\x03pid\x18\x05 \x01(\x05R\x03pid\x12\x19\n" +
 	"\blast_seq\x18\x06 \x01(\x03R\alastSeq\"\x0f\n" +
-	"\rStatusRequest\"\x92\x02\n" +
+	"\rStatusRequest\"\xac\x02\n" +
 	"\x0eStatusResponse\x12\x12\n" +
 	"\x04root\x18\x01 \x01(\tR\x04root\x12\x16\n" +
 	"\x06branch\x18\x02 \x01(\tR\x06branch\x12'\n" +
-	"\x04docs\x18\x03 \x03(\v2\x13.pair.v1.DocSummaryR\x04docs\x12\x16\n" +
-	"\x06staged\x18\x04 \x01(\x05R\x06staged\x12\x1c\n" +
-	"\ttriggered\x18\x05 \x01(\x05R\ttriggered\x12\x18\n" +
-	"\adrained\x18\x06 \x01(\x05R\adrained\x12\x1f\n" +
+	"\x04docs\x18\x03 \x03(\v2\x13.pair.v1.DocSummaryR\x04docs\x12#\n" +
+	"\rpending_count\x18\x04 \x01(\x05R\fpendingCount\x12)\n" +
+	"\x10assumption_count\x18\x05 \x01(\x05R\x0fassumptionCount\x12\x18\n" +
+	"\awaiting\x18\x06 \x01(\x05R\awaiting\x12\x1f\n" +
 	"\verror_count\x18\a \x01(\x05R\n" +
 	"errorCount\x12#\n" +
 	"\rwarning_count\x18\b \x01(\x05R\fwarningCount\x12\x15\n" +
@@ -4561,11 +3997,9 @@ const file_pair_v1_pair_proto_rawDesc = "" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12$\n" +
 	"\x04kind\x18\x02 \x01(\x0e2\x10.pair.v1.DocKindR\x04kind\"0\n" +
 	"\x0eGetDocResponse\x12\x1e\n" +
-	"\x03doc\x18\x01 \x01(\v2\f.pair.v1.DocR\x03doc\"D\n" +
+	"\x03doc\x18\x01 \x01(\v2\f.pair.v1.DocR\x03doc\"%\n" +
 	"\vShowRequest\x12\x16\n" +
-	"\x06target\x18\x01 \x01(\tR\x06target\x12\x1d\n" +
-	"\n" +
-	"session_id\x18\x02 \x01(\tR\tsessionId\"{\n" +
+	"\x06target\x18\x01 \x01(\tR\x06target\"{\n" +
 	"\fShowResponse\x12\x1e\n" +
 	"\x03doc\x18\x01 \x01(\v2\f.pair.v1.DocR\x03doc\x12\x1d\n" +
 	"\n" +
@@ -4590,166 +4024,91 @@ const file_pair_v1_pair_proto_rawDesc = "" +
 	"\tavailable\x18\x01 \x01(\bR\tavailable\x12\x1c\n" +
 	"\tconfirmed\x18\x02 \x01(\tR\tconfirmed\x12\x18\n" +
 	"\acurrent\x18\x03 \x01(\tR\acurrent\x12\x16\n" +
-	"\x06reason\x18\x04 \x01(\tR\x06reason\"\xc1\x01\n" +
+	"\x06reason\x18\x04 \x01(\tR\x06reason\"\x85\x01\n" +
 	"\rUpdateRequest\x12\x16\n" +
 	"\x06target\x18\x01 \x01(\tR\x06target\x12\x18\n" +
 	"\acontent\x18\x02 \x01(\tR\acontent\x12\x12\n" +
-	"\x04base\x18\x03 \x01(\tR\x04base\x12\x1a\n" +
-	"\bresolves\x18\x04 \x03(\tR\bresolves\x12\x1b\n" +
-	"\tno_change\x18\x05 \x01(\tR\bnoChange\x12\x12\n" +
-	"\x04kind\x18\x06 \x01(\tR\x04kind\x12\x1d\n" +
-	"\n" +
-	"session_id\x18\a \x01(\tR\tsessionId\"\xfe\x02\n" +
+	"\x04base\x18\x03 \x01(\tR\x04base\x12\x12\n" +
+	"\x04kind\x18\x04 \x01(\tR\x04kind\x12\x1a\n" +
+	"\bbaseline\x18\x05 \x01(\bR\bbaseline\"\x97\x01\n" +
 	"\x0eUpdateResponse\x12\x15\n" +
 	"\x06doc_id\x18\x01 \x01(\tR\x05docId\x12\x12\n" +
 	"\x04path\x18\x02 \x01(\tR\x04path\x12\x12\n" +
 	"\x04base\x18\x03 \x01(\tR\x04base\x12\x18\n" +
 	"\acreated\x18\x04 \x01(\bR\acreated\x12\x18\n" +
 	"\achanged\x18\x05 \x01(\bR\achanged\x12\x12\n" +
-	"\x04diff\x18\x06 \x01(\tR\x04diff\x12\x1a\n" +
-	"\bresolved\x18\a \x03(\tR\bresolved\x12+\n" +
-	"\x11deleted_decisions\x18\b \x03(\tR\x10deletedDecisions\x12/\n" +
-	"\x13removed_assumptions\x18\t \x03(\tR\x12removedAssumptions\x121\n" +
-	"\tretracted\x18\n" +
-	" \x03(\v2\x13.pair.v1.AssumptionR\tretracted\x128\n" +
-	"\x0eopen_decisions\x18\v \x03(\v2\x11.pair.v1.FeedbackR\ropenDecisions\"U\n" +
-	"\n" +
-	"AskRequest\x12\x0e\n" +
-	"\x02id\x18\x01 \x01(\tR\x02id\x12\x18\n" +
-	"\acontent\x18\x02 \x01(\tR\acontent\x12\x1d\n" +
-	"\n" +
-	"session_id\x18\x03 \x01(\tR\tsessionId\"\x93\x01\n" +
-	"\vAskResponse\x12\x0e\n" +
-	"\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n" +
-	"\x04path\x18\x02 \x01(\tR\x04path\x12\x1a\n" +
-	"\breplaced\x18\x03 \x01(\bR\breplaced\x12-\n" +
-	"\bdecision\x18\x04 \x01(\v2\x11.pair.v1.DecisionR\bdecision\x12\x15\n" +
-	"\x06ui_url\x18\x05 \x01(\tR\x05uiUrl\"g\n" +
-	"\x13WaitDecisionRequest\x12\x0e\n" +
-	"\x02id\x18\x01 \x01(\tR\x02id\x12!\n" +
-	"\ftimeout_secs\x18\x02 \x01(\x05R\vtimeoutSecs\x12\x1d\n" +
-	"\n" +
-	"session_id\x18\x03 \x01(\tR\tsessionId\"\xa9\x01\n" +
-	"\x14WaitDecisionResponse\x12\x18\n" +
-	"\adecided\x18\x01 \x01(\bR\adecided\x12-\n" +
-	"\bfeedback\x18\x02 \x01(\v2\x11.pair.v1.FeedbackR\bfeedback\x12%\n" +
-	"\x0edefault_option\x18\x03 \x01(\tR\rdefaultOption\x12!\n" +
-	"\ftimeout_secs\x18\x04 \x01(\x05R\vtimeoutSecs\"-\n" +
-	"\fDrainRequest\x12\x1d\n" +
-	"\n" +
-	"session_id\x18\x01 \x01(\tR\tsessionId\"k\n" +
-	"\rDrainResponse\x12'\n" +
-	"\x05items\x18\x01 \x03(\v2\x11.pair.v1.FeedbackR\x05items\x121\n" +
-	"\n" +
-	"unresolved\x18\x02 \x03(\v2\x11.pair.v1.FeedbackR\n" +
-	"unresolved\"]\n" +
-	"\x12StageDecideRequest\x12\x1f\n" +
-	"\vdecision_id\x18\x01 \x01(\tR\n" +
-	"decisionId\x12\x12\n" +
-	"\x04pick\x18\x02 \x01(\tR\x04pick\x12\x12\n" +
-	"\x04note\x18\x03 \x01(\tR\x04note\"<\n" +
-	"\x13StageDecideResponse\x12%\n" +
-	"\x04item\x18\x01 \x01(\v2\x11.pair.v1.FeedbackR\x04item\"i\n" +
-	"\x10StageNoteRequest\x12\x16\n" +
-	"\x06target\x18\x01 \x01(\tR\x06target\x12#\n" +
-	"\rassumption_id\x18\x02 \x01(\tR\fassumptionId\x12\x18\n" +
-	"\amessage\x18\x03 \x01(\tR\amessage\":\n" +
-	"\x11StageNoteResponse\x12%\n" +
-	"\x04item\x18\x01 \x01(\v2\x11.pair.v1.FeedbackR\x04item\"$\n" +
-	"\x12StageRemoveRequest\x12\x0e\n" +
-	"\x02id\x18\x01 \x01(\tR\x02id\"\x15\n" +
-	"\x13StageRemoveResponse\"E\n" +
-	"\x13ListFeedbackRequest\x12.\n" +
-	"\x06states\x18\x01 \x03(\x0e2\x16.pair.v1.FeedbackStateR\x06states\"?\n" +
-	"\x14ListFeedbackResponse\x12'\n" +
-	"\x05items\x18\x01 \x03(\v2\x11.pair.v1.FeedbackR\x05items\"(\n" +
+	"\x04diff\x18\x06 \x01(\tR\x04diff\"S\n" +
+	"\vEditRequest\x12\x16\n" +
+	"\x06target\x18\x01 \x01(\tR\x06target\x12\x18\n" +
+	"\acontent\x18\x02 \x01(\tR\acontent\x12\x12\n" +
+	"\x04base\x18\x03 \x01(\tR\x04base\"9\n" +
+	"\fEditResponse\x12\x15\n" +
+	"\x06doc_id\x18\x01 \x01(\tR\x05docId\x12\x12\n" +
+	"\x04base\x18\x02 \x01(\tR\x04base\"(\n" +
 	"\x0eConfirmRequest\x12\x16\n" +
 	"\x06target\x18\x01 \x01(\tR\x06target\"X\n" +
 	"\x0fConfirmResponse\x12\x15\n" +
 	"\x06doc_id\x18\x01 \x01(\tR\x05docId\x12\x1a\n" +
 	"\bsections\x18\x02 \x03(\tR\bsections\x12\x12\n" +
-	"\x04base\x18\x03 \x01(\tR\x04base\"R\n" +
-	"\x13AckRetractedRequest\x12\x16\n" +
-	"\x06target\x18\x01 \x01(\tR\x06target\x12#\n" +
-	"\rassumption_id\x18\x02 \x01(\tR\fassumptionId\"\x16\n" +
-	"\x14AckRetractedResponse\"&\n" +
-	"\x0eTriggerRequest\x12\x14\n" +
-	"\x05steer\x18\x01 \x01(\bR\x05steer\":\n" +
-	"\x0fTriggerResponse\x12'\n" +
-	"\x05items\x18\x01 \x03(\v2\x11.pair.v1.FeedbackR\x05items\"b\n" +
-	"\vBindRequest\x12\x18\n" +
-	"\atargets\x18\x01 \x03(\tR\atargets\x12\x1d\n" +
+	"\x04base\x18\x03 \x01(\tR\x04base\"\xa6\x01\n" +
 	"\n" +
-	"session_id\x18\x02 \x01(\tR\tsessionId\x12\x1a\n" +
-	"\bpreserve\x18\x03 \x01(\tR\bpreserve\"Q\n" +
-	"\bBoundDoc\x12\x15\n" +
-	"\x06doc_id\x18\x01 \x01(\tR\x05docId\x12\x1a\n" +
-	"\bsections\x18\x02 \x03(\tR\bsections\x12\x12\n" +
-	"\x04base\x18\x03 \x01(\tR\x04base\"\xc1\x01\n" +
-	"\fBindResponse\x12\x17\n" +
-	"\abind_id\x18\x01 \x01(\tR\x06bindId\x12\x1d\n" +
-	"\n" +
-	"session_id\x18\x02 \x01(\tR\tsessionId\x12%\n" +
-	"\x04docs\x18\x03 \x03(\v2\x11.pair.v1.BoundDocR\x04docs\x12\x1c\n" +
-	"\tconflicts\x18\x04 \x03(\tR\tconflicts\x12\x18\n" +
-	"\anotices\x18\x05 \x03(\tR\anotices\x12\x1a\n" +
-	"\bpreserve\x18\x06 \x01(\tR\bpreserve\"J\n" +
-	"\x11SkipUpdateRequest\x12\x1d\n" +
-	"\n" +
-	"session_id\x18\x01 \x01(\tR\tsessionId\x12\x16\n" +
-	"\x06reason\x18\x02 \x01(\tR\x06reason\",\n" +
-	"\x12SkipUpdateResponse\x12\x16\n" +
-	"\x06reason\x18\x01 \x01(\tR\x06reason\"q\n" +
-	"\x16SetSessionStateRequest\x12\x1d\n" +
-	"\n" +
-	"session_id\x18\x01 \x01(\tR\tsessionId\x12\x14\n" +
-	"\x05state\x18\x02 \x01(\tR\x05state\x12\"\n" +
-	"\fcapabilities\x18\x03 \x03(\tR\fcapabilities\"\x19\n" +
-	"\x17SetSessionStateResponse\"\xfc\x01\n" +
-	"\aSession\x12\x0e\n" +
-	"\x02id\x18\x01 \x01(\tR\x02id\x12\x1d\n" +
-	"\n" +
-	"short_code\x18\x02 \x01(\tR\tshortCode\x12\x14\n" +
-	"\x05state\x18\x03 \x01(\tR\x05state\x12\"\n" +
-	"\fcapabilities\x18\x04 \x03(\tR\fcapabilities\x12-\n" +
-	"\bbindings\x18\x05 \x03(\v2\x11.pair.v1.BoundDocR\bbindings\x12\x1a\n" +
-	"\bpreserve\x18\x06 \x01(\tR\bpreserve\x12\x1d\n" +
-	"\n" +
-	"updated_at\x18\a \x01(\x03R\tupdatedAt\x12\x1e\n" +
-	"\n" +
-	"unverified\x18\b \x01(\tR\n" +
-	"unverified\"\x15\n" +
-	"\x13ListSessionsRequest\"D\n" +
-	"\x14ListSessionsResponse\x12,\n" +
-	"\bsessions\x18\x01 \x03(\v2\x10.pair.v1.SessionR\bsessions\"X\n" +
+	"AskRequest\x12-\n" +
+	"\asession\x18\x01 \x01(\v2\x13.pair.v1.SessionRefR\asession\x12\x14\n" +
+	"\x05title\x18\x02 \x01(\tR\x05title\x12\x12\n" +
+	"\x04body\x18\x03 \x01(\tR\x04body\x12\x18\n" +
+	"\atargets\x18\x04 \x03(\tR\atargets\x12%\n" +
+	"\x0edefault_option\x18\x05 \x01(\tR\rdefaultOption\"=\n" +
+	"\vAskResponse\x12.\n" +
+	"\arequest\x18\x01 \x01(\v2\x14.pair.v1.InteractionR\arequest\"\x88\x01\n" +
+	"\rReviewRequest\x12-\n" +
+	"\asession\x18\x01 \x01(\v2\x13.pair.v1.SessionRefR\asession\x12\x14\n" +
+	"\x05title\x18\x02 \x01(\tR\x05title\x12\x18\n" +
+	"\amessage\x18\x03 \x01(\tR\amessage\x12\x18\n" +
+	"\atargets\x18\x04 \x03(\tR\atargets\"@\n" +
+	"\x0eReviewResponse\x12.\n" +
+	"\arequest\x18\x01 \x01(\v2\x14.pair.v1.InteractionR\arequest\"r\n" +
+	"\vWaitRequest\x12\x0e\n" +
+	"\x02id\x18\x01 \x01(\tR\x02id\x12!\n" +
+	"\ftimeout_secs\x18\x02 \x01(\x05R\vtimeoutSecs\x120\n" +
+	"\x14cancel_on_disconnect\x18\x03 \x01(\bR\x12cancelOnDisconnect\">\n" +
+	"\fWaitResponse\x12.\n" +
+	"\arequest\x18\x01 \x01(\v2\x14.pair.v1.InteractionR\arequest\"\xdf\x01\n" +
+	"\x0eRespondRequest\x12\x0e\n" +
+	"\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n" +
+	"\x04pick\x18\x02 \x01(\tR\x04pick\x12\x12\n" +
+	"\x04note\x18\x03 \x01(\tR\x04note\x12\x14\n" +
+	"\x05reply\x18\x04 \x01(\tR\x05reply\x12\x12\n" +
+	"\x04skip\x18\x05 \x01(\bR\x04skip\x12\x16\n" +
+	"\x06cancel\x18\x06 \x01(\bR\x06cancel\x12\x18\n" +
+	"\acomment\x18\a \x01(\tR\acomment\x129\n" +
+	"\rsection_notes\x18\b \x03(\v2\x14.pair.v1.SectionNoteR\fsectionNotes\"A\n" +
+	"\x0fRespondResponse\x12.\n" +
+	"\arequest\x18\x01 \x01(\v2\x14.pair.v1.InteractionR\arequest\"<\n" +
+	"\x13ListRequestsRequest\x12%\n" +
+	"\x0einclude_closed\x18\x01 \x01(\bR\rincludeClosed\"H\n" +
+	"\x14ListRequestsResponse\x120\n" +
+	"\brequests\x18\x01 \x03(\v2\x14.pair.v1.InteractionR\brequests\"=\n" +
 	"\vHookRequest\x12\x14\n" +
 	"\x05event\x18\x01 \x01(\tR\x05event\x12\x18\n" +
-	"\apayload\x18\x02 \x01(\fR\apayload\x12\x19\n" +
-	"\benv_file\x18\x03 \x01(\tR\aenvFile\"N\n" +
+	"\apayload\x18\x02 \x01(\fR\apayload\"&\n" +
 	"\fHookResponse\x12\x16\n" +
-	"\x06output\x18\x01 \x01(\fR\x06output\x12&\n" +
-	"\x0fenv_file_append\x18\x02 \x01(\tR\renvFileAppend\"\x11\n" +
+	"\x06output\x18\x01 \x01(\fR\x06output\"\x11\n" +
 	"\x0fShutdownRequest\"\x12\n" +
-	"\x10ShutdownResponse\"\x9c\x01\n" +
+	"\x10ShutdownResponse\"g\n" +
 	"\x05Event\x12\x10\n" +
 	"\x03seq\x18\x01 \x01(\x03R\x03seq\x12\x12\n" +
 	"\x04type\x18\x02 \x01(\tR\x04type\x12\x0e\n" +
 	"\x02at\x18\x03 \x01(\x03R\x02at\x12\x16\n" +
 	"\x06branch\x18\x04 \x01(\tR\x06branch\x12\x10\n" +
-	"\x03ids\x18\x05 \x03(\tR\x03ids\x12\x14\n" +
-	"\x05steer\x18\x06 \x01(\bR\x05steer\x12\x1d\n" +
-	"\n" +
-	"session_id\x18\a \x01(\tR\tsessionId*b\n" +
+	"\x03ids\x18\x05 \x03(\tR\x03ids*K\n" +
 	"\aDocKind\x12\x18\n" +
 	"\x14DOC_KIND_UNSPECIFIED\x10\x00\x12\x13\n" +
 	"\x0fDOC_KIND_MODULE\x10\x01\x12\x11\n" +
-	"\rDOC_KIND_FLOW\x10\x02\x12\x15\n" +
-	"\x11DOC_KIND_DECISION\x10\x03*\x89\x01\n" +
+	"\rDOC_KIND_FLOW\x10\x02*i\n" +
 	"\rSectionStatus\x12\x1e\n" +
-	"\x1aSECTION_STATUS_UNSPECIFIED\x10\x00\x12\x1e\n" +
-	"\x1aSECTION_STATUS_UNCONFIRMED\x10\x01\x12\x1c\n" +
-	"\x18SECTION_STATUS_CONFIRMED\x10\x02\x12\x1a\n" +
-	"\x16SECTION_STATUS_CHANGED\x10\x03*\xbc\x01\n" +
+	"\x1aSECTION_STATUS_UNSPECIFIED\x10\x00\x12\x1a\n" +
+	"\x16SECTION_STATUS_PENDING\x10\x01\x12\x1c\n" +
+	"\x18SECTION_STATUS_CONFIRMED\x10\x02*\xbc\x01\n" +
 	"\tBlockKind\x12\x1a\n" +
 	"\x16BLOCK_KIND_UNSPECIFIED\x10\x00\x12\x17\n" +
 	"\x13BLOCK_KIND_MARKDOWN\x10\x01\x12\x16\n" +
@@ -4761,17 +4120,17 @@ const file_pair_v1_pair_proto_rawDesc = "" +
 	"\bSeverity\x12\x18\n" +
 	"\x14SEVERITY_UNSPECIFIED\x10\x00\x12\x12\n" +
 	"\x0eSEVERITY_ERROR\x10\x01\x12\x14\n" +
-	"\x10SEVERITY_WARNING\x10\x02*a\n" +
-	"\fFeedbackKind\x12\x1d\n" +
-	"\x19FEEDBACK_KIND_UNSPECIFIED\x10\x00\x12\x1a\n" +
-	"\x16FEEDBACK_KIND_DECISION\x10\x01\x12\x16\n" +
-	"\x12FEEDBACK_KIND_NOTE\x10\x02*\xa1\x01\n" +
-	"\rFeedbackState\x12\x1e\n" +
-	"\x1aFEEDBACK_STATE_UNSPECIFIED\x10\x00\x12\x19\n" +
-	"\x15FEEDBACK_STATE_STAGED\x10\x01\x12\x1c\n" +
-	"\x18FEEDBACK_STATE_TRIGGERED\x10\x02\x12\x1a\n" +
-	"\x16FEEDBACK_STATE_DRAINED\x10\x03\x12\x1b\n" +
-	"\x17FEEDBACK_STATE_RESOLVED\x10\x042\xe0\f\n" +
+	"\x10SEVERITY_WARNING\x10\x02*j\n" +
+	"\x0fInteractionKind\x12 \n" +
+	"\x1cINTERACTION_KIND_UNSPECIFIED\x10\x00\x12\x18\n" +
+	"\x14INTERACTION_KIND_ASK\x10\x01\x12\x1b\n" +
+	"\x17INTERACTION_KIND_REVIEW\x10\x02*\xb4\x01\n" +
+	"\x10InteractionState\x12!\n" +
+	"\x1dINTERACTION_STATE_UNSPECIFIED\x10\x00\x12\x1d\n" +
+	"\x19INTERACTION_STATE_PENDING\x10\x01\x12\x1e\n" +
+	"\x1aINTERACTION_STATE_ANSWERED\x10\x02\x12\x1d\n" +
+	"\x19INTERACTION_STATE_SKIPPED\x10\x03\x12\x1f\n" +
+	"\x1bINTERACTION_STATE_CANCELLED\x10\x042\xbc\b\n" +
 	"\vPairService\x123\n" +
 	"\x04Ping\x12\x14.pair.v1.PingRequest\x1a\x15.pair.v1.PingResponse\x129\n" +
 	"\x06Status\x12\x16.pair.v1.StatusRequest\x1a\x17.pair.v1.StatusResponse\x12?\n" +
@@ -4781,22 +4140,14 @@ const file_pair_v1_pair_proto_rawDesc = "" +
 	"\x06Lookup\x12\x16.pair.v1.LookupRequest\x1a\x17.pair.v1.LookupResponse\x126\n" +
 	"\x05Check\x12\x15.pair.v1.CheckRequest\x1a\x16.pair.v1.CheckResponse\x12H\n" +
 	"\vSectionDiff\x12\x1b.pair.v1.SectionDiffRequest\x1a\x1c.pair.v1.SectionDiffResponse\x129\n" +
-	"\x06Update\x12\x16.pair.v1.UpdateRequest\x1a\x17.pair.v1.UpdateResponse\x120\n" +
-	"\x03Ask\x12\x13.pair.v1.AskRequest\x1a\x14.pair.v1.AskResponse\x12K\n" +
-	"\fWaitDecision\x12\x1c.pair.v1.WaitDecisionRequest\x1a\x1d.pair.v1.WaitDecisionResponse\x126\n" +
-	"\x05Drain\x12\x15.pair.v1.DrainRequest\x1a\x16.pair.v1.DrainResponse\x12H\n" +
-	"\vStageDecide\x12\x1b.pair.v1.StageDecideRequest\x1a\x1c.pair.v1.StageDecideResponse\x12B\n" +
-	"\tStageNote\x12\x19.pair.v1.StageNoteRequest\x1a\x1a.pair.v1.StageNoteResponse\x12H\n" +
-	"\vStageRemove\x12\x1b.pair.v1.StageRemoveRequest\x1a\x1c.pair.v1.StageRemoveResponse\x12K\n" +
-	"\fListFeedback\x12\x1c.pair.v1.ListFeedbackRequest\x1a\x1d.pair.v1.ListFeedbackResponse\x12<\n" +
-	"\aConfirm\x12\x17.pair.v1.ConfirmRequest\x1a\x18.pair.v1.ConfirmResponse\x12K\n" +
-	"\fAckRetracted\x12\x1c.pair.v1.AckRetractedRequest\x1a\x1d.pair.v1.AckRetractedResponse\x12<\n" +
-	"\aTrigger\x12\x17.pair.v1.TriggerRequest\x1a\x18.pair.v1.TriggerResponse\x123\n" +
-	"\x04Bind\x12\x14.pair.v1.BindRequest\x1a\x15.pair.v1.BindResponse\x12E\n" +
-	"\n" +
-	"SkipUpdate\x12\x1a.pair.v1.SkipUpdateRequest\x1a\x1b.pair.v1.SkipUpdateResponse\x12T\n" +
-	"\x0fSetSessionState\x12\x1f.pair.v1.SetSessionStateRequest\x1a .pair.v1.SetSessionStateResponse\x12K\n" +
-	"\fListSessions\x12\x1c.pair.v1.ListSessionsRequest\x1a\x1d.pair.v1.ListSessionsResponse\x123\n" +
+	"\x06Update\x12\x16.pair.v1.UpdateRequest\x1a\x17.pair.v1.UpdateResponse\x123\n" +
+	"\x04Edit\x12\x14.pair.v1.EditRequest\x1a\x15.pair.v1.EditResponse\x12<\n" +
+	"\aConfirm\x12\x17.pair.v1.ConfirmRequest\x1a\x18.pair.v1.ConfirmResponse\x120\n" +
+	"\x03Ask\x12\x13.pair.v1.AskRequest\x1a\x14.pair.v1.AskResponse\x129\n" +
+	"\x06Review\x12\x16.pair.v1.ReviewRequest\x1a\x17.pair.v1.ReviewResponse\x123\n" +
+	"\x04Wait\x12\x14.pair.v1.WaitRequest\x1a\x15.pair.v1.WaitResponse\x12<\n" +
+	"\aRespond\x12\x17.pair.v1.RespondRequest\x1a\x18.pair.v1.RespondResponse\x12K\n" +
+	"\fListRequests\x12\x1c.pair.v1.ListRequestsRequest\x1a\x1d.pair.v1.ListRequestsResponse\x123\n" +
 	"\x04Hook\x12\x14.pair.v1.HookRequest\x1a\x15.pair.v1.HookResponse\x12?\n" +
 	"\bShutdown\x12\x18.pair.v1.ShutdownRequest\x1a\x19.pair.v1.ShutdownResponseB2Z0github.com/FooFishes/pairwise/gen/pair/v1;pairv1b\x06proto3"
 
@@ -4813,79 +4164,69 @@ func file_pair_v1_pair_proto_rawDescGZIP() []byte {
 }
 
 var file_pair_v1_pair_proto_enumTypes = make([]protoimpl.EnumInfo, 6)
-var file_pair_v1_pair_proto_msgTypes = make([]protoimpl.MessageInfo, 65)
+var file_pair_v1_pair_proto_msgTypes = make([]protoimpl.MessageInfo, 55)
 var file_pair_v1_pair_proto_goTypes = []any{
-	(DocKind)(0),                    // 0: pair.v1.DocKind
-	(SectionStatus)(0),              // 1: pair.v1.SectionStatus
-	(BlockKind)(0),                  // 2: pair.v1.BlockKind
-	(Severity)(0),                   // 3: pair.v1.Severity
-	(FeedbackKind)(0),               // 4: pair.v1.FeedbackKind
-	(FeedbackState)(0),              // 5: pair.v1.FeedbackState
-	(*Assumption)(nil),              // 6: pair.v1.Assumption
-	(*LayoutNode)(nil),              // 7: pair.v1.LayoutNode
-	(*BlockItem)(nil),               // 8: pair.v1.BlockItem
-	(*Block)(nil),                   // 9: pair.v1.Block
-	(*Section)(nil),                 // 10: pair.v1.Section
-	(*Diagnostic)(nil),              // 11: pair.v1.Diagnostic
-	(*DocSummary)(nil),              // 12: pair.v1.DocSummary
-	(*TargetProgress)(nil),          // 13: pair.v1.TargetProgress
-	(*Decision)(nil),                // 14: pair.v1.Decision
-	(*Doc)(nil),                     // 15: pair.v1.Doc
-	(*Feedback)(nil),                // 16: pair.v1.Feedback
-	(*PingRequest)(nil),             // 17: pair.v1.PingRequest
-	(*PingResponse)(nil),            // 18: pair.v1.PingResponse
-	(*StatusRequest)(nil),           // 19: pair.v1.StatusRequest
-	(*StatusResponse)(nil),          // 20: pair.v1.StatusResponse
-	(*ListDocsRequest)(nil),         // 21: pair.v1.ListDocsRequest
-	(*ListDocsResponse)(nil),        // 22: pair.v1.ListDocsResponse
-	(*GetDocRequest)(nil),           // 23: pair.v1.GetDocRequest
-	(*GetDocResponse)(nil),          // 24: pair.v1.GetDocResponse
-	(*ShowRequest)(nil),             // 25: pair.v1.ShowRequest
-	(*ShowResponse)(nil),            // 26: pair.v1.ShowResponse
-	(*LookupRequest)(nil),           // 27: pair.v1.LookupRequest
-	(*LookupResult)(nil),            // 28: pair.v1.LookupResult
-	(*LookupResponse)(nil),          // 29: pair.v1.LookupResponse
-	(*CheckRequest)(nil),            // 30: pair.v1.CheckRequest
-	(*CheckResponse)(nil),           // 31: pair.v1.CheckResponse
-	(*SectionDiffRequest)(nil),      // 32: pair.v1.SectionDiffRequest
-	(*SectionDiffResponse)(nil),     // 33: pair.v1.SectionDiffResponse
-	(*UpdateRequest)(nil),           // 34: pair.v1.UpdateRequest
-	(*UpdateResponse)(nil),          // 35: pair.v1.UpdateResponse
-	(*AskRequest)(nil),              // 36: pair.v1.AskRequest
-	(*AskResponse)(nil),             // 37: pair.v1.AskResponse
-	(*WaitDecisionRequest)(nil),     // 38: pair.v1.WaitDecisionRequest
-	(*WaitDecisionResponse)(nil),    // 39: pair.v1.WaitDecisionResponse
-	(*DrainRequest)(nil),            // 40: pair.v1.DrainRequest
-	(*DrainResponse)(nil),           // 41: pair.v1.DrainResponse
-	(*StageDecideRequest)(nil),      // 42: pair.v1.StageDecideRequest
-	(*StageDecideResponse)(nil),     // 43: pair.v1.StageDecideResponse
-	(*StageNoteRequest)(nil),        // 44: pair.v1.StageNoteRequest
-	(*StageNoteResponse)(nil),       // 45: pair.v1.StageNoteResponse
-	(*StageRemoveRequest)(nil),      // 46: pair.v1.StageRemoveRequest
-	(*StageRemoveResponse)(nil),     // 47: pair.v1.StageRemoveResponse
-	(*ListFeedbackRequest)(nil),     // 48: pair.v1.ListFeedbackRequest
-	(*ListFeedbackResponse)(nil),    // 49: pair.v1.ListFeedbackResponse
-	(*ConfirmRequest)(nil),          // 50: pair.v1.ConfirmRequest
-	(*ConfirmResponse)(nil),         // 51: pair.v1.ConfirmResponse
-	(*AckRetractedRequest)(nil),     // 52: pair.v1.AckRetractedRequest
-	(*AckRetractedResponse)(nil),    // 53: pair.v1.AckRetractedResponse
-	(*TriggerRequest)(nil),          // 54: pair.v1.TriggerRequest
-	(*TriggerResponse)(nil),         // 55: pair.v1.TriggerResponse
-	(*BindRequest)(nil),             // 56: pair.v1.BindRequest
-	(*BoundDoc)(nil),                // 57: pair.v1.BoundDoc
-	(*BindResponse)(nil),            // 58: pair.v1.BindResponse
-	(*SkipUpdateRequest)(nil),       // 59: pair.v1.SkipUpdateRequest
-	(*SkipUpdateResponse)(nil),      // 60: pair.v1.SkipUpdateResponse
-	(*SetSessionStateRequest)(nil),  // 61: pair.v1.SetSessionStateRequest
-	(*SetSessionStateResponse)(nil), // 62: pair.v1.SetSessionStateResponse
-	(*Session)(nil),                 // 63: pair.v1.Session
-	(*ListSessionsRequest)(nil),     // 64: pair.v1.ListSessionsRequest
-	(*ListSessionsResponse)(nil),    // 65: pair.v1.ListSessionsResponse
-	(*HookRequest)(nil),             // 66: pair.v1.HookRequest
-	(*HookResponse)(nil),            // 67: pair.v1.HookResponse
-	(*ShutdownRequest)(nil),         // 68: pair.v1.ShutdownRequest
-	(*ShutdownResponse)(nil),        // 69: pair.v1.ShutdownResponse
-	(*Event)(nil),                   // 70: pair.v1.Event
+	(DocKind)(0),                 // 0: pair.v1.DocKind
+	(SectionStatus)(0),           // 1: pair.v1.SectionStatus
+	(BlockKind)(0),               // 2: pair.v1.BlockKind
+	(Severity)(0),                // 3: pair.v1.Severity
+	(InteractionKind)(0),         // 4: pair.v1.InteractionKind
+	(InteractionState)(0),        // 5: pair.v1.InteractionState
+	(*Assumption)(nil),           // 6: pair.v1.Assumption
+	(*LayoutNode)(nil),           // 7: pair.v1.LayoutNode
+	(*BlockItem)(nil),            // 8: pair.v1.BlockItem
+	(*Block)(nil),                // 9: pair.v1.Block
+	(*Section)(nil),              // 10: pair.v1.Section
+	(*Diagnostic)(nil),           // 11: pair.v1.Diagnostic
+	(*DocSummary)(nil),           // 12: pair.v1.DocSummary
+	(*Doc)(nil),                  // 13: pair.v1.Doc
+	(*DocBase)(nil),              // 14: pair.v1.DocBase
+	(*SessionRef)(nil),           // 15: pair.v1.SessionRef
+	(*AskCard)(nil),              // 16: pair.v1.AskCard
+	(*ReviewSection)(nil),        // 17: pair.v1.ReviewSection
+	(*ReviewSpec)(nil),           // 18: pair.v1.ReviewSpec
+	(*ReviewOutcome)(nil),        // 19: pair.v1.ReviewOutcome
+	(*Answer)(nil),               // 20: pair.v1.Answer
+	(*Interaction)(nil),          // 21: pair.v1.Interaction
+	(*SectionNote)(nil),          // 22: pair.v1.SectionNote
+	(*PingRequest)(nil),          // 23: pair.v1.PingRequest
+	(*PingResponse)(nil),         // 24: pair.v1.PingResponse
+	(*StatusRequest)(nil),        // 25: pair.v1.StatusRequest
+	(*StatusResponse)(nil),       // 26: pair.v1.StatusResponse
+	(*ListDocsRequest)(nil),      // 27: pair.v1.ListDocsRequest
+	(*ListDocsResponse)(nil),     // 28: pair.v1.ListDocsResponse
+	(*GetDocRequest)(nil),        // 29: pair.v1.GetDocRequest
+	(*GetDocResponse)(nil),       // 30: pair.v1.GetDocResponse
+	(*ShowRequest)(nil),          // 31: pair.v1.ShowRequest
+	(*ShowResponse)(nil),         // 32: pair.v1.ShowResponse
+	(*LookupRequest)(nil),        // 33: pair.v1.LookupRequest
+	(*LookupResult)(nil),         // 34: pair.v1.LookupResult
+	(*LookupResponse)(nil),       // 35: pair.v1.LookupResponse
+	(*CheckRequest)(nil),         // 36: pair.v1.CheckRequest
+	(*CheckResponse)(nil),        // 37: pair.v1.CheckResponse
+	(*SectionDiffRequest)(nil),   // 38: pair.v1.SectionDiffRequest
+	(*SectionDiffResponse)(nil),  // 39: pair.v1.SectionDiffResponse
+	(*UpdateRequest)(nil),        // 40: pair.v1.UpdateRequest
+	(*UpdateResponse)(nil),       // 41: pair.v1.UpdateResponse
+	(*EditRequest)(nil),          // 42: pair.v1.EditRequest
+	(*EditResponse)(nil),         // 43: pair.v1.EditResponse
+	(*ConfirmRequest)(nil),       // 44: pair.v1.ConfirmRequest
+	(*ConfirmResponse)(nil),      // 45: pair.v1.ConfirmResponse
+	(*AskRequest)(nil),           // 46: pair.v1.AskRequest
+	(*AskResponse)(nil),          // 47: pair.v1.AskResponse
+	(*ReviewRequest)(nil),        // 48: pair.v1.ReviewRequest
+	(*ReviewResponse)(nil),       // 49: pair.v1.ReviewResponse
+	(*WaitRequest)(nil),          // 50: pair.v1.WaitRequest
+	(*WaitResponse)(nil),         // 51: pair.v1.WaitResponse
+	(*RespondRequest)(nil),       // 52: pair.v1.RespondRequest
+	(*RespondResponse)(nil),      // 53: pair.v1.RespondResponse
+	(*ListRequestsRequest)(nil),  // 54: pair.v1.ListRequestsRequest
+	(*ListRequestsResponse)(nil), // 55: pair.v1.ListRequestsResponse
+	(*HookRequest)(nil),          // 56: pair.v1.HookRequest
+	(*HookResponse)(nil),         // 57: pair.v1.HookResponse
+	(*ShutdownRequest)(nil),      // 58: pair.v1.ShutdownRequest
+	(*ShutdownResponse)(nil),     // 59: pair.v1.ShutdownResponse
+	(*Event)(nil),                // 60: pair.v1.Event
 }
 var file_pair_v1_pair_proto_depIdxs = []int32{
 	7,  // 0: pair.v1.LayoutNode.children:type_name -> pair.v1.LayoutNode
@@ -4895,95 +4236,81 @@ var file_pair_v1_pair_proto_depIdxs = []int32{
 	8,  // 4: pair.v1.Block.items:type_name -> pair.v1.BlockItem
 	1,  // 5: pair.v1.Section.status:type_name -> pair.v1.SectionStatus
 	6,  // 6: pair.v1.Section.assumptions:type_name -> pair.v1.Assumption
-	6,  // 7: pair.v1.Section.retracted:type_name -> pair.v1.Assumption
-	9,  // 8: pair.v1.Section.blocks:type_name -> pair.v1.Block
-	3,  // 9: pair.v1.Diagnostic.severity:type_name -> pair.v1.Severity
-	0,  // 10: pair.v1.DocSummary.kind:type_name -> pair.v1.DocKind
-	8,  // 11: pair.v1.Decision.options:type_name -> pair.v1.BlockItem
-	13, // 12: pair.v1.Decision.progress:type_name -> pair.v1.TargetProgress
-	0,  // 13: pair.v1.Doc.kind:type_name -> pair.v1.DocKind
-	9,  // 14: pair.v1.Doc.preamble_blocks:type_name -> pair.v1.Block
-	10, // 15: pair.v1.Doc.sections:type_name -> pair.v1.Section
-	14, // 16: pair.v1.Doc.decision:type_name -> pair.v1.Decision
-	11, // 17: pair.v1.Doc.diagnostics:type_name -> pair.v1.Diagnostic
-	4,  // 18: pair.v1.Feedback.kind:type_name -> pair.v1.FeedbackKind
-	5,  // 19: pair.v1.Feedback.state:type_name -> pair.v1.FeedbackState
-	13, // 20: pair.v1.Feedback.progress:type_name -> pair.v1.TargetProgress
-	12, // 21: pair.v1.StatusResponse.docs:type_name -> pair.v1.DocSummary
-	0,  // 22: pair.v1.ListDocsRequest.kind:type_name -> pair.v1.DocKind
-	12, // 23: pair.v1.ListDocsResponse.docs:type_name -> pair.v1.DocSummary
-	0,  // 24: pair.v1.GetDocRequest.kind:type_name -> pair.v1.DocKind
-	15, // 25: pair.v1.GetDocResponse.doc:type_name -> pair.v1.Doc
-	15, // 26: pair.v1.ShowResponse.doc:type_name -> pair.v1.Doc
-	12, // 27: pair.v1.LookupResult.docs:type_name -> pair.v1.DocSummary
-	28, // 28: pair.v1.LookupResponse.results:type_name -> pair.v1.LookupResult
-	11, // 29: pair.v1.CheckResponse.diagnostics:type_name -> pair.v1.Diagnostic
-	6,  // 30: pair.v1.UpdateResponse.retracted:type_name -> pair.v1.Assumption
-	16, // 31: pair.v1.UpdateResponse.open_decisions:type_name -> pair.v1.Feedback
-	14, // 32: pair.v1.AskResponse.decision:type_name -> pair.v1.Decision
-	16, // 33: pair.v1.WaitDecisionResponse.feedback:type_name -> pair.v1.Feedback
-	16, // 34: pair.v1.DrainResponse.items:type_name -> pair.v1.Feedback
-	16, // 35: pair.v1.DrainResponse.unresolved:type_name -> pair.v1.Feedback
-	16, // 36: pair.v1.StageDecideResponse.item:type_name -> pair.v1.Feedback
-	16, // 37: pair.v1.StageNoteResponse.item:type_name -> pair.v1.Feedback
-	5,  // 38: pair.v1.ListFeedbackRequest.states:type_name -> pair.v1.FeedbackState
-	16, // 39: pair.v1.ListFeedbackResponse.items:type_name -> pair.v1.Feedback
-	16, // 40: pair.v1.TriggerResponse.items:type_name -> pair.v1.Feedback
-	57, // 41: pair.v1.BindResponse.docs:type_name -> pair.v1.BoundDoc
-	57, // 42: pair.v1.Session.bindings:type_name -> pair.v1.BoundDoc
-	63, // 43: pair.v1.ListSessionsResponse.sessions:type_name -> pair.v1.Session
-	17, // 44: pair.v1.PairService.Ping:input_type -> pair.v1.PingRequest
-	19, // 45: pair.v1.PairService.Status:input_type -> pair.v1.StatusRequest
-	21, // 46: pair.v1.PairService.ListDocs:input_type -> pair.v1.ListDocsRequest
-	23, // 47: pair.v1.PairService.GetDoc:input_type -> pair.v1.GetDocRequest
-	25, // 48: pair.v1.PairService.Show:input_type -> pair.v1.ShowRequest
-	27, // 49: pair.v1.PairService.Lookup:input_type -> pair.v1.LookupRequest
-	30, // 50: pair.v1.PairService.Check:input_type -> pair.v1.CheckRequest
-	32, // 51: pair.v1.PairService.SectionDiff:input_type -> pair.v1.SectionDiffRequest
-	34, // 52: pair.v1.PairService.Update:input_type -> pair.v1.UpdateRequest
-	36, // 53: pair.v1.PairService.Ask:input_type -> pair.v1.AskRequest
-	38, // 54: pair.v1.PairService.WaitDecision:input_type -> pair.v1.WaitDecisionRequest
-	40, // 55: pair.v1.PairService.Drain:input_type -> pair.v1.DrainRequest
-	42, // 56: pair.v1.PairService.StageDecide:input_type -> pair.v1.StageDecideRequest
-	44, // 57: pair.v1.PairService.StageNote:input_type -> pair.v1.StageNoteRequest
-	46, // 58: pair.v1.PairService.StageRemove:input_type -> pair.v1.StageRemoveRequest
-	48, // 59: pair.v1.PairService.ListFeedback:input_type -> pair.v1.ListFeedbackRequest
-	50, // 60: pair.v1.PairService.Confirm:input_type -> pair.v1.ConfirmRequest
-	52, // 61: pair.v1.PairService.AckRetracted:input_type -> pair.v1.AckRetractedRequest
-	54, // 62: pair.v1.PairService.Trigger:input_type -> pair.v1.TriggerRequest
-	56, // 63: pair.v1.PairService.Bind:input_type -> pair.v1.BindRequest
-	59, // 64: pair.v1.PairService.SkipUpdate:input_type -> pair.v1.SkipUpdateRequest
-	61, // 65: pair.v1.PairService.SetSessionState:input_type -> pair.v1.SetSessionStateRequest
-	64, // 66: pair.v1.PairService.ListSessions:input_type -> pair.v1.ListSessionsRequest
-	66, // 67: pair.v1.PairService.Hook:input_type -> pair.v1.HookRequest
-	68, // 68: pair.v1.PairService.Shutdown:input_type -> pair.v1.ShutdownRequest
-	18, // 69: pair.v1.PairService.Ping:output_type -> pair.v1.PingResponse
-	20, // 70: pair.v1.PairService.Status:output_type -> pair.v1.StatusResponse
-	22, // 71: pair.v1.PairService.ListDocs:output_type -> pair.v1.ListDocsResponse
-	24, // 72: pair.v1.PairService.GetDoc:output_type -> pair.v1.GetDocResponse
-	26, // 73: pair.v1.PairService.Show:output_type -> pair.v1.ShowResponse
-	29, // 74: pair.v1.PairService.Lookup:output_type -> pair.v1.LookupResponse
-	31, // 75: pair.v1.PairService.Check:output_type -> pair.v1.CheckResponse
-	33, // 76: pair.v1.PairService.SectionDiff:output_type -> pair.v1.SectionDiffResponse
-	35, // 77: pair.v1.PairService.Update:output_type -> pair.v1.UpdateResponse
-	37, // 78: pair.v1.PairService.Ask:output_type -> pair.v1.AskResponse
-	39, // 79: pair.v1.PairService.WaitDecision:output_type -> pair.v1.WaitDecisionResponse
-	41, // 80: pair.v1.PairService.Drain:output_type -> pair.v1.DrainResponse
-	43, // 81: pair.v1.PairService.StageDecide:output_type -> pair.v1.StageDecideResponse
-	45, // 82: pair.v1.PairService.StageNote:output_type -> pair.v1.StageNoteResponse
-	47, // 83: pair.v1.PairService.StageRemove:output_type -> pair.v1.StageRemoveResponse
-	49, // 84: pair.v1.PairService.ListFeedback:output_type -> pair.v1.ListFeedbackResponse
-	51, // 85: pair.v1.PairService.Confirm:output_type -> pair.v1.ConfirmResponse
-	53, // 86: pair.v1.PairService.AckRetracted:output_type -> pair.v1.AckRetractedResponse
-	55, // 87: pair.v1.PairService.Trigger:output_type -> pair.v1.TriggerResponse
-	58, // 88: pair.v1.PairService.Bind:output_type -> pair.v1.BindResponse
-	60, // 89: pair.v1.PairService.SkipUpdate:output_type -> pair.v1.SkipUpdateResponse
-	62, // 90: pair.v1.PairService.SetSessionState:output_type -> pair.v1.SetSessionStateResponse
-	65, // 91: pair.v1.PairService.ListSessions:output_type -> pair.v1.ListSessionsResponse
-	67, // 92: pair.v1.PairService.Hook:output_type -> pair.v1.HookResponse
-	69, // 93: pair.v1.PairService.Shutdown:output_type -> pair.v1.ShutdownResponse
-	69, // [69:94] is the sub-list for method output_type
-	44, // [44:69] is the sub-list for method input_type
+	9,  // 7: pair.v1.Section.blocks:type_name -> pair.v1.Block
+	3,  // 8: pair.v1.Diagnostic.severity:type_name -> pair.v1.Severity
+	0,  // 9: pair.v1.DocSummary.kind:type_name -> pair.v1.DocKind
+	0,  // 10: pair.v1.Doc.kind:type_name -> pair.v1.DocKind
+	9,  // 11: pair.v1.Doc.preamble_blocks:type_name -> pair.v1.Block
+	10, // 12: pair.v1.Doc.sections:type_name -> pair.v1.Section
+	11, // 13: pair.v1.Doc.diagnostics:type_name -> pair.v1.Diagnostic
+	9,  // 14: pair.v1.AskCard.blocks:type_name -> pair.v1.Block
+	8,  // 15: pair.v1.AskCard.options:type_name -> pair.v1.BlockItem
+	1,  // 16: pair.v1.ReviewSection.status:type_name -> pair.v1.SectionStatus
+	6,  // 17: pair.v1.ReviewSection.assumptions:type_name -> pair.v1.Assumption
+	17, // 18: pair.v1.ReviewSpec.sections:type_name -> pair.v1.ReviewSection
+	19, // 19: pair.v1.Answer.sections:type_name -> pair.v1.ReviewOutcome
+	14, // 20: pair.v1.Answer.bases:type_name -> pair.v1.DocBase
+	4,  // 21: pair.v1.Interaction.kind:type_name -> pair.v1.InteractionKind
+	5,  // 22: pair.v1.Interaction.state:type_name -> pair.v1.InteractionState
+	15, // 23: pair.v1.Interaction.session:type_name -> pair.v1.SessionRef
+	16, // 24: pair.v1.Interaction.ask:type_name -> pair.v1.AskCard
+	18, // 25: pair.v1.Interaction.review:type_name -> pair.v1.ReviewSpec
+	20, // 26: pair.v1.Interaction.answer:type_name -> pair.v1.Answer
+	12, // 27: pair.v1.StatusResponse.docs:type_name -> pair.v1.DocSummary
+	0,  // 28: pair.v1.ListDocsRequest.kind:type_name -> pair.v1.DocKind
+	12, // 29: pair.v1.ListDocsResponse.docs:type_name -> pair.v1.DocSummary
+	0,  // 30: pair.v1.GetDocRequest.kind:type_name -> pair.v1.DocKind
+	13, // 31: pair.v1.GetDocResponse.doc:type_name -> pair.v1.Doc
+	13, // 32: pair.v1.ShowResponse.doc:type_name -> pair.v1.Doc
+	12, // 33: pair.v1.LookupResult.docs:type_name -> pair.v1.DocSummary
+	34, // 34: pair.v1.LookupResponse.results:type_name -> pair.v1.LookupResult
+	11, // 35: pair.v1.CheckResponse.diagnostics:type_name -> pair.v1.Diagnostic
+	15, // 36: pair.v1.AskRequest.session:type_name -> pair.v1.SessionRef
+	21, // 37: pair.v1.AskResponse.request:type_name -> pair.v1.Interaction
+	15, // 38: pair.v1.ReviewRequest.session:type_name -> pair.v1.SessionRef
+	21, // 39: pair.v1.ReviewResponse.request:type_name -> pair.v1.Interaction
+	21, // 40: pair.v1.WaitResponse.request:type_name -> pair.v1.Interaction
+	22, // 41: pair.v1.RespondRequest.section_notes:type_name -> pair.v1.SectionNote
+	21, // 42: pair.v1.RespondResponse.request:type_name -> pair.v1.Interaction
+	21, // 43: pair.v1.ListRequestsResponse.requests:type_name -> pair.v1.Interaction
+	23, // 44: pair.v1.PairService.Ping:input_type -> pair.v1.PingRequest
+	25, // 45: pair.v1.PairService.Status:input_type -> pair.v1.StatusRequest
+	27, // 46: pair.v1.PairService.ListDocs:input_type -> pair.v1.ListDocsRequest
+	29, // 47: pair.v1.PairService.GetDoc:input_type -> pair.v1.GetDocRequest
+	31, // 48: pair.v1.PairService.Show:input_type -> pair.v1.ShowRequest
+	33, // 49: pair.v1.PairService.Lookup:input_type -> pair.v1.LookupRequest
+	36, // 50: pair.v1.PairService.Check:input_type -> pair.v1.CheckRequest
+	38, // 51: pair.v1.PairService.SectionDiff:input_type -> pair.v1.SectionDiffRequest
+	40, // 52: pair.v1.PairService.Update:input_type -> pair.v1.UpdateRequest
+	42, // 53: pair.v1.PairService.Edit:input_type -> pair.v1.EditRequest
+	44, // 54: pair.v1.PairService.Confirm:input_type -> pair.v1.ConfirmRequest
+	46, // 55: pair.v1.PairService.Ask:input_type -> pair.v1.AskRequest
+	48, // 56: pair.v1.PairService.Review:input_type -> pair.v1.ReviewRequest
+	50, // 57: pair.v1.PairService.Wait:input_type -> pair.v1.WaitRequest
+	52, // 58: pair.v1.PairService.Respond:input_type -> pair.v1.RespondRequest
+	54, // 59: pair.v1.PairService.ListRequests:input_type -> pair.v1.ListRequestsRequest
+	56, // 60: pair.v1.PairService.Hook:input_type -> pair.v1.HookRequest
+	58, // 61: pair.v1.PairService.Shutdown:input_type -> pair.v1.ShutdownRequest
+	24, // 62: pair.v1.PairService.Ping:output_type -> pair.v1.PingResponse
+	26, // 63: pair.v1.PairService.Status:output_type -> pair.v1.StatusResponse
+	28, // 64: pair.v1.PairService.ListDocs:output_type -> pair.v1.ListDocsResponse
+	30, // 65: pair.v1.PairService.GetDoc:output_type -> pair.v1.GetDocResponse
+	32, // 66: pair.v1.PairService.Show:output_type -> pair.v1.ShowResponse
+	35, // 67: pair.v1.PairService.Lookup:output_type -> pair.v1.LookupResponse
+	37, // 68: pair.v1.PairService.Check:output_type -> pair.v1.CheckResponse
+	39, // 69: pair.v1.PairService.SectionDiff:output_type -> pair.v1.SectionDiffResponse
+	41, // 70: pair.v1.PairService.Update:output_type -> pair.v1.UpdateResponse
+	43, // 71: pair.v1.PairService.Edit:output_type -> pair.v1.EditResponse
+	45, // 72: pair.v1.PairService.Confirm:output_type -> pair.v1.ConfirmResponse
+	47, // 73: pair.v1.PairService.Ask:output_type -> pair.v1.AskResponse
+	49, // 74: pair.v1.PairService.Review:output_type -> pair.v1.ReviewResponse
+	51, // 75: pair.v1.PairService.Wait:output_type -> pair.v1.WaitResponse
+	53, // 76: pair.v1.PairService.Respond:output_type -> pair.v1.RespondResponse
+	55, // 77: pair.v1.PairService.ListRequests:output_type -> pair.v1.ListRequestsResponse
+	57, // 78: pair.v1.PairService.Hook:output_type -> pair.v1.HookResponse
+	59, // 79: pair.v1.PairService.Shutdown:output_type -> pair.v1.ShutdownResponse
+	62, // [62:80] is the sub-list for method output_type
+	44, // [44:62] is the sub-list for method input_type
 	44, // [44:44] is the sub-list for extension type_name
 	44, // [44:44] is the sub-list for extension extendee
 	0,  // [0:44] is the sub-list for field type_name
@@ -5000,7 +4327,7 @@ func file_pair_v1_pair_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_pair_v1_pair_proto_rawDesc), len(file_pair_v1_pair_proto_rawDesc)),
 			NumEnums:      6,
-			NumMessages:   65,
+			NumMessages:   55,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

@@ -40,7 +40,7 @@ type Service interface {
 	EventsSince(seq int64) ([]*pairv1.Event, error)
 	// Reload 在 .pair/ 文件变化后重建索引, 从不写回文件.
 	Reload(ctx context.Context)
-	// BranchChanged 在 HEAD 变化后按新分支重建索引并使旧分支的绑定失效.
+	// BranchChanged 在 HEAD 变化后按新分支重建索引.
 	BranchChanged(ctx context.Context)
 	// SetUIURL 告知界面地址(不含令牌), 供输出提示使用.
 	SetUIURL(url string)
@@ -58,6 +58,9 @@ type Info struct {
 	Version     string `json:"version"`
 	StartedAt   int64  `json:"started_at"`
 }
+
+// ErrShutdown 是常驻进程关闭时请求上下文的取消原因, 用来与客户端断开区分.
+var ErrShutdown = errors.New("常驻进程正在关闭")
 
 // Version 由构建时 -ldflags 注入.
 var Version = "dev"
@@ -214,11 +217,12 @@ func Run(ctx context.Context, dir string, newService NewService) error {
 		return err
 	}
 
-	// baseCtx 在关闭时取消, 结束 SSE、长轮询与文件监听; 文件监听退出后才关闭业务实现.
+	// baseCtx 在关闭时以 ErrShutdown 取消, 结束 SSE、阻塞等待与文件监听; 文件监听退出后才关闭业务实现.
+	// 它不继承 ctx 的取消, 使请求能凭取消原因区分常驻进程关闭与客户端断开.
 	var wg sync.WaitGroup
 	defer wg.Wait()
-	baseCtx, cancel := context.WithCancel(ctx)
-	defer cancel()
+	baseCtx, cancel := context.WithCancelCause(context.WithoutCancel(ctx))
+	defer cancel(ErrShutdown)
 	wg.Go(func() { watch(baseCtx, w, pairDir, head, svc) })
 
 	srv := &http.Server{
@@ -226,7 +230,6 @@ func Run(ctx context.Context, dir string, newService NewService) error {
 		ReadHeaderTimeout: 10 * time.Second,
 		BaseContext:       func(net.Listener) context.Context { return baseCtx },
 	}
-	srv.RegisterOnShutdown(cancel)
 	served := make(chan error, 2)
 	go func() { served <- srv.Serve(unixLn) }()
 	go func() { served <- srv.Serve(tcpLn) }()
@@ -236,6 +239,7 @@ func Run(ctx context.Context, dir string, newService NewService) error {
 	case <-svc.Done():
 	case err = <-served:
 	}
+	cancel(ErrShutdown)
 	shutdownCtx, cancelShutdown := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
 	defer cancelShutdown()
 	if srv.Shutdown(shutdownCtx) != nil {

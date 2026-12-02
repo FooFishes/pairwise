@@ -121,7 +121,7 @@ func TestLoad(t *testing.T) {
 	write(t, filepath.Join(pair, "modules", "sub", "x.md"), module("x", "**"))
 	write(t, filepath.Join(pair, "modules", "notes.txt"), "不是文档")
 	write(t, filepath.Join(pair, "flows", "a.md"), "---\nid: a\n---\n")
-	write(t, filepath.Join(pair, "decisions", "a.md"), "---\nid: a\n---\n")
+	write(t, filepath.Join(pair, "decisions", "a.md"), "---\nid: a\n---\n") // 旧版目录不加载
 
 	r, err := Open(context.Background(), root)
 	if err != nil {
@@ -135,7 +135,7 @@ func TestLoad(t *testing.T) {
 	for _, e := range ix.Entries {
 		got = append(got, e.Kind.String()+":"+e.ID)
 	}
-	want := []string{"module:a", "module:a-b", "module:b", "module:bad", "flow:a", "decision:a"}
+	want := []string{"module:a", "module:a-b", "module:b", "module:bad", "flow:a"}
 	if !slices.Equal(got, want) {
 		t.Errorf("Entries = %q, want %q", got, want)
 	}
@@ -144,9 +144,6 @@ func TestLoad(t *testing.T) {
 	}
 	if e := ix.Doc("a"); e.Kind != doc.KindModule || e.Path != filepath.Join(pair, "modules", "a.md") {
 		t.Errorf("Doc(a) = %+v, 应优先返回模块", e)
-	}
-	if e := ix.Decision("a"); e == nil || e.Kind != doc.KindDecision {
-		t.Errorf("Decision(a) = %+v", e)
 	}
 	if ix.Doc("x") != nil || len(ix.Of(doc.KindFlow)) != 1 {
 		t.Errorf("子目录不应递归加载")

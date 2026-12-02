@@ -92,17 +92,11 @@ func TestOpen(t *testing.T) {
 	if b, err := w.Branch(ctx); err != nil || b != "feat" {
 		t.Errorf("Branch = %q, %v", b, err)
 	}
-	if h, err := w.HooksDir(ctx); err != nil || h != filepath.Join(gitDir, "hooks") {
-		t.Errorf("HooksDir = %q, %v", h, err)
-	}
 
-	if err := w.SetConfig(ctx, "core.hooksPath", ".githooks"); err != nil {
+	if err := w.SetConfig(ctx, "merge.pair.name", "pair"); err != nil {
 		t.Fatal(err)
 	}
-	if h, err := w.HooksDir(ctx); err != nil || h != filepath.Join(wt, ".githooks") {
-		t.Errorf("core.hooksPath 下 HooksDir = %q, %v", h, err)
-	}
-	if v := git("config", "--local", "core.hooksPath"); v != ".githooks" {
+	if v := git("config", "--local", "merge.pair.name"); v != "pair" {
 		t.Errorf("SetConfig 写入 %q", v)
 	}
 
@@ -204,7 +198,7 @@ func TestHistory(t *testing.T) {
 	}
 	commit("a.md", "v1\r\n", "base")
 	git("branch", "base")
-	c2 := commit("a.md", "v2\n", "改 a", "正文", "Pair-Skip: 仅重构\nSigned-off-by: t <t@example.com>")
+	c2 := commit("a.md", "v2\n", "改 a")
 	commit("b.md", "b", "改 b")
 	c4 := commit("a.md", "v3\n", "再改 a")
 
@@ -214,68 +208,5 @@ func TestHistory(t *testing.T) {
 	}
 	if b, err := r.ShowFile(ctx, "base", "a.md"); err != nil || string(b) != "v1\r\n" {
 		t.Errorf("ShowFile = %q, %v", b, err)
-	}
-
-	msgs, err := r.CommitMessages(ctx, "base")
-	if err != nil {
-		t.Fatal(err)
-	}
-	if len(msgs) != 3 || !strings.HasPrefix(msgs[0], "再改 a") {
-		t.Fatalf("CommitMessages = %q", msgs)
-	}
-	var skips []string
-	for _, m := range msgs {
-		skips = append(skips, Trailers(m, "pair-skip")...)
-	}
-	if !slices.Equal(skips, []string{"仅重构"}) {
-		t.Errorf("Pair-Skip = %q", skips)
-	}
-}
-
-func TestTrailers(t *testing.T) {
-	tests := []struct {
-		name, msg string
-		want      []string
-	}{
-		{"单个", "标题\n\nPair-Skip: 原因\n", []string{"原因"}},
-		{"key 大小写不敏感且收集多个值", "标题\n\n正文\n\npair-skip: a\nSigned-off-by: t <t@x>\nPAIR-SKIP : b", []string{"a", "b"}},
-		{"续行", "标题\n\nPair-Skip: 第一行\n  第二行", []string{"第一行 第二行"}},
-		{"CRLF", "标题\r\n\r\nPair-Skip: a\r\n", []string{"a"}},
-		{"只有标题", "Pair-Skip: a", nil},
-		{"不在最后一段", "标题\n\nPair-Skip: a\n\n正文", nil},
-		{"段内混有普通行", "标题\n\n正文\nPair-Skip: a", nil},
-		{"key 含空格不是 trailer", "标题\n\nPair Skip: a", nil},
-		{"空值", "标题\n\nPair-Skip:", nil},
-		{"Git 生成的 trailer 放宽比例", "标题\n\nPair-Skip: a\n(cherry picked from commit abc)", []string{"a"}},
-		{"忽略注释", "标题\n\nPair-Skip: a\n\n# 请输入提交说明\n#\n", []string{"a"}},
-		{"剪切线之后不属于提交信息", "标题\n\nPair-Skip: a\n# ------------------------ >8 ------------------------\n# 不要修改\ndiff --git a/x b/x\n+k: v", []string{"a"}},
-	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			if got := Trailers(tt.msg, "Pair-Skip"); !slices.Equal(got, tt.want) {
-				t.Errorf("Trailers = %q, want %q", got, tt.want)
-			}
-		})
-	}
-}
-
-func TestEmptyMessage(t *testing.T) {
-	tmpl := "\n\nPair-Skip: a\n# 请输入提交说明\n#\n"
-	tests := []struct {
-		name, msg string
-		editor    bool
-		want      bool
-	}{
-		{"编辑器中未填写", tmpl, true, true},
-		{"-m 空串", "\nPair-Skip: a\n", false, true},
-		{"只有 Signed-off-by", "\nSigned-off-by: t <t@x>\nPair-Skip: a\n", true, true},
-		{"剪切线之后不属于提交信息", tmpl + "# ------------------------ >8 ------------------------\ndiff --git a/x b/x\n", true, true},
-		{"填写了标题", "标题\n" + tmpl, true, false},
-		{"未经编辑器时 # 开头的行是正文", "#12 修复\n\nPair-Skip: a\n", false, false},
-	}
-	for _, tt := range tests {
-		if got := EmptyMessage(tt.msg, "Pair-Skip", tt.editor); got != tt.want {
-			t.Errorf("%s: EmptyMessage = %v, want %v", tt.name, got, tt.want)
-		}
 	}
 }

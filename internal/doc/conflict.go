@@ -47,7 +47,7 @@ func isMarker(line []byte, c byte) bool {
 // ReadFront 读取文档的 Frontmatter, 供无法解析的文档 (如正文含冲突标记) 沿用 scope 与受控字段.
 // Frontmatter 内的冲突取 ours 一侧, 即当前分支的值.
 func ReadFront(raw []byte) (*Front, error) {
-	text, _, err := splitFront(raw)
+	text, _, err := SplitFront(raw)
 	if err != nil {
 		return nil, err
 	}

@@ -5,8 +5,6 @@ import (
 	"io"
 	"os"
 	"path/filepath"
-	"slices"
-	"strings"
 
 	"github.com/cli/browser"
 	"github.com/spf13/cobra"
@@ -15,8 +13,10 @@ import (
 	"github.com/FooFishes/pairwise/gen/pair/v1/pairv1connect"
 	"github.com/FooFishes/pairwise/internal/client"
 	"github.com/FooFishes/pairwise/internal/daemon"
+	"github.com/FooFishes/pairwise/internal/doc"
 	"github.com/FooFishes/pairwise/internal/gitx"
 	"github.com/FooFishes/pairwise/internal/hook"
+	"github.com/FooFishes/pairwise/internal/output"
 	"github.com/FooFishes/pairwise/internal/repo"
 )
 
@@ -63,10 +63,10 @@ func (a *app) serveCmd() *cobra.Command {
 			if err != nil {
 				return err
 			}
-			var t text
-			t.line("常驻进程运行中: pid %d, 版本 %s, 工作树 %s (分支 %s)", ping.Pid, ping.Version, ping.Root, ping.Branch)
-			t.line("界面地址: %s", url)
-			t.line("下一步: 在浏览器中打开该地址; 地址带一次性令牌, 首次打开后作废, 需要新地址时重新执行 `pair serve`")
+			var t output.Text
+			t.Line("常驻进程运行中: pid %d, 版本 %s, 工作树 %s (分支 %s)", ping.Pid, ping.Version, ping.Root, ping.Branch)
+			t.Line("界面地址: %s", url)
+			t.Line("下一步: 在浏览器中打开该地址; 地址带一次性令牌, 首次打开后作废, 需要新地址时重新执行 `pair serve`")
 			if a.json {
 				err = writeObject(out, "daemon", ping, "url", url)
 			} else {
@@ -90,25 +90,24 @@ func (a *app) serveCmd() *cobra.Command {
 func (a *app) statusCmd() *cobra.Command {
 	return &cobra.Command{
 		Use:   "status",
-		Short: "查看文档概况、未决问题、待审阅区块与反馈队列",
+		Short: "查看文档概况、待核对计数与等待中的请求",
 		Args:  cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
-			return rpc(a, cmd, svc.Status, &pairv1.StatusRequest{}, statusText)
+			return rpc(a, cmd, svc.Status, &pairv1.StatusRequest{}, output.Status)
 		},
 	}
 }
 
 var listKinds = map[string]pairv1.DocKind{
-	"modules":   pairv1.DocKind_DOC_KIND_MODULE,
-	"flows":     pairv1.DocKind_DOC_KIND_FLOW,
-	"decisions": pairv1.DocKind_DOC_KIND_DECISION,
+	"modules": pairv1.DocKind_DOC_KIND_MODULE,
+	"flows":   pairv1.DocKind_DOC_KIND_FLOW,
 }
 
 func (a *app) listCmd() *cobra.Command {
 	return &cobra.Command{
-		Use:       "list [modules|flows|decisions]",
-		Short:     "列出模块、流程与待确认问题",
-		ValidArgs: []string{"modules", "flows", "decisions"},
+		Use:       "list [modules|flows]",
+		Short:     "列出模块与流程",
+		ValidArgs: []string{"modules", "flows"},
 		Args:      cobra.MatchAll(cobra.MaximumNArgs(1), cobra.OnlyValidArgs),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			var kind pairv1.DocKind
@@ -116,7 +115,7 @@ func (a *app) listCmd() *cobra.Command {
 				kind = listKinds[args[0]]
 			}
 			return rpc(a, cmd, svc.ListDocs, &pairv1.ListDocsRequest{Kind: kind}, func(res *pairv1.ListDocsResponse) string {
-				return listText(res, kind)
+				return output.List(res, kind)
 			})
 		},
 	}
@@ -125,10 +124,10 @@ func (a *app) listCmd() *cobra.Command {
 func (a *app) showCmd() *cobra.Command {
 	return &cobra.Command{
 		Use:   "show <id[#sec]>",
-		Short: "查看文档或区块内容, 末尾附带整文件 base 哈希与更新提示",
+		Short: "查看文档或区块原文, 附区块状态标注与整文件 base 哈希",
 		Args:  cobra.ExactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
-			return rpc(a, cmd, svc.Show, &pairv1.ShowRequest{Target: args[0], SessionId: a.session}, showText)
+			return rpc(a, cmd, svc.Show, &pairv1.ShowRequest{Target: args[0]}, output.Show)
 		},
 	}
 }
@@ -147,241 +146,177 @@ func (a *app) lookupCmd() *cobra.Command {
 				}
 				paths[i] = abs
 			}
-			return rpc(a, cmd, svc.Lookup, &pairv1.LookupRequest{Paths: paths}, lookupText)
+			return rpc(a, cmd, svc.Lookup, &pairv1.LookupRequest{Paths: paths}, output.Lookup)
 		},
 	}
-}
-
-func (a *app) askCmd() *cobra.Command {
-	var (
-		file    string
-		wait    bool
-		timeout int32
-	)
-	cmd := &cobra.Command{
-		Use:   "ask <id> --file <doc.md> [--wait [--timeout <s>]]",
-		Short: "提交待确认问题, 可等待开发者确认 (无 --file 时读取 stdin)",
-		Args:  cobra.ExactArgs(1),
-		RunE: func(cmd *cobra.Command, args []string) error {
-			if cmd.Flags().Changed("timeout") && !wait {
-				return usagef("--timeout 只能与 --wait 一起使用")
-			}
-			content, err := readInput(cmd, file)
-			if err != nil {
-				return err
-			}
-			c, err := dial(cmd)
-			if err != nil {
-				return err
-			}
-			ctx := cmd.Context()
-			res, err := c.Ask(ctx, &pairv1.AskRequest{Id: args[0], Content: content, SessionId: a.session})
-			if err != nil {
-				return err
-			}
-			if !wait {
-				return a.reply(cmd, res, askText(res, wait))
-			}
-			// --json 时等待结束后输出一个同时含提交与等待结果的对象, 保证 stdout 是单个 JSON.
-			if !a.json {
-				if _, err := io.WriteString(cmd.OutOrStdout(), askText(res, wait)); err != nil {
-					return err
-				}
-			}
-			w, err := c.WaitDecision(ctx, &pairv1.WaitDecisionRequest{Id: args[0], TimeoutSecs: timeout, SessionId: a.session})
-			if err != nil {
-				return err
-			}
-			if a.json {
-				return writeObject(cmd.OutOrStdout(), "ask", res, "wait", w)
-			}
-			_, err = io.WriteString(cmd.OutOrStdout(), waitText(w))
-			return err
-		},
-	}
-	cmd.Flags().StringVarP(&file, "file", "f", "", "问题文档路径")
-	cmd.Flags().BoolVar(&wait, "wait", false, "等待开发者确认, 超时后按 default_option 继续")
-	cmd.Flags().Int32Var(&timeout, "timeout", 0, "等待秒数, 默认取 config.toml 的 ask_wait_timeout_secs")
-	return cmd
 }
 
 func (a *app) updateCmd() *cobra.Command {
 	var (
-		file, base, noChange, kind string
-		resolves                   []string
+		file, base, kind string
+		baseline         bool
 	)
 	cmd := &cobra.Command{
-		Use:   "update <id[#sec]> [--file <doc.md>] [--base <hash>] [--resolves <id>[,<id>...]] [--no-change <reason>] [--kind module|flow]",
-		Short: "三路合并更新文档并原子闭环指定反馈 (无 --file 时读取 stdin)",
+		Use:   "update <id[#sec]> [--file <doc.md>] [--base <hash>] [--kind module|flow] [--baseline]",
+		Short: "三路合并更新文档 (无 --file 时读取 stdin)",
 		Long: "update <id> 的输入是含 Frontmatter 的完整文档; update <id#sec> 的输入是该区块,\n" +
 			"首行为 `## 标题 <!-- #sec -->` 时整体替换区块, 否则保留原标题只替换正文, 可以以只含 assumptions 的 Frontmatter 开头整体设置假设列表.\n" +
-			"更新已存在的文档须带 `pair show` 输出的 --base; 目标无需改动时用 --resolves <id> --no-change <原因> 显式结案.",
+			"更新已存在的文档须带 `pair show` 输出的 --base. --baseline 把本次新增的区块以已确认状态入库, 用于首次从已有代码抽出文档.",
 		Args: cobra.ExactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			if kind != "module" && kind != "flow" {
 				return usagef("--kind 只能是 module 或 flow")
 			}
-			req := &pairv1.UpdateRequest{Target: args[0], Base: base, Resolves: resolves, NoChange: noChange, Kind: kind, SessionId: a.session}
-			switch changed := cmd.Flags().Changed("no-change"); {
-			case changed && strings.TrimSpace(noChange) == "":
-				return usagef("--no-change 的原因不能为空, 如 `--no-change \"选店页规则保持不变\"`")
-			case changed && file != "":
-				return usagef("--no-change 不写入正文, 不能与 --file 同时使用")
-			case !changed:
-				var err error
-				if req.Content, err = readInput(cmd, file); err != nil {
-					return err
-				}
+			content, err := readInput(cmd, file)
+			if err != nil {
+				return err
 			}
-			return rpc(a, cmd, svc.Update, req, func(res *pairv1.UpdateResponse) string { return updateText(req, res) })
+			req := &pairv1.UpdateRequest{Target: args[0], Content: content, Base: base, Kind: kind, Baseline: baseline}
+			return rpc(a, cmd, svc.Update, req, func(res *pairv1.UpdateResponse) string { return output.Update(req.Target, res) })
 		},
 	}
 	f := cmd.Flags()
 	f.StringVarP(&file, "file", "f", "", "输入文件路径")
-	f.StringVar(&base, "base", "", "pair show 或 pair bind 输出的整文件 base `hash`")
-	f.StringSliceVar(&resolves, "resolves", nil, "本次更新闭环的反馈 ID, 可重复或用逗号分隔")
-	f.StringVar(&noChange, "no-change", "", "目标无需改动时的原因, 不写入正文")
+	f.StringVar(&base, "base", "", "pair show 输出的整文件 base `hash`")
 	f.StringVar(&kind, "kind", "module", "新建文档的类型: module 或 flow")
+	f.BoolVar(&baseline, "baseline", false, "本次新增的区块以已确认状态入库")
 	return cmd
 }
 
-func (a *app) drainCmd() *cobra.Command {
+func (a *app) confirmCmd() *cobra.Command {
 	return &cobra.Command{
-		Use:   "drain",
-		Short: "读取已发送的开发者反馈及其反馈 ID",
-		Args:  cobra.NoArgs,
-		RunE: func(cmd *cobra.Command, _ []string) error {
-			return rpc(a, cmd, svc.Drain, &pairv1.DrainRequest{SessionId: a.session}, drainText)
-		},
-	}
-}
-
-func (a *app) stageCmd() *cobra.Command {
-	var pick, note string
-	decide := &cobra.Command{
-		Use:   "decide <id> --pick <opt> [--note <text>]",
-		Short: "暂存对待确认问题的选择",
+		Use:   "confirm <id[#sec]>",
+		Short: "确认区块: 写入 confirmed_hash 并清空假设, 省略 #sec 时确认全部区块",
 		Args:  cobra.ExactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
-			req := &pairv1.StageDecideRequest{DecisionId: args[0], Pick: pick, Note: note}
-			return rpc(a, cmd, svc.StageDecide, req, func(res *pairv1.StageDecideResponse) string { return stagedText(res.Item) })
+			return rpc(a, cmd, svc.Confirm, &pairv1.ConfirmRequest{Target: args[0]}, output.Confirm)
 		},
 	}
-	decide.Flags().StringVar(&pick, "pick", "", "所选方案 ID")
-	decide.Flags().StringVar(&note, "note", "", "附带的说明")
-	_ = decide.MarkFlagRequired("pick")
-
-	var assumption string
-	noteCmd := &cobra.Command{
-		Use:   "note <id#sec> [--assumption <aid>] <msg>",
-		Short: "针对区块或其中某条假设暂存修改说明",
-		Args:  cobra.MinimumNArgs(2),
-		RunE: func(cmd *cobra.Command, args []string) error {
-			req := &pairv1.StageNoteRequest{Target: args[0], AssumptionId: assumption, Message: strings.Join(args[1:], " ")}
-			return rpc(a, cmd, svc.StageNote, req, func(res *pairv1.StageNoteResponse) string { return stagedText(res.Item) })
-		},
-	}
-	noteCmd.Flags().StringVar(&assumption, "assumption", "", "针对的假设 ID")
-
-	return group("stage", "开发者决策与反馈暂存区",
-		decide,
-		noteCmd,
-		&cobra.Command{
-			Use:   "confirm <id[#sec]>",
-			Short: "确认区块: 写入 confirmed_hash 并清空假设与撤回假设, 省略 #sec 时确认全部区块",
-			Args:  cobra.ExactArgs(1),
-			RunE: func(cmd *cobra.Command, args []string) error {
-				return rpc(a, cmd, svc.Confirm, &pairv1.ConfirmRequest{Target: args[0]}, confirmText)
-			},
-		},
-		&cobra.Command{
-			Use:   "list",
-			Short: "列出当前分支暂存与未闭环的反馈",
-			Args:  cobra.NoArgs,
-			RunE: func(cmd *cobra.Command, _ []string) error {
-				return rpc(a, cmd, svc.ListFeedback, &pairv1.ListFeedbackRequest{}, feedbackListText)
-			},
-		},
-		&cobra.Command{
-			Use:   "remove <id>",
-			Short: "撤销一条尚未发送的暂存条目",
-			Args:  cobra.ExactArgs(1),
-			RunE: func(cmd *cobra.Command, args []string) error {
-				return rpc(a, cmd, svc.StageRemove, &pairv1.StageRemoveRequest{Id: args[0]}, func(*pairv1.StageRemoveResponse) string {
-					return fmt.Sprintf("已从暂存区移除 %s\n下一步: 执行 `pair stage list` 查看剩余的暂存条目\n", args[0])
-				})
-			},
-		},
-	)
 }
 
-func (a *app) triggerCmd() *cobra.Command {
-	var steer bool
+// askCard 是 pair ask 输入的 Frontmatter.
+type askCard struct {
+	Title         string   `yaml:"title"`
+	Targets       []string `yaml:"targets"`
+	DefaultOption string   `yaml:"default_option"`
+}
+
+func (a *app) askCmd() *cobra.Command {
+	var (
+		file    string
+		timeout int32
+	)
 	cmd := &cobra.Command{
-		Use:   "trigger [--steer]",
-		Short: "发送暂存区反馈",
-		Args:  cobra.NoArgs,
+		Use:   "ask [--file <card.md>] [--timeout <s>]",
+		Short: "提交决策卡片并等待开发者拍板 (无 --file 时读取 stdin)",
+		Long: "输入是带 Frontmatter 的 Markdown: Frontmatter 含 title, 可选 targets (不带 @ 的 module#sec 列表) 与 default_option;\n" +
+			"正文必须含 pw:compare 方案对比容器. 等待超过 --timeout 时返回续等命令 `pair wait <request-id>`, 请求保持等待.",
+		Args: cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
-			return rpc(a, cmd, svc.Trigger, &pairv1.TriggerRequest{Steer: steer}, triggerText)
+			in, err := readInput(cmd, file)
+			if err != nil {
+				return err
+			}
+			text, end, err := doc.SplitFront([]byte(in))
+			if err != nil {
+				return usagef("%v\n修复操作: 以 `---` 行开始与结束 Frontmatter", err)
+			}
+			var fm askCard
+			if end > 0 {
+				f, err := doc.ParseFront(text)
+				if err == nil {
+					err = f.Node.Decode(&fm)
+				}
+				if err != nil {
+					return usagef("决策卡片的 Frontmatter 无法解析: %v\n修复操作: Frontmatter 只写 title、targets 与 default_option", err)
+				}
+			}
+			c, err := dial(cmd)
+			if err != nil {
+				return err
+			}
+			res, err := c.Ask(cmd.Context(), &pairv1.AskRequest{Session: a.sessionRef(), Title: fm.Title, Body: in[end:],
+				Targets: fm.Targets, DefaultOption: fm.DefaultOption})
+			if err != nil {
+				return err
+			}
+			return a.wait(cmd, c, res.Request.Id, timeout)
 		},
 	}
-	cmd.Flags().BoolVar(&steer, "steer", false, "要求 Agent 立即转向")
+	cmd.Flags().StringVarP(&file, "file", "f", "", "决策卡片路径")
+	cmd.Flags().Int32Var(&timeout, "timeout", 0, "单次等待秒数, 默认取 config.toml 的 ask_wait_timeout_secs")
 	return cmd
 }
 
-func (a *app) bindCmd() *cobra.Command {
-	var preserve string
+func (a *app) reviewCmd() *cobra.Command {
+	var (
+		title, message string
+		timeout        int32
+	)
 	cmd := &cobra.Command{
-		Use:   "bind <id[#sec]...> [--preserve <msg>]",
-		Short: "关联宿主会话与目标模块区块, 缓存整文件合并基准",
+		Use:   "review <id[#sec]>... [--title <t>] [--message <m>] [--timeout <s>]",
+		Short: "请开发者过目文档并等待回应, 带回意见与开发者的改动",
 		Args:  cobra.MinimumNArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			c, err := dial(cmd)
 			if err != nil {
 				return err
 			}
-			req := &pairv1.BindRequest{Targets: args, SessionId: a.session, Preserve: preserve}
-			res, err := c.Bind(cmd.Context(), req)
+			res, err := c.Review(cmd.Context(), &pairv1.ReviewRequest{Session: a.sessionRef(), Title: title, Message: message, Targets: args})
 			if err != nil {
 				return err
 			}
-			// 会话来自 --session 而不是 PAIR_SESSION_ID 时, 提示中的命令同样要带上它.
-			var flag string
-			if a.session != "" && cmd.Flags().Changed("session") {
-				flag = " --session " + a.session
-			}
-			if len(res.Conflicts) == 0 {
-				return a.reply(cmd, res, bindText(res, flag))
-			}
-			if a.json {
-				err = writeJSON(cmd.OutOrStdout(), res, true)
-			} else {
-				_, err = io.WriteString(cmd.ErrOrStderr(), bindConflictText(req, res, flag))
-			}
-			if err != nil {
-				return err
-			}
-			return exitCode(1)
+			return a.wait(cmd, c, res.Request.Id, timeout)
 		},
 	}
-	cmd.Flags().StringVar(&preserve, "preserve", "", "保持规格模式: 声明只修缺陷、调样式或重构, 不改文档")
+	cmd.Flags().StringVar(&title, "title", "", "请求标题, 默认按目标生成")
+	cmd.Flags().StringVar(&message, "message", "", "给开发者的说明")
+	cmd.Flags().Int32Var(&timeout, "timeout", 0, "单次等待秒数, 默认取 config.toml 的 ask_wait_timeout_secs")
 	return cmd
 }
 
-func (a *app) skipUpdateCmd() *cobra.Command {
-	var reason string
+func (a *app) waitCmd() *cobra.Command {
+	var timeout int32
 	cmd := &cobra.Command{
-		Use:   "skip-update --reason <text>",
-		Short: "确认本次修改不涉及规格变更, 放行并登记待提交的跳过原因",
-		Args:  cobra.NoArgs,
-		RunE: func(cmd *cobra.Command, _ []string) error {
-			req := &pairv1.SkipUpdateRequest{SessionId: a.session, Reason: reason}
-			return rpc(a, cmd, svc.SkipUpdate, req, skipText)
+		Use:   "wait <request-id> [--timeout <s>]",
+		Short: "继续等待 ask 或 review 请求的回应",
+		Args:  cobra.ExactArgs(1),
+		RunE: func(cmd *cobra.Command, args []string) error {
+			c, err := dial(cmd)
+			if err != nil {
+				return err
+			}
+			return a.wait(cmd, c, args[0], timeout)
 		},
 	}
-	cmd.Flags().StringVar(&reason, "reason", "", "不更新文档的原因")
-	_ = cmd.MarkFlagRequired("reason")
+	cmd.Flags().Int32Var(&timeout, "timeout", 0, "单次等待秒数, 默认取 config.toml 的 ask_wait_timeout_secs")
 	return cmd
+}
+
+// wait 等待请求结束或超时并输出结果. 超时、跳过与取消都不是错误; 中断等待不取消请求, 可再执行 pair wait 续等.
+func (a *app) wait(cmd *cobra.Command, c *client.Client, id string, timeout int32) error {
+	if timeout <= 0 {
+		dir, err := os.Getwd()
+		if err != nil {
+			return err
+		}
+		r, err := repo.Open(cmd.Context(), dir)
+		if err != nil {
+			return err
+		}
+		timeout = int32(r.Config.AskWaitTimeoutSecs)
+	}
+	res, err := c.Wait(cmd.Context(), &pairv1.WaitRequest{Id: id, TimeoutSecs: timeout})
+	if err != nil {
+		return err
+	}
+	return a.reply(cmd, res, output.Request(res.Request))
+}
+
+// sessionRef 返回 CLI 发起请求时的会话标签.
+func (a *app) sessionRef() *pairv1.SessionRef {
+	cwd, _ := os.Getwd()
+	return &pairv1.SessionRef{Id: a.session, Client: "cli", Cwd: cwd}
 }
 
 func (a *app) watchCmd() *cobra.Command {
@@ -391,9 +326,9 @@ func (a *app) watchCmd() *cobra.Command {
 	)
 	cmd := &cobra.Command{
 		Use:   "watch --jsonl [--since <seq>]",
-		Short: "持续输出状态变更与 Trigger 事件流, 每行一个 JSON 事件",
+		Short: "持续输出文档、分支与请求变更的事件流, 每行一个 JSON 事件",
 		Long: "持续输出事件, 断线时凭最后的序号自动重连补发. 默认只输出此后的新事件,\n" +
-			"订阅方记录最后处理的 seq 并在重启时用 --since 传入以补发错过的事件. 指定 --session 时跳过属于其他会话的事件.",
+			"订阅方记录最后处理的 seq 并在重启时用 --since 传入以补发错过的事件.",
 		Args: cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			c, err := dial(cmd)
@@ -407,22 +342,8 @@ func (a *app) watchCmd() *cobra.Command {
 				}
 				since = ping.LastSeq
 			}
-			// 事件带的是会话 ID, --session 给的是短码时先换成 ID.
-			session := a.session
-			if session != "" {
-				res, err := c.ListSessions(cmd.Context(), &pairv1.ListSessionsRequest{})
-				if err != nil {
-					return err
-				}
-				if i := slices.IndexFunc(res.Sessions, func(s *pairv1.Session) bool { return s.ShortCode == session }); i >= 0 {
-					session = res.Sessions[i].Id
-				}
-			}
 			events, _ := c.Events(cmd.Context(), since)
 			for ev := range events {
-				if session != "" && ev.SessionId != "" && ev.SessionId != session {
-					continue
-				}
 				if err := writeJSON(cmd.OutOrStdout(), ev, false); err != nil {
 					return err
 				}
@@ -436,28 +357,10 @@ func (a *app) watchCmd() *cobra.Command {
 	return cmd
 }
 
-func (a *app) sessionCmd() *cobra.Command {
-	var capabilities []string
-	state := &cobra.Command{
-		Use:       "state <idle|running|waiting> [--capabilities <list>]",
-		Short:     "上报宿主会话状态与能力",
-		ValidArgs: []string{"idle", "running", "waiting"},
-		Args:      cobra.MatchAll(cobra.ExactArgs(1), cobra.OnlyValidArgs),
-		RunE: func(cmd *cobra.Command, args []string) error {
-			req := &pairv1.SetSessionStateRequest{SessionId: a.session, State: args[0], Capabilities: capabilities}
-			return rpc(a, cmd, svc.SetSessionState, req, func(*pairv1.SetSessionStateResponse) string {
-				return fmt.Sprintf("会话 %s 状态: %s\n下一步: 继续当前任务; 状态变化时再次执行 `pair session state <idle|running|waiting>`\n", a.session, args[0])
-			})
-		},
-	}
-	state.Flags().StringSliceVar(&capabilities, "capabilities", nil, "宿主能力列表, 逗号分隔")
-	return group("session", "宿主会话", state)
-}
-
 func (a *app) hookCmd() *cobra.Command {
 	return &cobra.Command{
-		Use:   "hook <" + strings.Join(hook.Events, "|") + ">",
-		Short: "宿主生命周期 Hook: stdin 为宿主 JSON, 输出交回宿主",
+		Use:   "hook " + hook.BeforeTool,
+		Short: "宿主 PreToolUse Hook: 拒绝编辑工具直接写入 .pair/, stdin 为宿主 JSON",
 		// 退出码 2 在宿主中表示阻塞, 拦截只经 JSON 输出表达; 参数一律在执行阶段自行校验, 失败只以 1 结束.
 		DisableFlagParsing: true,
 		RunE: func(cmd *cobra.Command, args []string) error {
@@ -472,8 +375,8 @@ func (a *app) hookCmd() *cobra.Command {
 
 // runHook 把宿主 JSON 交给工作树的常驻进程, 输出其回应. 不在已初始化的工作树中时静默放行.
 func runHook(cmd *cobra.Command, args []string) error {
-	if len(args) != 1 || !slices.Contains(hook.Events, args[0]) {
-		return fmt.Errorf("需要恰好一个事件参数: %s", strings.Join(hook.Events, ", "))
+	if len(args) != 1 || args[0] != hook.BeforeTool {
+		return fmt.Errorf("需要恰好一个事件参数: %s", hook.BeforeTool)
 	}
 	payload, err := io.ReadAll(cmd.InOrStdin())
 	if err != nil {
@@ -503,30 +406,12 @@ func runHook(cmd *cobra.Command, args []string) error {
 	if err != nil {
 		return err
 	}
-	envFile := os.Getenv("CLAUDE_ENV_FILE")
-	res, err := c.Hook(ctx, &pairv1.HookRequest{Event: args[0], Payload: payload, EnvFile: envFile})
+	res, err := c.Hook(ctx, &pairv1.HookRequest{Event: args[0], Payload: payload})
 	if err != nil {
 		return err
-	}
-	if envFile != "" && res.EnvFileAppend != "" {
-		if err := appendFile(envFile, res.EnvFileAppend); err != nil {
-			return err
-		}
 	}
 	_, err = cmd.OutOrStdout().Write(res.Output)
 	return err
-}
-
-func appendFile(path, s string) error {
-	f, err := os.OpenFile(path, os.O_WRONLY|os.O_CREATE|os.O_APPEND, 0o644)
-	if err != nil {
-		return err
-	}
-	if _, err := f.WriteString(s); err != nil {
-		f.Close()
-		return err
-	}
-	return f.Close()
 }
 
 func (a *app) daemonCmd() *cobra.Command {

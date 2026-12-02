@@ -14,16 +14,14 @@ stderr '区块输入改变了文档的区块切分, 未写入: 期望区块为 a
 stderr '修复操作: 闭合输入中的代码块与注释'
 cmp .pair/modules/m.md in/m.md
 
-# 空输入与空的 --no-change 原因按用法错误拒绝.
+# 空输入按用法错误拒绝.
 stdin in/empty.md
-! pair update 'm#a' --base $BASE
+exitcode 2 pair update 'm#a' --base $BASE
 stderr '缺少输入'
 cmp .pair/modules/m.md in/m.md
-! pair update 'm#a' --resolves q --no-change ''
-stderr '--no-change 的原因不能为空'
 
 # 确认只重写 sections, 手写的对齐、引号与缩进保持不变.
-pair stage confirm 'm#b'
+pair confirm 'm#b'
 exec git diff --numstat
 stdout '^2\s+0\s+.pair/modules/m.md$'
 exec git diff

@@ -1,0 +1,111 @@
+# 轻迁移: 先建只有 id、scope 与导语的骨架 (check 通过), 再按模块补齐区块; --baseline 把本次新增的区块以已确认状态入库,
+# 同次改动的既有区块照常为待核对, 不带 --baseline 新增的区块为待核对.
+
+exec git init -q -b main
+pair init
+
+# 骨架模块没有任何区块.
+pair update shop --file in/skeleton.md
+stdout '^已新建 shop \(.pair/modules/shop.md\)$'
+grab BASE '新 base: ([0-9a-f]{12})' stdout
+pair check
+stdout '^检查通过$'
+pair list modules
+stdout '^- shop 选店页 \(.pair/modules/shop.md\)$'
+
+# 向骨架追加区块并以基线确认态入库.
+pair update shop --base $BASE --baseline --file in/shop-v1.md
+grab BASE '新 base: ([0-9a-f]{12})' stdout
+pair show shop
+stdout '^- #entry「入口」: 已确认$'
+stdout '^- #list「列表」: 已确认$'
+grep 'confirmed_hash: "[0-9a-f]{12}"' .pair/modules/shop.md
+
+# 同时改动已有区块并追加新区块: 只有新区块入库为已确认.
+pair update shop --base $BASE --baseline --file in/shop-v2.md
+grab BASE '新 base: ([0-9a-f]{12})' stdout
+pair show shop
+stdout '^- #entry「入口」: 待核对: '
+stdout '^- #list「列表」: 已确认$'
+stdout '^- #filter「筛选」: 已确认$'
+
+# 不带 --baseline 新增的区块为待核对.
+stdin in/more.md
+pair update 'shop#more' --base $BASE
+pair show 'shop#more'
+stdout '^- #more「更多」: 待核对: '
+
+# 新建流程同样可以整篇以基线确认态入库.
+pair update browse --kind flow --baseline --file in/browse.md
+pair show browse
+stdout '^- #steps「步骤」: 已确认$'
+pair status
+stdout '^- shop: 待核对区块 2$'
+! stdout 'browse:'
+
+-- .gitignore --
+.tmp/
+-- in/skeleton.md --
+---
+id: shop
+scope:
+  - "src/shop/**"
+---
+
+# 选店页
+
+按距离推荐可下单的门店.
+-- in/shop-v1.md --
+---
+id: shop
+scope:
+  - "src/shop/**"
+---
+
+# 选店页
+
+按距离推荐可下单的门店.
+
+## 入口 <!-- #entry -->
+
+首页卡片进入.
+
+## 列表 <!-- #list -->
+
+按距离排序.
+-- in/shop-v2.md --
+---
+id: shop
+scope:
+  - "src/shop/**"
+---
+
+# 选店页
+
+按距离推荐可下单的门店.
+
+## 入口 <!-- #entry -->
+
+首页卡片与搜索结果进入.
+
+## 列表 <!-- #list -->
+
+按距离排序.
+
+## 筛选 <!-- #filter -->
+
+按营业状态筛选.
+-- in/more.md --
+## 更多 <!-- #more -->
+
+更多入口.
+-- in/browse.md --
+---
+id: browse
+---
+
+# 浏览流程
+
+## 步骤 <!-- #steps -->
+
+先看 @shop#list.

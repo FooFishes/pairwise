@@ -2,6 +2,7 @@ package store
 
 import (
 	"crypto/sha256"
+	"database/sql"
 	"encoding/hex"
 	"errors"
 	"fmt"
@@ -35,160 +36,95 @@ func must[T any](t *testing.T) func(T, error) T {
 	}
 }
 
-func ids(fs []*pairv1.Feedback) []string {
-	var out []string
-	for _, f := range fs {
-		out = append(out, f.Id)
+func askRequest(title string) *pairv1.Interaction {
+	return &pairv1.Interaction{
+		Kind:    pairv1.InteractionKind_INTERACTION_KIND_ASK,
+		Session: &pairv1.SessionRef{Id: "s1", Client: "cli", Cwd: "/w"},
+		Branch:  "main",
+		Title:   title,
+		Ask:     &pairv1.AskCard{Body: "正文", Targets: []string{"a#b"}, DefaultOption: "opt-a"},
 	}
-	return out
 }
 
-func TestFeedbackLifecycle(t *testing.T) {
-	s := open(t, t.TempDir())
-	fb := must[*pairv1.Feedback](t)
-	fbs := must[[]*pairv1.Feedback](t)
+func TestRequests(t *testing.T) {
+	dir := t.TempDir()
+	s := open(t, dir)
+	req := must[*pairv1.Interaction](t)
+	reqs := must[[]*pairv1.Interaction](t)
 
-	d := fb(s.StageDecision("main", "shop-policy", "opt-a", "", []string{"discover#list", "pick#list"}))
-	n := fb(s.StageNote("main", "discover#tabs", "a1", "默认按距离排序", "改成按评分"))
-	if d.State != staged || d.CreatedAt == 0 || !slices.Equal(d.Targets, []string{"discover#list", "pick#list"}) {
-		t.Fatalf("decision = %v", d)
-	}
-	if n.Id != "fb-2" || n.Kind != pairv1.FeedbackKind_FEEDBACK_KIND_NOTE || n.AssumptionText != "默认按距离排序" {
-		t.Fatalf("note = %v", n)
-	}
-	if err := s.Resolve("main", "shop-policy"); !errors.Is(err, ErrNotFound) {
-		t.Fatalf("未发送的问题被闭环: %v", err)
-	}
-	if err := s.SetProgress("main", "shop-policy", "discover#list", "updated", ""); !errors.Is(err, ErrNotFound) {
-		t.Fatalf("未发送的问题记录了进度: %v", err)
+	a := req(s.CreateRequest(askRequest("拍板")))
+	r := req(s.CreateRequest(&pairv1.Interaction{
+		Kind:    pairv1.InteractionKind_INTERACTION_KIND_REVIEW,
+		Session: &pairv1.SessionRef{Id: "s2", Client: "claude-code"},
+		Branch:  "feat",
+		Title:   "过目",
+		Review:  &pairv1.ReviewSpec{Targets: []string{"a"}, Sections: []*pairv1.ReviewSection{{Target: "a#b", Content: "## B <!-- #b -->\n"}}},
+	}))
+	if a.Id != "r-1" || r.Id != "r-2" || a.State != pairv1.InteractionState_INTERACTION_STATE_PENDING || a.CreatedAt == 0 ||
+		a.Ask.GetDefaultOption() != "opt-a" || a.Session.GetCwd() != "/w" || r.Review.GetSections()[0].GetTarget() != "a#b" || r.Answer != nil {
+		t.Fatalf("created = %v, %v", a, r)
 	}
 
-	got := fbs(s.Trigger("main", true))
-	if !slices.Equal(ids(got), []string{"shop-policy", "fb-2"}) {
-		t.Fatalf("trigger = %v", ids(got))
+	answer := &pairv1.Answer{Pick: "opt-b", Note: "备注"}
+	got := req(s.CloseRequest("r-1", pairv1.InteractionState_INTERACTION_STATE_ANSWERED, answer))
+	if got.State != pairv1.InteractionState_INTERACTION_STATE_ANSWERED || got.ClosedAt == 0 || got.Answer.GetPick() != "opt-b" {
+		t.Fatalf("closed = %v", got)
 	}
-	for _, f := range got {
-		if f.State != triggered || !f.Steer || f.TriggeredAt == 0 {
-			t.Fatalf("triggered = %v", f)
+	// 已结束的请求不能再改, 返回当前状态.
+	if got, err := s.CloseRequest("r-1", pairv1.InteractionState_INTERACTION_STATE_CANCELLED, nil); !errors.Is(err, ErrClosed) ||
+		got.State != pairv1.InteractionState_INTERACTION_STATE_ANSWERED {
+		t.Fatalf("重复结束 = %v, %v", got, err)
+	}
+	for _, id := range []string{"r-9", "x-1", "r-"} {
+		if _, err := s.CloseRequest(id, pairv1.InteractionState_INTERACTION_STATE_CANCELLED, nil); !errors.Is(err, ErrNotFound) {
+			t.Errorf("CloseRequest(%q) err = %v", id, err)
 		}
-	}
-	if got := fbs(s.Trigger("main", false)); len(got) != 0 {
-		t.Fatalf("重复 trigger = %v", ids(got))
-	}
-
-	got = fbs(s.Drain("main", "sess-1"))
-	if !slices.Equal(ids(got), []string{"shop-policy", "fb-2"}) {
-		t.Fatalf("drain = %v", ids(got))
-	}
-	for _, f := range got {
-		if f.State != drained || f.DrainedBy != "sess-1" || f.DrainedAt == 0 {
-			t.Fatalf("drained = %v", f)
+		if _, err := s.Request(id); !errors.Is(err, ErrNotFound) {
+			t.Errorf("Request(%q) err = %v", id, err)
 		}
 	}
 
-	if err := s.SetProgress("main", "shop-policy", "discover#list", "updated", ""); err != nil {
-		t.Fatal(err)
+	if got := reqs(s.Requests(false)); len(got) != 1 || got[0].Id != "r-2" {
+		t.Errorf("pending = %v", got)
 	}
-	if err := s.SetProgress("main", "shop-policy", "pick#list", "no_change", "规则不变"); err != nil {
-		t.Fatal(err)
+	if got := reqs(s.Requests(true)); len(got) != 2 || got[0].Id != "r-1" {
+		t.Errorf("all = %v", got)
 	}
-	if err := s.SetProgress("main", "shop-policy", "discover#list", "no_change", "改为无需改动"); err != nil {
-		t.Fatal(err)
-	}
-	p := must[[]*pairv1.TargetProgress](t)(s.Progress("main", "shop-policy"))
-	if len(p) != 2 || p[0].Target != "discover#list" || p[0].Status != "no_change" || p[1].Reason != "规则不变" {
-		t.Fatalf("progress = %v", p)
-	}
+}
 
-	for _, id := range []string{"shop-policy", "fb-2"} {
-		if err := s.Resolve("main", id); err != nil {
+// TestMigrateFromV2 从重构前的第 2 版表结构升级: 旧表删除, 旧事件清空且序号继续递增.
+func TestMigrateFromV2(t *testing.T) {
+	dir := t.TempDir()
+	db, err := sql.Open("sqlite", filepath.Join(dir, "pair.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for i, m := range migrations[:2] {
+		if _, err := db.Exec(m); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := db.Exec(fmt.Sprintf(`PRAGMA user_version = %d`, i+1)); err != nil {
 			t.Fatal(err)
 		}
 	}
-	if got := fbs(s.ListFeedback("main")); len(got) != 0 {
-		t.Fatalf("闭环后仍有未闭环条目: %v", ids(got))
-	}
-
-	// 闭环后再次暂存同一问题产生新条目, 历史条目保留.
-	again := fb(s.StageDecision("main", "shop-policy", "opt-b", "", nil))
-	if again.State != staged || len(again.Progress) != 0 {
-		t.Fatalf("again = %v", again)
-	}
-	if f := fb(s.Feedback("main", "shop-policy")); f.Pick != "opt-b" {
-		t.Fatalf("最新条目 = %v", f)
-	}
-	hist := fbs(s.ListFeedback("main", resolved))
-	if !slices.Equal(ids(hist), []string{"shop-policy", "fb-2"}) || hist[0].ResolvedAt == 0 || len(hist[0].Progress) != 2 {
-		t.Fatalf("history = %v", hist)
-	}
-}
-
-func TestBranchIsolation(t *testing.T) {
-	s := open(t, t.TempDir())
-	fb := must[*pairv1.Feedback](t)
-	fbs := must[[]*pairv1.Feedback](t)
-
-	fb(s.StageDecision("a", "q1", "opt-a", "", nil))
-	fb(s.StageDecision("b", "q1", "opt-b", "", nil))
-	fb(s.StageNote("b", "doc#sec", "", "", "补充说明"))
-
-	if got := fbs(s.Trigger("a", false)); !slices.Equal(ids(got), []string{"q1"}) || got[0].Pick != "opt-a" {
-		t.Fatalf("trigger a = %v", got)
-	}
-	if got := fbs(s.Drain("b", "sess")); len(got) != 0 {
-		t.Fatalf("drain b = %v", ids(got))
-	}
-	if got := fbs(s.ListFeedback("b", staged)); len(got) != 2 {
-		t.Fatalf("b staged = %v", ids(got))
-	}
-	if f := fb(s.Feedback("b", "q1")); f.State != staged || f.Pick != "opt-b" {
-		t.Fatalf("b q1 = %v", f)
-	}
-	if err := s.RemoveStaged("a", "fb-3"); !errors.Is(err, ErrNotFound) {
-		t.Fatalf("跨分支删除: %v", err)
-	}
-}
-
-func TestStageDecisionOverwrite(t *testing.T) {
-	s := open(t, t.TempDir())
-	fb := must[*pairv1.Feedback](t)
-
-	first := fb(s.StageDecision("main", "q1", "opt-a", "先这样", []string{"x#a"}))
-	second := fb(s.StageDecision("main", "q1", "opt-b", "改主意了", []string{"x#a", "y#b"}))
-	if second.Pick != "opt-b" || second.Note != "改主意了" || len(second.Targets) != 2 || second.CreatedAt != first.CreatedAt {
-		t.Fatalf("overwrite = %v", second)
-	}
-	if got := must[[]*pairv1.Feedback](t)(s.ListFeedback("main")); len(got) != 1 {
-		t.Fatalf("覆盖后条目数 = %d", len(got))
-	}
-
-	must[[]*pairv1.Feedback](t)(s.Trigger("main", false))
-	if _, err := s.StageDecision("main", "q1", "opt-c", "", nil); !errors.Is(err, ErrSent) {
-		t.Fatalf("已发送时重复暂存: %v", err)
-	}
-	if err := s.RemoveStaged("main", "q1"); !errors.Is(err, ErrNotFound) {
-		t.Fatalf("删除已发送条目: %v", err)
-	}
-	if f := fb(s.Feedback("main", "q1")); f.Pick != "opt-b" || f.State != triggered {
-		t.Fatalf("已发送条目被改动: %v", f)
-	}
-	if err := s.MarkDrained("main", "q1", "sess"); err != nil {
+	if _, err := db.Exec(`INSERT INTO events (data) VALUES ('{"type":"trigger"}'), ('{"type":"drained"}')`); err != nil {
 		t.Fatal(err)
 	}
-	if err := s.MarkDrained("main", "q1", "sess"); !errors.Is(err, ErrNotFound) {
-		t.Fatalf("重复标记已读取: %v", err)
-	}
+	db.Close()
 
-	n := fb(s.StageNote("main", "x#a", "", "", "删掉"))
-	if err := s.RemoveStaged("main", n.Id); err != nil {
+	s := open(t, dir)
+	if evs := must[[]*pairv1.Event](t)(s.EventsSince(0, 0)); len(evs) != 0 {
+		t.Fatalf("旧事件应清空: %v", evs)
+	}
+	if e := must[*pairv1.Event](t)(s.AppendEvent(&pairv1.Event{Type: "doc_changed"})); e.Seq != 3 {
+		t.Fatalf("迁移后 seq = %d", e.Seq)
+	}
+	var n int
+	if err := s.db.QueryRow(`SELECT count(*) FROM sqlite_master WHERE name IN ('feedback', 'bindings', 'turns', 'skips', 'sessions')`).Scan(&n); err != nil || n != 0 {
+		t.Fatalf("旧表残留 %d, %v", n, err)
+	}
+	if _, err := s.CreateRequest(askRequest("迁移后")); err != nil {
 		t.Fatal(err)
-	}
-	if _, err := s.Feedback("main", n.Id); !errors.Is(err, ErrNotFound) {
-		t.Fatalf("删除后仍存在: %v", err)
-	}
-	// 自增序号不复用, 新批注不会拿到被删除批注的 ID.
-	if m := fb(s.StageNote("main", "x#a", "", "", "再加")); m.Id == n.Id {
-		t.Fatalf("批注 ID 被复用: %s", m.Id)
 	}
 }
 
@@ -198,8 +134,8 @@ func TestEvents(t *testing.T) {
 	ev := must[*pairv1.Event](t)
 	evs := must[[]*pairv1.Event](t)
 
-	for i, typ := range []string{"stage_changed", "trigger", "drained"} {
-		e := ev(s.AppendEvent(&pairv1.Event{Type: typ, Branch: "main", Ids: []string{"q1"}, Steer: true}))
+	for i, typ := range []string{"doc_changed", "request_changed", "branch_changed"} {
+		e := ev(s.AppendEvent(&pairv1.Event{Type: typ, Branch: "main", Ids: []string{"r-1"}}))
 		if e.Seq != int64(i+1) || e.At == 0 {
 			t.Fatalf("event %d = %v", i, e)
 		}
@@ -224,7 +160,7 @@ func TestEvents(t *testing.T) {
 			t.Errorf("EventsSince(%d, %d) = %v, want %v", tt.since, tt.limit, got, tt.want)
 		}
 	}
-	if e := evs(s.EventsSince(1, 1))[0]; e.Type != "trigger" || e.Branch != "main" || !e.Steer || e.Ids[0] != "q1" || e.At == 0 {
+	if e := evs(s.EventsSince(1, 1))[0]; e.Type != "request_changed" || e.Branch != "main" || e.Ids[0] != "r-1" || e.At == 0 {
 		t.Fatalf("payload = %v", e)
 	}
 
@@ -282,113 +218,6 @@ func TestBaseEviction(t *testing.T) {
 	}
 }
 
-func TestSessionsAndBindings(t *testing.T) {
-	s := open(t, t.TempDir())
-	sess := must[*Session](t)
-	binds := must[[]*Binding](t)
-
-	a := sess(s.UpdateSession("host-a", func(v *Session) { v.EnvFile = true }))
-	if len(a.Code) != 4 || a.State != "idle" || !a.EnvFile || a.UpdatedAt == 0 {
-		t.Fatalf("session = %+v", a)
-	}
-	a2 := sess(s.UpdateSession("host-a", func(v *Session) { v.State, v.Unverified = "running", "x" }))
-	if a2.Code != a.Code || !a2.EnvFile || a2.State != "running" || a2.Unverified != "x" {
-		t.Fatalf("update = %+v", a2)
-	}
-	if got := sess(s.Session(a.Code)); got.ID != "host-a" || got.Unverified != "x" {
-		t.Fatalf("按短码查找 = %+v", got)
-	}
-
-	// 一次 bind 的多个文档共用 ID; 未关联会话的绑定不计入 ActiveBindings, 关联后同会话同文档以最新一次为准.
-	old := must[string](t)(s.AddBindings([]*Binding{{SessionID: "host-a", Branch: "main", DocID: "discover", Base: "000000000000"}}))
-	id := must[string](t)(s.AddBindings([]*Binding{
-		{Branch: "main", DocID: "discover", Sections: []string{"tabs"}, Base: "0123456789ab"},
-		{Branch: "main", DocID: "pick", Base: "0123456789ab"},
-	}))
-	if old != "b-1" || id != "b-2" {
-		t.Fatalf("bind id = %s, %s", old, id)
-	}
-	if got := binds(s.ActiveBindings("main")); len(got) != 1 || got[0].ID != old {
-		t.Fatalf("active = %+v", got)
-	}
-	if err := s.AttachBinding(id, "host-a"); err != nil {
-		t.Fatal(err)
-	}
-	if err := s.AttachBinding(id, "host-b"); !errors.Is(err, ErrNotFound) {
-		t.Fatalf("改挂其他会话: %v", err)
-	}
-	got := binds(s.Bindings("host-a"))
-	if len(got) != 2 || got[0].ID != id || got[0].Sections[0] != "tabs" || got[1].DocID != "pick" {
-		t.Fatalf("bindings = %+v", got)
-	}
-	if ok := must[bool](t)(s.AdvanceBinding("host-a", "discover", "fedcba987654")); !ok {
-		t.Fatal("未推进绑定基准")
-	}
-	if got := binds(s.Bindings("host-a")); got[0].Base != "fedcba987654" || got[1].Base != "0123456789ab" {
-		t.Fatalf("推进后 bindings = %+v", got)
-	}
-	// 超过 24 小时没有活动的会话, 以及未登记会话的旧绑定, 都不再计入 ActiveBindings.
-	must[string](t)(s.AddBindings([]*Binding{{SessionID: "manual", Branch: "main", DocID: "pick", Base: "0123456789ab"}}))
-	if got := binds(s.ActiveBindings("main")); len(got) != 3 {
-		t.Fatalf("active = %+v", got)
-	}
-	old24 := time.Now().Add(-25 * time.Hour).UnixMilli()
-	if _, err := s.db.Exec(`UPDATE sessions SET updated_at = ?`, old24); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := s.db.Exec(`UPDATE bindings SET created_at = ? WHERE session_id = 'manual'`, old24); err != nil {
-		t.Fatal(err)
-	}
-	if got := binds(s.ActiveBindings("main")); len(got) != 0 {
-		t.Fatalf("不活跃会话的绑定仍计入: %+v", got)
-	}
-	if err := s.InvalidateBindings("feature"); err != nil {
-		t.Fatal(err)
-	}
-	if got := binds(s.Bindings("host-a")); len(got) != 0 {
-		t.Fatalf("切换分支后绑定未失效: %+v", got)
-	}
-
-	for _, r := range []string{"修复返回栈", "修复返回栈", "调样式"} {
-		if err := s.AddSkip(r, "host-a"); err != nil {
-			t.Fatal(err)
-		}
-	}
-	if got := must[[]string](t)(s.PendingSkips()); !slices.Equal(got, []string{"修复返回栈", "调样式"}) {
-		t.Fatalf("skips = %v", got)
-	}
-	// 只清除写入了提交信息的原因.
-	if err := s.ConsumeSkips([]string{"修复返回栈", "其他"}); err != nil {
-		t.Fatal(err)
-	}
-	if got := must[[]string](t)(s.PendingSkips()); !slices.Equal(got, []string{"调样式"}) {
-		t.Fatalf("消费后 skips = %v", got)
-	}
-}
-
-// TestUpdateTurn 验证并发的回合修改各自在单个事务内读改写, 互不覆盖.
-func TestUpdateTurn(t *testing.T) {
-	s := open(t, t.TempDir())
-	var wg sync.WaitGroup
-	for i := range 16 {
-		wg.Go(func() {
-			if _, err := s.UpdateTurn("host-a", func(tu *Turn) { tu.Modified = append(tu.Modified, fmt.Sprint(i)) }); err != nil {
-				t.Error(err)
-			}
-		})
-	}
-	wg.Wait()
-	if got := must[*Turn](t)(s.Turn("host-a")); len(got.Modified) != 16 || got.SessionID != "host-a" {
-		t.Fatalf("turn = %+v", got)
-	}
-	if err := s.ResetTurn("host-a"); err != nil {
-		t.Fatal(err)
-	}
-	if got := must[*Turn](t)(s.Turn("host-a")); got.Modified != nil {
-		t.Fatalf("reset turn = %+v", got)
-	}
-}
-
 func TestConcurrentWrites(t *testing.T) {
 	s := open(t, t.TempDir())
 	var mode string
@@ -401,11 +230,11 @@ func TestConcurrentWrites(t *testing.T) {
 	for range workers {
 		wg.Go(func() {
 			for range each {
-				if _, err := s.StageNote("main", "doc#sec", "", "", "并发"); err != nil {
+				if _, err := s.CreateRequest(askRequest("并发")); err != nil {
 					errs <- err
 					return
 				}
-				if _, err := s.AppendEvent(&pairv1.Event{Type: "stage_changed"}); err != nil {
+				if _, err := s.AppendEvent(&pairv1.Event{Type: "request_changed"}); err != nil {
 					errs <- err
 					return
 				}
@@ -417,8 +246,8 @@ func TestConcurrentWrites(t *testing.T) {
 	for err := range errs {
 		t.Fatal(err)
 	}
-	if got := must[[]*pairv1.Feedback](t)(s.ListFeedback("main")); len(got) != workers*each {
-		t.Fatalf("notes = %d", len(got))
+	if got := must[[]*pairv1.Interaction](t)(s.Requests(false)); len(got) != workers*each {
+		t.Fatalf("requests = %d", len(got))
 	}
 	if got := must[[]*pairv1.Event](t)(s.EventsSince(0, 0)); len(got) != workers*each || got[len(got)-1].Seq != workers*each {
 		t.Fatalf("events = %d", len(got))

@@ -6,12 +6,8 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
-	"slices"
 	"strings"
 	"testing"
-
-	"github.com/FooFishes/pairwise/internal/check"
-	"github.com/FooFishes/pairwise/internal/gitx"
 )
 
 // newRepo 在临时目录中初始化仓库并切换到其根目录, 写入 files 并隔离用户与系统级 git 配置.
@@ -79,20 +75,19 @@ func pair(t *testing.T, args ...string) (int, string, string) {
 	return code, out.String(), errOut.String()
 }
 
-// TestInitIdempotent 覆盖重复执行 init: 已有配置不覆盖, 规则不重复追加, 非 Pairwise 钩子不覆盖.
+// TestInitIdempotent 覆盖重复执行 init: 已有配置不覆盖, 规则不重复追加, 不安装任何 Git 钩子.
 func TestInitIdempotent(t *testing.T) {
-	custom := "#!/bin/sh\necho custom\n"
-	root, git := newRepo(t, map[string]string{".git/hooks/prepare-commit-msg": custom})
-	code, out, errOut := pair(t, "init", "--git-hooks")
+	root, git := newRepo(t, nil)
+	code, out, errOut := pair(t, "init")
 	if code != 0 {
 		t.Fatalf("init 退出码 %d: %s", code, errOut)
 	}
-	for _, want := range []string{"已创建 .pair/config.toml", "未覆盖已存在的非 Pairwise 钩子", "已安装 Git 钩子 commit-msg", "全仓迁移任务"} {
+	for _, want := range []string{"已创建 .pair/config.toml", "轻迁移指引", "先建骨架", "--baseline"} {
 		if !strings.Contains(out, want) {
 			t.Errorf("输出缺少 %q:\n%s", want, out)
 		}
 	}
-	for _, d := range []string{"modules", "flows", "decisions"} {
+	for _, d := range []string{"modules", "flows"} {
 		if fi, err := os.Stat(filepath.Join(root, ".pair", d)); err != nil || !fi.IsDir() {
 			t.Errorf(".pair/%s 不是目录: %v", d, err)
 		}
@@ -100,13 +95,13 @@ func TestInitIdempotent(t *testing.T) {
 	if got := strings.TrimSpace(git("config", "merge.pair.driver")); got != "pair merge-driver %O %A %B" {
 		t.Errorf("merge.pair.driver = %q", got)
 	}
-	if got := readFile(t, filepath.Join(root, ".git/hooks/commit-msg")); !strings.Contains(got, `exec pair git-hook commit-msg "$@"`) {
-		t.Errorf("commit-msg 钩子 = %q", got)
+	if hooks, _ := filepath.Glob(filepath.Join(root, ".git/hooks/*[^e]")); len(hooks) != 0 {
+		t.Errorf("安装了 Git 钩子: %v", hooks)
 	}
 
 	cfg := filepath.Join(root, ".pair/config.toml")
 	writeFiles(t, root, map[string]string{".pair/config.toml": "ask_wait_timeout_secs = 30\n"})
-	if code, out, errOut = pair(t, "init", "--git-hooks"); code != 0 {
+	if code, out, errOut = pair(t, "init"); code != 0 {
 		t.Fatalf("再次 init 退出码 %d: %s", code, errOut)
 	}
 	if !strings.Contains(out, "保留已有的 .pair/config.toml") {
@@ -117,9 +112,6 @@ func TestInitIdempotent(t *testing.T) {
 	}
 	if got := readFile(t, filepath.Join(root, ".pair/.gitattributes")); got != mergeAttr+"\n" {
 		t.Errorf(".gitattributes = %q", got)
-	}
-	if got := readFile(t, filepath.Join(root, ".git/hooks/prepare-commit-msg")); got != custom {
-		t.Errorf("非 Pairwise 钩子被覆盖: %q", got)
 	}
 }
 
@@ -181,57 +173,20 @@ func TestMergeDriver(t *testing.T) {
 }
 
 // TestCommitMsgMissing 覆盖 commit-msg: 源码命中 scope 而模块文档未改且无 Pair-Skip 时拒绝提交并给出修复命令.
-func TestCommitMsgMissing(t *testing.T) {
+func TestCheckDiffMissing(t *testing.T) {
 	root, git := newRepo(t, map[string]string{".pair/modules/discover.md": mergeBase})
 	git("add", ".")
 	git("commit", "-q", "-m", "init")
-	writeFiles(t, root, map[string]string{"src/a.go": "package a\n", "COMMIT_EDITMSG": "feat: a\n"})
+	writeFiles(t, root, map[string]string{"src/a.go": "package a\n"})
 	git("add", "src/a.go")
-	code, _, errOut := pair(t, "git-hook", "commit-msg", "COMMIT_EDITMSG")
+	code, out, errOut := pair(t, "check", "--diff")
 	if code != 1 {
-		t.Fatalf("退出码 %d, 期望 1: %s", code, errOut)
+		t.Fatalf("退出码 %d, 期望 1: %s%s", code, out, errOut)
 	}
-	for _, want := range []string{"提交被拒绝", "模块「discover」", "src/a.go", "pair show discover", "Pair-Skip: <原因>"} {
-		if !strings.Contains(errOut, want) {
-			t.Errorf("输出缺少 %q:\n%s", want, errOut)
+	for _, want := range []string{"doc-not-updated", "模块「discover」", "src/a.go", "pair show discover", "`pair check --diff`"} {
+		if !strings.Contains(out, want) {
+			t.Errorf("输出缺少 %q:\n%s", want, out)
 		}
-	}
-}
-
-// TestAppendSkips 覆盖 prepare-commit-msg 追加 trailer: 相同 trailer 不重复, 编辑器模式下填写标题后 trailer 仍有效.
-func TestAppendSkips(t *testing.T) {
-	root, _ := newRepo(t, nil)
-	g, err := gitx.Open(context.Background(), root)
-	if err != nil {
-		t.Fatal(err)
-	}
-	tests := []struct {
-		name   string
-		msg    string
-		editor bool
-	}{
-		{"命令行提交信息", "feat: x\n", false},
-		{"已有相同 trailer", "feat: x\n\nPair-Skip: a\n", false},
-		{"编辑器模板", "\n# Please enter the commit message\n", true},
-		{"带签名的编辑器模板", "\n\nSigned-off-by: t <t@example.com>\n\n# Please enter the commit message\n", true},
-	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			if err := os.WriteFile("MSG", []byte(tt.msg), 0o644); err != nil {
-				t.Fatal(err)
-			}
-			if err := appendSkips(context.Background(), g, "MSG", []string{"a", "b c"}, tt.editor); err != nil {
-				t.Fatal(err)
-			}
-			got := readFile(t, "MSG")
-			if tt.editor {
-				// 模拟开发者在编辑器首行填写标题.
-				got = "feat: x" + got
-			}
-			if ts := gitx.Trailers(got, check.SkipTrailer); !slices.Equal(ts, []string{"a", "b c"}) {
-				t.Errorf("trailer = %q, 提交信息:\n%s", ts, got)
-			}
-		})
 	}
 }
 
@@ -244,19 +199,17 @@ func TestExitCodes(t *testing.T) {
 		{[]string{"--version"}, 0},
 		{[]string{"nope"}, 2},
 		{[]string{"list", "bogus"}, 2},
-		{[]string{"stage"}, 2},
-		{[]string{"stage", "bogus"}, 2},
-		{[]string{"stage", "decide", "x"}, 2},
 		{[]string{"serve", "--open", "--stop"}, 2},
 		{[]string{"check", "main"}, 2},
-		{[]string{"ask", "x", "--timeout", "5"}, 2},
+		{[]string{"ask", "x"}, 2},
+		{[]string{"review"}, 2},
+		{[]string{"wait"}, 2},
 		{[]string{"update", "x", "--kind", "decision"}, 2},
-		{[]string{"update", "x", "--no-change", "r", "--file", "a.md"}, 2},
 		{[]string{"watch"}, 2},
 		// 宿主把退出码 2 视为阻塞, hook 的参数问题只以 1 结束.
 		{[]string{"hook"}, 1},
 		{[]string{"hook", "bogus", "--bogus"}, 1},
-		{[]string{"hook", "before-tool", "--session"}, 1},
+		{[]string{"hook", "before-stop"}, 1},
 	}
 	for _, tt := range tests {
 		if code, out, errOut := pair(t, tt.args...); code != tt.code {

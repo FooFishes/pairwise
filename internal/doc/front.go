@@ -9,9 +9,9 @@ import (
 	"go.yaml.in/yaml/v3"
 )
 
-// splitFront 切出文件开头 --- 行与下一个 --- 行之间的 Frontmatter 文本, end 是结束分隔线之后的偏移;
+// SplitFront 切出文件开头 --- 行与下一个 --- 行之间的 Frontmatter 文本, end 是结束分隔线之后的偏移;
 // 文件不以 --- 行开头时 end 为 0.
-func splitFront(raw []byte) (text []byte, end int, err error) {
+func SplitFront(raw []byte) (text []byte, end int, err error) {
 	line, start := nextLine(raw, 0)
 	if string(line) != "---" {
 		return nil, 0, nil
@@ -62,7 +62,7 @@ func asMapping(n *yaml.Node) *yaml.Node {
 	return n
 }
 
-// setMetaNode 按 confirmed_hash、assumptions、retracted 的顺序重排区块元数据节点,
+// setMetaNode 按 confirmed_hash、assumptions 的顺序重排区块元数据节点,
 // 沿用已有的键节点与未变化的值节点以保留注释与风格.
 func setMetaNode(n *yaml.Node, m *SectionMeta) {
 	old := &yaml.Node{Content: n.Content}
@@ -84,7 +84,6 @@ func setMetaNode(n *yaml.Node, m *SectionMeta) {
 		return quoted(m.ConfirmedHash)
 	})
 	put("assumptions", len(m.Assumptions) == 0, func(v *yaml.Node) *yaml.Node { return assumptionsNode(v, m.Assumptions) })
-	put("retracted", len(m.Retracted) == 0, func(v *yaml.Node) *yaml.Node { return assumptionsNode(v, m.Retracted) })
 }
 
 // assumptionsNode 构造假设列表节点, 内容不变的条目沿用原节点.
@@ -173,7 +172,7 @@ type chunk struct {
 
 // splitKeys 切分 Frontmatter 原文; 不是每个顶层键都从行首开始的块映射时返回 nil.
 func splitKeys(raw []byte) *frontLines {
-	text, end, err := splitFront(raw)
+	text, end, err := SplitFront(raw)
 	if err != nil || end == 0 {
 		return nil
 	}

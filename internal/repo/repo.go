@@ -29,8 +29,8 @@ var ErrNotInitialized = errors.New("当前工作树尚未初始化 Pairwise, 请
 type Config struct {
 	// IgnoreGlobs 是 check --diff 忽略的源码路径, 相对工作树根目录.
 	IgnoreGlobs []string `toml:"ignore_globs" comment:"check --diff 忽略的源码路径, 相对工作树根目录, 使用 doublestar Glob 语法, 如 \"vendor/**\""`
-	// AskWaitTimeoutSecs 是 ask --wait 的默认超时秒数.
-	AskWaitTimeoutSecs int `toml:"ask_wait_timeout_secs" comment:"ask --wait 的默认超时秒数, 应低于宿主单次命令的超时上限"`
+	// AskWaitTimeoutSecs 是 CLI ask / review / wait 单次阻塞等待的默认秒数.
+	AskWaitTimeoutSecs int `toml:"ask_wait_timeout_secs" comment:"CLI ask / review / wait 单次阻塞等待的默认秒数, 应低于宿主单次命令的超时上限"`
 }
 
 // DefaultConfig 返回内置默认配置.
@@ -152,15 +152,15 @@ type Entry struct {
 
 // Index 是某一时刻 .pair/ 全部文档的快照.
 type Index struct {
-	// Entries 按类型(模块、流程、问题)再按 ID 排序.
+	// Entries 按类型(模块、流程)再按 ID 排序.
 	Entries []*Entry
 }
 
-// Load 读取 .pair/modules、.pair/flows 与 .pair/decisions 下的全部 .md 文件.
+// Load 读取 .pair/modules 与 .pair/flows 下的全部 .md 文件.
 // 目录不存在视为没有该类文档, 子目录不递归.
 func (r *Repo) Load() (*Index, error) {
 	ix := &Index{}
-	for _, kind := range []doc.Kind{doc.KindModule, doc.KindFlow, doc.KindDecision} {
+	for _, kind := range []doc.Kind{doc.KindModule, doc.KindFlow} {
 		des, err := os.ReadDir(filepath.Join(r.PairDir, kind.Dir()))
 		if errors.Is(err, fs.ErrNotExist) {
 			continue
@@ -193,16 +193,7 @@ func (r *Repo) Load() (*Index, error) {
 
 // Doc 在模块与流程的共享命名空间中按 ID 查找.
 func (ix *Index) Doc(id string) *Entry {
-	return ix.find(func(e *Entry) bool { return e.Kind != doc.KindDecision && e.ID == id })
-}
-
-// Decision 按 ID 查找待确认问题.
-func (ix *Index) Decision(id string) *Entry {
-	return ix.find(func(e *Entry) bool { return e.Kind == doc.KindDecision && e.ID == id })
-}
-
-func (ix *Index) find(f func(*Entry) bool) *Entry {
-	if i := slices.IndexFunc(ix.Entries, f); i >= 0 {
+	if i := slices.IndexFunc(ix.Entries, func(e *Entry) bool { return e.ID == id }); i >= 0 {
 		return ix.Entries[i]
 	}
 	return nil

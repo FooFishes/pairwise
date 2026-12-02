@@ -42,35 +42,20 @@ const (
 	PairServiceSectionDiffProcedure = "/pair.v1.PairService/SectionDiff"
 	// PairServiceUpdateProcedure is the procedure name of the PairService's Update RPC.
 	PairServiceUpdateProcedure = "/pair.v1.PairService/Update"
-	// PairServiceAskProcedure is the procedure name of the PairService's Ask RPC.
-	PairServiceAskProcedure = "/pair.v1.PairService/Ask"
-	// PairServiceWaitDecisionProcedure is the procedure name of the PairService's WaitDecision RPC.
-	PairServiceWaitDecisionProcedure = "/pair.v1.PairService/WaitDecision"
-	// PairServiceDrainProcedure is the procedure name of the PairService's Drain RPC.
-	PairServiceDrainProcedure = "/pair.v1.PairService/Drain"
-	// PairServiceStageDecideProcedure is the procedure name of the PairService's StageDecide RPC.
-	PairServiceStageDecideProcedure = "/pair.v1.PairService/StageDecide"
-	// PairServiceStageNoteProcedure is the procedure name of the PairService's StageNote RPC.
-	PairServiceStageNoteProcedure = "/pair.v1.PairService/StageNote"
-	// PairServiceStageRemoveProcedure is the procedure name of the PairService's StageRemove RPC.
-	PairServiceStageRemoveProcedure = "/pair.v1.PairService/StageRemove"
-	// PairServiceListFeedbackProcedure is the procedure name of the PairService's ListFeedback RPC.
-	PairServiceListFeedbackProcedure = "/pair.v1.PairService/ListFeedback"
+	// PairServiceEditProcedure is the procedure name of the PairService's Edit RPC.
+	PairServiceEditProcedure = "/pair.v1.PairService/Edit"
 	// PairServiceConfirmProcedure is the procedure name of the PairService's Confirm RPC.
 	PairServiceConfirmProcedure = "/pair.v1.PairService/Confirm"
-	// PairServiceAckRetractedProcedure is the procedure name of the PairService's AckRetracted RPC.
-	PairServiceAckRetractedProcedure = "/pair.v1.PairService/AckRetracted"
-	// PairServiceTriggerProcedure is the procedure name of the PairService's Trigger RPC.
-	PairServiceTriggerProcedure = "/pair.v1.PairService/Trigger"
-	// PairServiceBindProcedure is the procedure name of the PairService's Bind RPC.
-	PairServiceBindProcedure = "/pair.v1.PairService/Bind"
-	// PairServiceSkipUpdateProcedure is the procedure name of the PairService's SkipUpdate RPC.
-	PairServiceSkipUpdateProcedure = "/pair.v1.PairService/SkipUpdate"
-	// PairServiceSetSessionStateProcedure is the procedure name of the PairService's SetSessionState
-	// RPC.
-	PairServiceSetSessionStateProcedure = "/pair.v1.PairService/SetSessionState"
-	// PairServiceListSessionsProcedure is the procedure name of the PairService's ListSessions RPC.
-	PairServiceListSessionsProcedure = "/pair.v1.PairService/ListSessions"
+	// PairServiceAskProcedure is the procedure name of the PairService's Ask RPC.
+	PairServiceAskProcedure = "/pair.v1.PairService/Ask"
+	// PairServiceReviewProcedure is the procedure name of the PairService's Review RPC.
+	PairServiceReviewProcedure = "/pair.v1.PairService/Review"
+	// PairServiceWaitProcedure is the procedure name of the PairService's Wait RPC.
+	PairServiceWaitProcedure = "/pair.v1.PairService/Wait"
+	// PairServiceRespondProcedure is the procedure name of the PairService's Respond RPC.
+	PairServiceRespondProcedure = "/pair.v1.PairService/Respond"
+	// PairServiceListRequestsProcedure is the procedure name of the PairService's ListRequests RPC.
+	PairServiceListRequestsProcedure = "/pair.v1.PairService/ListRequests"
 	// PairServiceHookProcedure is the procedure name of the PairService's Hook RPC.
 	PairServiceHookProcedure = "/pair.v1.PairService/Hook"
 	// PairServiceShutdownProcedure is the procedure name of the PairService's Shutdown RPC.
@@ -141,53 +126,11 @@ var (
 			Procedure:  PairServiceUpdateProcedure,
 		}
 	})
-	pairServiceAskSpec = sync.OnceValue(func() connect.Spec {
+	pairServiceEditSpec = sync.OnceValue(func() connect.Spec {
 		return connect.Spec{
 			StreamType: connect.StreamTypeUnary,
-			Schema:     v1.File_pair_v1_pair_proto.Services().ByName("PairService").Methods().ByName("Ask"),
-			Procedure:  PairServiceAskProcedure,
-		}
-	})
-	pairServiceWaitDecisionSpec = sync.OnceValue(func() connect.Spec {
-		return connect.Spec{
-			StreamType: connect.StreamTypeUnary,
-			Schema:     v1.File_pair_v1_pair_proto.Services().ByName("PairService").Methods().ByName("WaitDecision"),
-			Procedure:  PairServiceWaitDecisionProcedure,
-		}
-	})
-	pairServiceDrainSpec = sync.OnceValue(func() connect.Spec {
-		return connect.Spec{
-			StreamType: connect.StreamTypeUnary,
-			Schema:     v1.File_pair_v1_pair_proto.Services().ByName("PairService").Methods().ByName("Drain"),
-			Procedure:  PairServiceDrainProcedure,
-		}
-	})
-	pairServiceStageDecideSpec = sync.OnceValue(func() connect.Spec {
-		return connect.Spec{
-			StreamType: connect.StreamTypeUnary,
-			Schema:     v1.File_pair_v1_pair_proto.Services().ByName("PairService").Methods().ByName("StageDecide"),
-			Procedure:  PairServiceStageDecideProcedure,
-		}
-	})
-	pairServiceStageNoteSpec = sync.OnceValue(func() connect.Spec {
-		return connect.Spec{
-			StreamType: connect.StreamTypeUnary,
-			Schema:     v1.File_pair_v1_pair_proto.Services().ByName("PairService").Methods().ByName("StageNote"),
-			Procedure:  PairServiceStageNoteProcedure,
-		}
-	})
-	pairServiceStageRemoveSpec = sync.OnceValue(func() connect.Spec {
-		return connect.Spec{
-			StreamType: connect.StreamTypeUnary,
-			Schema:     v1.File_pair_v1_pair_proto.Services().ByName("PairService").Methods().ByName("StageRemove"),
-			Procedure:  PairServiceStageRemoveProcedure,
-		}
-	})
-	pairServiceListFeedbackSpec = sync.OnceValue(func() connect.Spec {
-		return connect.Spec{
-			StreamType: connect.StreamTypeUnary,
-			Schema:     v1.File_pair_v1_pair_proto.Services().ByName("PairService").Methods().ByName("ListFeedback"),
-			Procedure:  PairServiceListFeedbackProcedure,
+			Schema:     v1.File_pair_v1_pair_proto.Services().ByName("PairService").Methods().ByName("Edit"),
+			Procedure:  PairServiceEditProcedure,
 		}
 	})
 	pairServiceConfirmSpec = sync.OnceValue(func() connect.Spec {
@@ -197,46 +140,39 @@ var (
 			Procedure:  PairServiceConfirmProcedure,
 		}
 	})
-	pairServiceAckRetractedSpec = sync.OnceValue(func() connect.Spec {
+	pairServiceAskSpec = sync.OnceValue(func() connect.Spec {
 		return connect.Spec{
 			StreamType: connect.StreamTypeUnary,
-			Schema:     v1.File_pair_v1_pair_proto.Services().ByName("PairService").Methods().ByName("AckRetracted"),
-			Procedure:  PairServiceAckRetractedProcedure,
+			Schema:     v1.File_pair_v1_pair_proto.Services().ByName("PairService").Methods().ByName("Ask"),
+			Procedure:  PairServiceAskProcedure,
 		}
 	})
-	pairServiceTriggerSpec = sync.OnceValue(func() connect.Spec {
+	pairServiceReviewSpec = sync.OnceValue(func() connect.Spec {
 		return connect.Spec{
 			StreamType: connect.StreamTypeUnary,
-			Schema:     v1.File_pair_v1_pair_proto.Services().ByName("PairService").Methods().ByName("Trigger"),
-			Procedure:  PairServiceTriggerProcedure,
+			Schema:     v1.File_pair_v1_pair_proto.Services().ByName("PairService").Methods().ByName("Review"),
+			Procedure:  PairServiceReviewProcedure,
 		}
 	})
-	pairServiceBindSpec = sync.OnceValue(func() connect.Spec {
+	pairServiceWaitSpec = sync.OnceValue(func() connect.Spec {
 		return connect.Spec{
 			StreamType: connect.StreamTypeUnary,
-			Schema:     v1.File_pair_v1_pair_proto.Services().ByName("PairService").Methods().ByName("Bind"),
-			Procedure:  PairServiceBindProcedure,
+			Schema:     v1.File_pair_v1_pair_proto.Services().ByName("PairService").Methods().ByName("Wait"),
+			Procedure:  PairServiceWaitProcedure,
 		}
 	})
-	pairServiceSkipUpdateSpec = sync.OnceValue(func() connect.Spec {
+	pairServiceRespondSpec = sync.OnceValue(func() connect.Spec {
 		return connect.Spec{
 			StreamType: connect.StreamTypeUnary,
-			Schema:     v1.File_pair_v1_pair_proto.Services().ByName("PairService").Methods().ByName("SkipUpdate"),
-			Procedure:  PairServiceSkipUpdateProcedure,
+			Schema:     v1.File_pair_v1_pair_proto.Services().ByName("PairService").Methods().ByName("Respond"),
+			Procedure:  PairServiceRespondProcedure,
 		}
 	})
-	pairServiceSetSessionStateSpec = sync.OnceValue(func() connect.Spec {
+	pairServiceListRequestsSpec = sync.OnceValue(func() connect.Spec {
 		return connect.Spec{
 			StreamType: connect.StreamTypeUnary,
-			Schema:     v1.File_pair_v1_pair_proto.Services().ByName("PairService").Methods().ByName("SetSessionState"),
-			Procedure:  PairServiceSetSessionStateProcedure,
-		}
-	})
-	pairServiceListSessionsSpec = sync.OnceValue(func() connect.Spec {
-		return connect.Spec{
-			StreamType: connect.StreamTypeUnary,
-			Schema:     v1.File_pair_v1_pair_proto.Services().ByName("PairService").Methods().ByName("ListSessions"),
-			Procedure:  PairServiceListSessionsProcedure,
+			Schema:     v1.File_pair_v1_pair_proto.Services().ByName("PairService").Methods().ByName("ListRequests"),
+			Procedure:  PairServiceListRequestsProcedure,
 		}
 	})
 	pairServiceHookSpec = sync.OnceValue(func() connect.Spec {
@@ -266,26 +202,18 @@ type PairServiceClient interface {
 	Lookup(context.Context, *v1.LookupRequest) (*v1.LookupResponse, error)
 	Check(context.Context, *v1.CheckRequest) (*v1.CheckResponse, error)
 	SectionDiff(context.Context, *v1.SectionDiffRequest) (*v1.SectionDiffResponse, error)
-	// Agent 协作
+	// 写入
 	Update(context.Context, *v1.UpdateRequest) (*v1.UpdateResponse, error)
-	Ask(context.Context, *v1.AskRequest) (*v1.AskResponse, error)
-	WaitDecision(context.Context, *v1.WaitDecisionRequest) (*v1.WaitDecisionResponse, error)
-	Drain(context.Context, *v1.DrainRequest) (*v1.DrainResponse, error)
-	// 开发者决策与反馈
-	StageDecide(context.Context, *v1.StageDecideRequest) (*v1.StageDecideResponse, error)
-	StageNote(context.Context, *v1.StageNoteRequest) (*v1.StageNoteResponse, error)
-	StageRemove(context.Context, *v1.StageRemoveRequest) (*v1.StageRemoveResponse, error)
-	ListFeedback(context.Context, *v1.ListFeedbackRequest) (*v1.ListFeedbackResponse, error)
+	Edit(context.Context, *v1.EditRequest) (*v1.EditResponse, error)
 	Confirm(context.Context, *v1.ConfirmRequest) (*v1.ConfirmResponse, error)
-	AckRetracted(context.Context, *v1.AckRetractedRequest) (*v1.AckRetractedResponse, error)
-	Trigger(context.Context, *v1.TriggerRequest) (*v1.TriggerResponse, error)
-	// 会话、宿主 Hook 与 Git 钩子
-	Bind(context.Context, *v1.BindRequest) (*v1.BindResponse, error)
-	SkipUpdate(context.Context, *v1.SkipUpdateRequest) (*v1.SkipUpdateResponse, error)
-	SetSessionState(context.Context, *v1.SetSessionStateRequest) (*v1.SetSessionStateResponse, error)
-	ListSessions(context.Context, *v1.ListSessionsRequest) (*v1.ListSessionsResponse, error)
+	// 阻塞交互
+	Ask(context.Context, *v1.AskRequest) (*v1.AskResponse, error)
+	Review(context.Context, *v1.ReviewRequest) (*v1.ReviewResponse, error)
+	Wait(context.Context, *v1.WaitRequest) (*v1.WaitResponse, error)
+	Respond(context.Context, *v1.RespondRequest) (*v1.RespondResponse, error)
+	ListRequests(context.Context, *v1.ListRequestsRequest) (*v1.ListRequestsResponse, error)
+	// 宿主与进程
 	Hook(context.Context, *v1.HookRequest) (*v1.HookResponse, error)
-	// 进程管理
 	Shutdown(context.Context, *v1.ShutdownRequest) (*v1.ShutdownResponse, error)
 }
 
@@ -306,26 +234,18 @@ type PairServiceHandler interface {
 	Lookup(context.Context, *v1.LookupRequest) (*v1.LookupResponse, error)
 	Check(context.Context, *v1.CheckRequest) (*v1.CheckResponse, error)
 	SectionDiff(context.Context, *v1.SectionDiffRequest) (*v1.SectionDiffResponse, error)
-	// Agent 协作
+	// 写入
 	Update(context.Context, *v1.UpdateRequest) (*v1.UpdateResponse, error)
-	Ask(context.Context, *v1.AskRequest) (*v1.AskResponse, error)
-	WaitDecision(context.Context, *v1.WaitDecisionRequest) (*v1.WaitDecisionResponse, error)
-	Drain(context.Context, *v1.DrainRequest) (*v1.DrainResponse, error)
-	// 开发者决策与反馈
-	StageDecide(context.Context, *v1.StageDecideRequest) (*v1.StageDecideResponse, error)
-	StageNote(context.Context, *v1.StageNoteRequest) (*v1.StageNoteResponse, error)
-	StageRemove(context.Context, *v1.StageRemoveRequest) (*v1.StageRemoveResponse, error)
-	ListFeedback(context.Context, *v1.ListFeedbackRequest) (*v1.ListFeedbackResponse, error)
+	Edit(context.Context, *v1.EditRequest) (*v1.EditResponse, error)
 	Confirm(context.Context, *v1.ConfirmRequest) (*v1.ConfirmResponse, error)
-	AckRetracted(context.Context, *v1.AckRetractedRequest) (*v1.AckRetractedResponse, error)
-	Trigger(context.Context, *v1.TriggerRequest) (*v1.TriggerResponse, error)
-	// 会话、宿主 Hook 与 Git 钩子
-	Bind(context.Context, *v1.BindRequest) (*v1.BindResponse, error)
-	SkipUpdate(context.Context, *v1.SkipUpdateRequest) (*v1.SkipUpdateResponse, error)
-	SetSessionState(context.Context, *v1.SetSessionStateRequest) (*v1.SetSessionStateResponse, error)
-	ListSessions(context.Context, *v1.ListSessionsRequest) (*v1.ListSessionsResponse, error)
+	// 阻塞交互
+	Ask(context.Context, *v1.AskRequest) (*v1.AskResponse, error)
+	Review(context.Context, *v1.ReviewRequest) (*v1.ReviewResponse, error)
+	Wait(context.Context, *v1.WaitRequest) (*v1.WaitResponse, error)
+	Respond(context.Context, *v1.RespondRequest) (*v1.RespondResponse, error)
+	ListRequests(context.Context, *v1.ListRequestsRequest) (*v1.ListRequestsResponse, error)
+	// 宿主与进程
 	Hook(context.Context, *v1.HookRequest) (*v1.HookResponse, error)
-	// 进程管理
 	Shutdown(context.Context, *v1.ShutdownRequest) (*v1.ShutdownResponse, error)
 }
 
@@ -342,20 +262,13 @@ func RegisterPairServiceHandler(server *connect.Server, svc PairServiceHandler) 
 		connect.Method{Spec: pairServiceCheckSpec(), Handler: adapter.check},
 		connect.Method{Spec: pairServiceSectionDiffSpec(), Handler: adapter.sectionDiff},
 		connect.Method{Spec: pairServiceUpdateSpec(), Handler: adapter.update},
-		connect.Method{Spec: pairServiceAskSpec(), Handler: adapter.ask},
-		connect.Method{Spec: pairServiceWaitDecisionSpec(), Handler: adapter.waitDecision},
-		connect.Method{Spec: pairServiceDrainSpec(), Handler: adapter.drain},
-		connect.Method{Spec: pairServiceStageDecideSpec(), Handler: adapter.stageDecide},
-		connect.Method{Spec: pairServiceStageNoteSpec(), Handler: adapter.stageNote},
-		connect.Method{Spec: pairServiceStageRemoveSpec(), Handler: adapter.stageRemove},
-		connect.Method{Spec: pairServiceListFeedbackSpec(), Handler: adapter.listFeedback},
+		connect.Method{Spec: pairServiceEditSpec(), Handler: adapter.edit},
 		connect.Method{Spec: pairServiceConfirmSpec(), Handler: adapter.confirm},
-		connect.Method{Spec: pairServiceAckRetractedSpec(), Handler: adapter.ackRetracted},
-		connect.Method{Spec: pairServiceTriggerSpec(), Handler: adapter.trigger},
-		connect.Method{Spec: pairServiceBindSpec(), Handler: adapter.bind},
-		connect.Method{Spec: pairServiceSkipUpdateSpec(), Handler: adapter.skipUpdate},
-		connect.Method{Spec: pairServiceSetSessionStateSpec(), Handler: adapter.setSessionState},
-		connect.Method{Spec: pairServiceListSessionsSpec(), Handler: adapter.listSessions},
+		connect.Method{Spec: pairServiceAskSpec(), Handler: adapter.ask},
+		connect.Method{Spec: pairServiceReviewSpec(), Handler: adapter.review},
+		connect.Method{Spec: pairServiceWaitSpec(), Handler: adapter.wait},
+		connect.Method{Spec: pairServiceRespondSpec(), Handler: adapter.respond},
+		connect.Method{Spec: pairServiceListRequestsSpec(), Handler: adapter.listRequests},
 		connect.Method{Spec: pairServiceHookSpec(), Handler: adapter.hook},
 		connect.Method{Spec: pairServiceShutdownSpec(), Handler: adapter.shutdown},
 	)
@@ -400,60 +313,32 @@ func (UnimplementedPairServiceHandler) Update(context.Context, *v1.UpdateRequest
 	return nil, connect.NewError(connect.CodeUnimplemented, "pair.v1.PairService.Update is not implemented")
 }
 
-func (UnimplementedPairServiceHandler) Ask(context.Context, *v1.AskRequest) (*v1.AskResponse, error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, "pair.v1.PairService.Ask is not implemented")
-}
-
-func (UnimplementedPairServiceHandler) WaitDecision(context.Context, *v1.WaitDecisionRequest) (*v1.WaitDecisionResponse, error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, "pair.v1.PairService.WaitDecision is not implemented")
-}
-
-func (UnimplementedPairServiceHandler) Drain(context.Context, *v1.DrainRequest) (*v1.DrainResponse, error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, "pair.v1.PairService.Drain is not implemented")
-}
-
-func (UnimplementedPairServiceHandler) StageDecide(context.Context, *v1.StageDecideRequest) (*v1.StageDecideResponse, error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, "pair.v1.PairService.StageDecide is not implemented")
-}
-
-func (UnimplementedPairServiceHandler) StageNote(context.Context, *v1.StageNoteRequest) (*v1.StageNoteResponse, error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, "pair.v1.PairService.StageNote is not implemented")
-}
-
-func (UnimplementedPairServiceHandler) StageRemove(context.Context, *v1.StageRemoveRequest) (*v1.StageRemoveResponse, error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, "pair.v1.PairService.StageRemove is not implemented")
-}
-
-func (UnimplementedPairServiceHandler) ListFeedback(context.Context, *v1.ListFeedbackRequest) (*v1.ListFeedbackResponse, error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, "pair.v1.PairService.ListFeedback is not implemented")
+func (UnimplementedPairServiceHandler) Edit(context.Context, *v1.EditRequest) (*v1.EditResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "pair.v1.PairService.Edit is not implemented")
 }
 
 func (UnimplementedPairServiceHandler) Confirm(context.Context, *v1.ConfirmRequest) (*v1.ConfirmResponse, error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, "pair.v1.PairService.Confirm is not implemented")
 }
 
-func (UnimplementedPairServiceHandler) AckRetracted(context.Context, *v1.AckRetractedRequest) (*v1.AckRetractedResponse, error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, "pair.v1.PairService.AckRetracted is not implemented")
+func (UnimplementedPairServiceHandler) Ask(context.Context, *v1.AskRequest) (*v1.AskResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "pair.v1.PairService.Ask is not implemented")
 }
 
-func (UnimplementedPairServiceHandler) Trigger(context.Context, *v1.TriggerRequest) (*v1.TriggerResponse, error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, "pair.v1.PairService.Trigger is not implemented")
+func (UnimplementedPairServiceHandler) Review(context.Context, *v1.ReviewRequest) (*v1.ReviewResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "pair.v1.PairService.Review is not implemented")
 }
 
-func (UnimplementedPairServiceHandler) Bind(context.Context, *v1.BindRequest) (*v1.BindResponse, error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, "pair.v1.PairService.Bind is not implemented")
+func (UnimplementedPairServiceHandler) Wait(context.Context, *v1.WaitRequest) (*v1.WaitResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "pair.v1.PairService.Wait is not implemented")
 }
 
-func (UnimplementedPairServiceHandler) SkipUpdate(context.Context, *v1.SkipUpdateRequest) (*v1.SkipUpdateResponse, error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, "pair.v1.PairService.SkipUpdate is not implemented")
+func (UnimplementedPairServiceHandler) Respond(context.Context, *v1.RespondRequest) (*v1.RespondResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "pair.v1.PairService.Respond is not implemented")
 }
 
-func (UnimplementedPairServiceHandler) SetSessionState(context.Context, *v1.SetSessionStateRequest) (*v1.SetSessionStateResponse, error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, "pair.v1.PairService.SetSessionState is not implemented")
-}
-
-func (UnimplementedPairServiceHandler) ListSessions(context.Context, *v1.ListSessionsRequest) (*v1.ListSessionsResponse, error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, "pair.v1.PairService.ListSessions is not implemented")
+func (UnimplementedPairServiceHandler) ListRequests(context.Context, *v1.ListRequestsRequest) (*v1.ListRequestsResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "pair.v1.PairService.ListRequests is not implemented")
 }
 
 func (UnimplementedPairServiceHandler) Hook(context.Context, *v1.HookRequest) (*v1.HookResponse, error) {
@@ -540,57 +425,9 @@ func (c *pairServiceClient) Update(ctx context.Context, req *v1.UpdateRequest) (
 	return &res, nil
 }
 
-func (c *pairServiceClient) Ask(ctx context.Context, req *v1.AskRequest) (*v1.AskResponse, error) {
-	var res v1.AskResponse
-	if err := c.client.CallUnary(ctx, pairServiceAskSpec(), req, &res); err != nil {
-		return nil, err
-	}
-	return &res, nil
-}
-
-func (c *pairServiceClient) WaitDecision(ctx context.Context, req *v1.WaitDecisionRequest) (*v1.WaitDecisionResponse, error) {
-	var res v1.WaitDecisionResponse
-	if err := c.client.CallUnary(ctx, pairServiceWaitDecisionSpec(), req, &res); err != nil {
-		return nil, err
-	}
-	return &res, nil
-}
-
-func (c *pairServiceClient) Drain(ctx context.Context, req *v1.DrainRequest) (*v1.DrainResponse, error) {
-	var res v1.DrainResponse
-	if err := c.client.CallUnary(ctx, pairServiceDrainSpec(), req, &res); err != nil {
-		return nil, err
-	}
-	return &res, nil
-}
-
-func (c *pairServiceClient) StageDecide(ctx context.Context, req *v1.StageDecideRequest) (*v1.StageDecideResponse, error) {
-	var res v1.StageDecideResponse
-	if err := c.client.CallUnary(ctx, pairServiceStageDecideSpec(), req, &res); err != nil {
-		return nil, err
-	}
-	return &res, nil
-}
-
-func (c *pairServiceClient) StageNote(ctx context.Context, req *v1.StageNoteRequest) (*v1.StageNoteResponse, error) {
-	var res v1.StageNoteResponse
-	if err := c.client.CallUnary(ctx, pairServiceStageNoteSpec(), req, &res); err != nil {
-		return nil, err
-	}
-	return &res, nil
-}
-
-func (c *pairServiceClient) StageRemove(ctx context.Context, req *v1.StageRemoveRequest) (*v1.StageRemoveResponse, error) {
-	var res v1.StageRemoveResponse
-	if err := c.client.CallUnary(ctx, pairServiceStageRemoveSpec(), req, &res); err != nil {
-		return nil, err
-	}
-	return &res, nil
-}
-
-func (c *pairServiceClient) ListFeedback(ctx context.Context, req *v1.ListFeedbackRequest) (*v1.ListFeedbackResponse, error) {
-	var res v1.ListFeedbackResponse
-	if err := c.client.CallUnary(ctx, pairServiceListFeedbackSpec(), req, &res); err != nil {
+func (c *pairServiceClient) Edit(ctx context.Context, req *v1.EditRequest) (*v1.EditResponse, error) {
+	var res v1.EditResponse
+	if err := c.client.CallUnary(ctx, pairServiceEditSpec(), req, &res); err != nil {
 		return nil, err
 	}
 	return &res, nil
@@ -604,49 +441,41 @@ func (c *pairServiceClient) Confirm(ctx context.Context, req *v1.ConfirmRequest)
 	return &res, nil
 }
 
-func (c *pairServiceClient) AckRetracted(ctx context.Context, req *v1.AckRetractedRequest) (*v1.AckRetractedResponse, error) {
-	var res v1.AckRetractedResponse
-	if err := c.client.CallUnary(ctx, pairServiceAckRetractedSpec(), req, &res); err != nil {
+func (c *pairServiceClient) Ask(ctx context.Context, req *v1.AskRequest) (*v1.AskResponse, error) {
+	var res v1.AskResponse
+	if err := c.client.CallUnary(ctx, pairServiceAskSpec(), req, &res); err != nil {
 		return nil, err
 	}
 	return &res, nil
 }
 
-func (c *pairServiceClient) Trigger(ctx context.Context, req *v1.TriggerRequest) (*v1.TriggerResponse, error) {
-	var res v1.TriggerResponse
-	if err := c.client.CallUnary(ctx, pairServiceTriggerSpec(), req, &res); err != nil {
+func (c *pairServiceClient) Review(ctx context.Context, req *v1.ReviewRequest) (*v1.ReviewResponse, error) {
+	var res v1.ReviewResponse
+	if err := c.client.CallUnary(ctx, pairServiceReviewSpec(), req, &res); err != nil {
 		return nil, err
 	}
 	return &res, nil
 }
 
-func (c *pairServiceClient) Bind(ctx context.Context, req *v1.BindRequest) (*v1.BindResponse, error) {
-	var res v1.BindResponse
-	if err := c.client.CallUnary(ctx, pairServiceBindSpec(), req, &res); err != nil {
+func (c *pairServiceClient) Wait(ctx context.Context, req *v1.WaitRequest) (*v1.WaitResponse, error) {
+	var res v1.WaitResponse
+	if err := c.client.CallUnary(ctx, pairServiceWaitSpec(), req, &res); err != nil {
 		return nil, err
 	}
 	return &res, nil
 }
 
-func (c *pairServiceClient) SkipUpdate(ctx context.Context, req *v1.SkipUpdateRequest) (*v1.SkipUpdateResponse, error) {
-	var res v1.SkipUpdateResponse
-	if err := c.client.CallUnary(ctx, pairServiceSkipUpdateSpec(), req, &res); err != nil {
+func (c *pairServiceClient) Respond(ctx context.Context, req *v1.RespondRequest) (*v1.RespondResponse, error) {
+	var res v1.RespondResponse
+	if err := c.client.CallUnary(ctx, pairServiceRespondSpec(), req, &res); err != nil {
 		return nil, err
 	}
 	return &res, nil
 }
 
-func (c *pairServiceClient) SetSessionState(ctx context.Context, req *v1.SetSessionStateRequest) (*v1.SetSessionStateResponse, error) {
-	var res v1.SetSessionStateResponse
-	if err := c.client.CallUnary(ctx, pairServiceSetSessionStateSpec(), req, &res); err != nil {
-		return nil, err
-	}
-	return &res, nil
-}
-
-func (c *pairServiceClient) ListSessions(ctx context.Context, req *v1.ListSessionsRequest) (*v1.ListSessionsResponse, error) {
-	var res v1.ListSessionsResponse
-	if err := c.client.CallUnary(ctx, pairServiceListSessionsSpec(), req, &res); err != nil {
+func (c *pairServiceClient) ListRequests(ctx context.Context, req *v1.ListRequestsRequest) (*v1.ListRequestsResponse, error) {
+	var res v1.ListRequestsResponse
+	if err := c.client.CallUnary(ctx, pairServiceListRequestsSpec(), req, &res); err != nil {
 		return nil, err
 	}
 	return &res, nil
@@ -778,84 +607,12 @@ func (h pairServiceHandler) update(ctx context.Context, _ connect.Spec, stream c
 	return stream.Send(res)
 }
 
-func (h pairServiceHandler) ask(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
-	var req v1.AskRequest
+func (h pairServiceHandler) edit(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.EditRequest
 	if err := stream.Receive(&req); err != nil {
 		return err
 	}
-	res, err := h.svc.Ask(ctx, &req)
-	if err != nil {
-		return err
-	}
-	return stream.Send(res)
-}
-
-func (h pairServiceHandler) waitDecision(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
-	var req v1.WaitDecisionRequest
-	if err := stream.Receive(&req); err != nil {
-		return err
-	}
-	res, err := h.svc.WaitDecision(ctx, &req)
-	if err != nil {
-		return err
-	}
-	return stream.Send(res)
-}
-
-func (h pairServiceHandler) drain(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
-	var req v1.DrainRequest
-	if err := stream.Receive(&req); err != nil {
-		return err
-	}
-	res, err := h.svc.Drain(ctx, &req)
-	if err != nil {
-		return err
-	}
-	return stream.Send(res)
-}
-
-func (h pairServiceHandler) stageDecide(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
-	var req v1.StageDecideRequest
-	if err := stream.Receive(&req); err != nil {
-		return err
-	}
-	res, err := h.svc.StageDecide(ctx, &req)
-	if err != nil {
-		return err
-	}
-	return stream.Send(res)
-}
-
-func (h pairServiceHandler) stageNote(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
-	var req v1.StageNoteRequest
-	if err := stream.Receive(&req); err != nil {
-		return err
-	}
-	res, err := h.svc.StageNote(ctx, &req)
-	if err != nil {
-		return err
-	}
-	return stream.Send(res)
-}
-
-func (h pairServiceHandler) stageRemove(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
-	var req v1.StageRemoveRequest
-	if err := stream.Receive(&req); err != nil {
-		return err
-	}
-	res, err := h.svc.StageRemove(ctx, &req)
-	if err != nil {
-		return err
-	}
-	return stream.Send(res)
-}
-
-func (h pairServiceHandler) listFeedback(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
-	var req v1.ListFeedbackRequest
-	if err := stream.Receive(&req); err != nil {
-		return err
-	}
-	res, err := h.svc.ListFeedback(ctx, &req)
+	res, err := h.svc.Edit(ctx, &req)
 	if err != nil {
 		return err
 	}
@@ -874,72 +631,60 @@ func (h pairServiceHandler) confirm(ctx context.Context, _ connect.Spec, stream 
 	return stream.Send(res)
 }
 
-func (h pairServiceHandler) ackRetracted(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
-	var req v1.AckRetractedRequest
+func (h pairServiceHandler) ask(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.AskRequest
 	if err := stream.Receive(&req); err != nil {
 		return err
 	}
-	res, err := h.svc.AckRetracted(ctx, &req)
+	res, err := h.svc.Ask(ctx, &req)
 	if err != nil {
 		return err
 	}
 	return stream.Send(res)
 }
 
-func (h pairServiceHandler) trigger(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
-	var req v1.TriggerRequest
+func (h pairServiceHandler) review(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.ReviewRequest
 	if err := stream.Receive(&req); err != nil {
 		return err
 	}
-	res, err := h.svc.Trigger(ctx, &req)
+	res, err := h.svc.Review(ctx, &req)
 	if err != nil {
 		return err
 	}
 	return stream.Send(res)
 }
 
-func (h pairServiceHandler) bind(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
-	var req v1.BindRequest
+func (h pairServiceHandler) wait(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.WaitRequest
 	if err := stream.Receive(&req); err != nil {
 		return err
 	}
-	res, err := h.svc.Bind(ctx, &req)
+	res, err := h.svc.Wait(ctx, &req)
 	if err != nil {
 		return err
 	}
 	return stream.Send(res)
 }
 
-func (h pairServiceHandler) skipUpdate(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
-	var req v1.SkipUpdateRequest
+func (h pairServiceHandler) respond(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.RespondRequest
 	if err := stream.Receive(&req); err != nil {
 		return err
 	}
-	res, err := h.svc.SkipUpdate(ctx, &req)
+	res, err := h.svc.Respond(ctx, &req)
 	if err != nil {
 		return err
 	}
 	return stream.Send(res)
 }
 
-func (h pairServiceHandler) setSessionState(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
-	var req v1.SetSessionStateRequest
+func (h pairServiceHandler) listRequests(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.ListRequestsRequest
 	if err := stream.Receive(&req); err != nil {
 		return err
 	}
-	res, err := h.svc.SetSessionState(ctx, &req)
-	if err != nil {
-		return err
-	}
-	return stream.Send(res)
-}
-
-func (h pairServiceHandler) listSessions(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
-	var req v1.ListSessionsRequest
-	if err := stream.Receive(&req); err != nil {
-		return err
-	}
-	res, err := h.svc.ListSessions(ctx, &req)
+	res, err := h.svc.ListRequests(ctx, &req)
 	if err != nil {
 		return err
 	}

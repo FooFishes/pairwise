@@ -71,11 +71,6 @@ func (r *Repo) Branch(ctx context.Context) (string, error) {
 	return "HEAD@" + strings.TrimSpace(string(out)), nil
 }
 
-// Detached 报告 Branch 返回的名称是否表示分离头指针.
-func Detached(branch string) bool {
-	return strings.HasPrefix(branch, "HEAD@")
-}
-
 // HeadPath 返回需要监听以感知分支切换的 HEAD 文件路径.
 func (r *Repo) HeadPath() string {
 	return filepath.Join(r.GitDir, "HEAD")
@@ -124,15 +119,6 @@ func MergeFile(ctx context.Context, ours, base, theirs string, markerSize int) (
 	return 0, err
 }
 
-// CommitMessages 返回 baseRef..HEAD 区间内每个提交的完整提交信息.
-func (r *Repo) CommitMessages(ctx context.Context, baseRef string) ([]string, error) {
-	out, err := r.Run(ctx, "log", "-z", "--format=%B", baseRef+"..HEAD", "--")
-	if err != nil {
-		return nil, err
-	}
-	return splitNUL(out), nil
-}
-
 // FileHistory 返回改动过 path 的提交 SHA, 从新到旧, 最多 limit 个. 尚无提交时返回空.
 func (r *Repo) FileHistory(ctx context.Context, path string, limit int) ([]string, error) {
 	out, err := r.Run(ctx, "rev-list", "--ignore-missing", "-n", strconv.Itoa(limit), "HEAD", "--", path)
@@ -153,127 +139,8 @@ func (r *Repo) SetConfig(ctx context.Context, key, value string) error {
 	return err
 }
 
-// HooksDir 返回钩子目录, 遵循 core.hooksPath.
-func (r *Repo) HooksDir(ctx context.Context) (string, error) {
-	out, err := r.Run(ctx, "rev-parse", "--path-format=absolute", "--git-path", "hooks")
-	if err != nil {
-		return "", err
-	}
-	return filepath.FromSlash(strings.TrimSpace(string(out))), nil
-}
-
 // splitNUL 切分以 NUL 结尾的记录.
 func splitNUL(b []byte) []string {
 	parts := strings.Split(string(b), "\x00")
 	return parts[:len(parts)-1]
-}
-
-// scissors 是 git commit -v 在提交信息模板中插入的剪切线, 其后内容不属于提交信息.
-const scissors = "# ------------------------ >8 ------------------------"
-
-// Trailers 解析提交信息中的指定 trailer 值, 如 Pair-Skip. key 不区分大小写, 空值不计入.
-// 规则与 git interpret-trailers 一致: trailer 段是标题之后、以空行开头的最后一段, 且全部由
-// trailer 行与其缩进续行组成, 或含 Git 生成的 trailer 且 trailer 行不少于 25%. 以 # 开头的
-// 注释行与剪切线之后的内容先被剔除, 使 commit-msg 钩子收到的原始信息文件也能正确解析.
-func Trailers(message, key string) []string {
-	var lines []string
-	for _, l := range strings.Split(message, "\n") {
-		l = strings.TrimSuffix(l, "\r")
-		if l == scissors {
-			break
-		}
-		if !strings.HasPrefix(l, "#") {
-			lines = append(lines, l)
-		}
-	}
-	blank := func(l string) bool { return strings.TrimSpace(l) == "" }
-	for len(lines) > 0 && blank(lines[len(lines)-1]) {
-		lines = lines[:len(lines)-1]
-	}
-	start := len(lines)
-	for start > 0 && !blank(lines[start-1]) {
-		start--
-	}
-	if start == 0 {
-		return nil
-	}
-
-	type trailer struct{ key, value string }
-	var (
-		ts        []trailer
-		others    int
-		generated bool
-		// cont 表示上一个非缩进行是 trailer 行, 此时缩进行是它的续行.
-		cont bool
-	)
-	for _, l := range lines[start:] {
-		if l[0] == ' ' || l[0] == '\t' {
-			if cont {
-				ts[len(ts)-1].value += " " + strings.TrimSpace(l)
-			} else {
-				others++
-			}
-			continue
-		}
-		g := strings.HasPrefix(l, "Signed-off-by: ") || strings.HasPrefix(l, "(cherry picked from commit ")
-		generated = generated || g
-		i := separator(l)
-		cont = g || i > 0
-		switch {
-		case i > 0:
-			ts = append(ts, trailer{strings.TrimSpace(l[:i]), strings.TrimSpace(l[i+1:])})
-		case g:
-			ts = append(ts, trailer{})
-		default:
-			others++
-		}
-	}
-	if others > 0 && (!generated || len(ts)*3 < others) {
-		return nil
-	}
-
-	var values []string
-	for _, t := range ts {
-		if t.value != "" && strings.EqualFold(t.key, key) {
-			values = append(values, t.value)
-		}
-	}
-	return values
-}
-
-// EmptyMessage 报告提交信息去掉 key trailer 行后按 git 的规则是否为空: 只剩空白行与 Signed-off-by 行.
-// editor 表示提交信息经过编辑器, 此时 git 还会去掉以 # 开头的注释行与剪切线之后的内容.
-func EmptyMessage(message, key string, editor bool) bool {
-	for _, l := range strings.Split(message, "\n") {
-		l = strings.TrimSuffix(l, "\r")
-		if editor && l == scissors {
-			break
-		}
-		i := separator(l)
-		switch {
-		case strings.TrimSpace(l) == "", editor && strings.HasPrefix(l, "#"), strings.HasPrefix(l, "Signed-off-by:"):
-		case i > 0 && strings.EqualFold(strings.TrimSpace(l[:i]), key):
-		default:
-			return false
-		}
-	}
-	return true
-}
-
-// separator 返回 trailer 行中冒号的位置: 冒号前须是由 ASCII 字母、数字与连字符组成的 key,
-// key 与冒号之间可有空白; 不符合时返回 -1.
-func separator(l string) int {
-	space := false
-	for i, c := range l {
-		switch {
-		case c == ':':
-			return i
-		case !space && (c == '-' || c >= '0' && c <= '9' || c >= 'a' && c <= 'z' || c >= 'A' && c <= 'Z'):
-		case c == ' ' || c == '\t':
-			space = true
-		default:
-			return -1
-		}
-	}
-	return -1
 }

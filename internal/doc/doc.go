@@ -23,7 +23,6 @@ type Kind int
 const (
 	KindModule Kind = iota + 1
 	KindFlow
-	KindDecision
 )
 
 // Dir 返回该类型在 .pair/ 下的目录名.
@@ -33,21 +32,17 @@ func (k Kind) Dir() string {
 		return "modules"
 	case KindFlow:
 		return "flows"
-	case KindDecision:
-		return "decisions"
 	}
 	return ""
 }
 
-// String 返回 module、flow 或 decision.
+// String 返回 module 或 flow.
 func (k Kind) String() string {
 	switch k {
 	case KindModule:
 		return "module"
 	case KindFlow:
 		return "flow"
-	case KindDecision:
-		return "decision"
 	}
 	return ""
 }
@@ -67,12 +62,11 @@ type Assumption struct {
 type SectionMeta struct {
 	ConfirmedHash string       `yaml:"confirmed_hash,omitempty"`
 	Assumptions   []Assumption `yaml:"assumptions,omitempty"`
-	Retracted     []Assumption `yaml:"retracted,omitempty"`
 }
 
 // Empty 报告元数据是否没有任何内容, 空元数据写回时从 sections 表中移除.
 func (m *SectionMeta) Empty() bool {
-	return m == nil || (m.ConfirmedHash == "" && len(m.Assumptions) == 0 && len(m.Retracted) == 0)
+	return m == nil || (m.ConfirmedHash == "" && len(m.Assumptions) == 0)
 }
 
 // Front 是 Frontmatter 的结构化视图.
@@ -80,11 +74,9 @@ func (m *SectionMeta) Empty() bool {
 // Node 保留解析出的 YAML 映射节点, 写回时只在 Node 上就地修改受管的键,
 // 以保留其余键的顺序与注释.
 type Front struct {
-	ID            string
-	Scope         []string
-	Targets       []string
-	DefaultOption string
-	Sections      map[string]*SectionMeta
+	ID       string
+	Scope    []string
+	Sections map[string]*SectionMeta
 	// SectionOrder 是 sections 表的键序.
 	SectionOrder []string
 	// Node 是 Frontmatter 的映射节点, 文档没有 Frontmatter 时为空映射.
@@ -93,13 +85,13 @@ type Front struct {
 	doc *yaml.Node
 }
 
-// Status 是区块的确认状态.
+// Status 是区块的两层状态, 取值与 proto 的 SectionStatus 一致.
 type Status int
 
 const (
-	StatusUnconfirmed Status = iota + 1
+	// StatusPending 是待核对: 没有 confirmed_hash, 或确认后又被改动.
+	StatusPending Status = iota + 1
 	StatusConfirmed
-	StatusChanged
 )
 
 // BlockKind 是区块正文中预设组件的类型.
@@ -214,7 +206,7 @@ func Parse(raw []byte, kind Kind) (*Document, error) {
 	if n := conflictLine(raw); n > 0 {
 		return nil, fmt.Errorf("第 %d 行起有未解决的合并冲突, 需合并 <<<<<<< 与 >>>>>>> 之间两侧的内容并删除冲突标记行", n)
 	}
-	text, end, err := splitFront(raw)
+	text, end, err := SplitFront(raw)
 	if err != nil {
 		return nil, err
 	}
@@ -247,16 +239,12 @@ func (d *Document) Meta(id string) *SectionMeta {
 	return d.Front.Sections[id]
 }
 
-// Status 根据 confirmed_hash 计算区块的确认状态.
+// Status 根据 confirmed_hash 计算区块的两层状态.
 func (d *Document) Status(s *Section) Status {
-	m := d.Meta(s.ID)
-	switch {
-	case m == nil || m.ConfirmedHash == "":
-		return StatusUnconfirmed
-	case m.ConfirmedHash == s.Hash:
+	if m := d.Meta(s.ID); m != nil && m.ConfirmedHash == s.Hash {
 		return StatusConfirmed
 	}
-	return StatusChanged
+	return StatusPending
 }
 
 // Item 按容器 ID 与子项 ID 在全文中查找子项, 不存在时返回 nil.
@@ -336,16 +324,14 @@ func ParseFront(text []byte) (*Front, error) {
 		return nil, errors.New("文档的 Frontmatter 必须是 YAML 映射")
 	}
 	var v struct {
-		ID            string                  `yaml:"id"`
-		Scope         []string                `yaml:"scope"`
-		Targets       []string                `yaml:"targets"`
-		DefaultOption string                  `yaml:"default_option"`
-		Sections      map[string]*SectionMeta `yaml:"sections"`
+		ID       string                  `yaml:"id"`
+		Scope    []string                `yaml:"scope"`
+		Sections map[string]*SectionMeta `yaml:"sections"`
 	}
 	if err := f.Node.Decode(&v); err != nil {
 		return nil, fmt.Errorf("文档的 Frontmatter 字段类型不正确: %w", err)
 	}
-	f.ID, f.Scope, f.Targets, f.DefaultOption, f.Sections = v.ID, v.Scope, v.Targets, v.DefaultOption, v.Sections
+	f.ID, f.Scope, f.Sections = v.ID, v.Scope, v.Sections
 	if i := mapIndex(f.Node, "sections"); i >= 0 {
 		secs := f.Node.Content[i+1]
 		for j := 0; j+1 < len(secs.Content); j += 2 {
@@ -446,7 +432,7 @@ type SectionInput struct {
 
 // ParseSectionInput 解析区块输入: 可选的只含 assumptions 的 Frontmatter, 可选的 ## 标题行, 其后为正文.
 func ParseSectionInput(b []byte) (*SectionInput, error) {
-	text, end, err := splitFront(b)
+	text, end, err := SplitFront(b)
 	if err != nil {
 		return nil, err
 	}

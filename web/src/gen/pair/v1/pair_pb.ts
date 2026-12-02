@@ -10,7 +10,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file pair/v1/pair.proto.
  */
 export const file_pair_v1_pair: GenFile = /*@__PURE__*/
-  fileDesc("ChJwYWlyL3YxL3BhaXIucHJvdG8SB3BhaXIudjEiJgoKQXNzdW1wdGlvbhIKCgJpZBgBIAEoCRIMCgR0ZXh0GAIgASgJIkIKCkxheW91dE5vZGUSDQoFbGFiZWwYASABKAkSJQoIY2hpbGRyZW4YAiADKAsyEy5wYWlyLnYxLkxheW91dE5vZGUiWAoJQmxvY2tJdGVtEgoKAmlkGAEgASgJEg0KBXRpdGxlGAIgASgJEhAKCG1hcmtkb3duGAMgASgJEh4KBmJsb2NrcxgEIAMoCzIOLnBhaXIudjEuQmxvY2sisAEKBUJsb2NrEiAKBGtpbmQYASABKA4yEi5wYWlyLnYxLkJsb2NrS2luZBIQCghtYXJrZG93bhgCIAEoCRIMCgRjb2RlGAMgASgJEiMKBmxheW91dBgEIAMoCzITLnBhaXIudjEuTGF5b3V0Tm9kZRIKCgJpZBgFIAEoCRIhCgVpdGVtcxgGIAMoCzISLnBhaXIudjEuQmxvY2tJdGVtEhEKCWNvbmRpdGlvbhgHIAEoCSKSAgoHU2VjdGlvbhIKCgJpZBgBIAEoCRINCgV0aXRsZRgCIAEoCRIMCgRoYXNoGAMgASgJEhYKDmNvbmZpcm1lZF9oYXNoGAQgASgJEiYKBnN0YXR1cxgFIAEoDjIWLnBhaXIudjEuU2VjdGlvblN0YXR1cxIoCgthc3N1bXB0aW9ucxgGIAMoCzITLnBhaXIudjEuQXNzdW1wdGlvbhImCglyZXRyYWN0ZWQYByADKAsyEy5wYWlyLnYxLkFzc3VtcHRpb24SEAoIbWFya2Rvd24YCCABKAkSHgoGYmxvY2tzGAkgAygLMg4ucGFpci52MS5CbG9jaxIMCgRyZWZzGAogAygJEgwKBGxpbmUYCyABKAUieQoKRGlhZ25vc3RpYxIjCghzZXZlcml0eRgBIAEoDjIRLnBhaXIudjEuU2V2ZXJpdHkSDAoEcGF0aBgCIAEoCRIMCgRsaW5lGAMgASgFEgwKBGNvZGUYBCABKAkSDwoHbWVzc2FnZRgFIAEoCRILCgNmaXgYBiABKAki6wEKCkRvY1N1bW1hcnkSCgoCaWQYASABKAkSHgoEa2luZBgCIAEoDjIQLnBhaXIudjEuRG9jS2luZBIMCgRwYXRoGAMgASgJEg0KBXRpdGxlGAQgASgJEhUKDXNlY3Rpb25fY291bnQYBSABKAUSGQoRdW5jb25maXJtZWRfY291bnQYBiABKAUSFQoNY2hhbmdlZF9jb3VudBgHIAEoBRIYChBhc3N1bXB0aW9uX2NvdW50GAggASgFEhcKD3JldHJhY3RlZF9jb3VudBgJIAEoBRIYChB3b3JrYXJvdW5kX2NvdW50GAogASgFIkAKDlRhcmdldFByb2dyZXNzEg4KBnRhcmdldBgBIAEoCRIOCgZzdGF0dXMYAiABKAkSDgoGcmVhc29uGAMgASgJIoMBCghEZWNpc2lvbhIPCgd0YXJnZXRzGAEgAygJEhYKDmRlZmF1bHRfb3B0aW9uGAIgASgJEiMKB29wdGlvbnMYAyADKAsyEi5wYWlyLnYxLkJsb2NrSXRlbRIpCghwcm9ncmVzcxgEIAMoCzIXLnBhaXIudjEuVGFyZ2V0UHJvZ3Jlc3MivQIKA0RvYxIKCgJpZBgBIAEoCRIeCgRraW5kGAIgASgOMhAucGFpci52MS5Eb2NLaW5kEgwKBHBhdGgYAyABKAkSDQoFdGl0bGUYBCABKAkSDAoEYmFzZRgFIAEoCRINCgVzY29wZRgGIAMoCRIZChFwcmVhbWJsZV9tYXJrZG93bhgHIAEoCRInCg9wcmVhbWJsZV9ibG9ja3MYCCADKAsyDi5wYWlyLnYxLkJsb2NrEiIKCHNlY3Rpb25zGAkgAygLMhAucGFpci52MS5TZWN0aW9uEgwKBHJlZnMYCiADKAkSIwoIZGVjaXNpb24YCyABKAsyES5wYWlyLnYxLkRlY2lzaW9uEigKC2RpYWdub3N0aWNzGAwgAygLMhMucGFpci52MS5EaWFnbm9zdGljEgsKA3JhdxgNIAEoCSKUAwoIRmVlZGJhY2sSCgoCaWQYASABKAkSIwoEa2luZBgCIAEoDjIVLnBhaXIudjEuRmVlZGJhY2tLaW5kEiUKBXN0YXRlGAMgASgOMhYucGFpci52MS5GZWVkYmFja1N0YXRlEg4KBmJyYW5jaBgEIAEoCRIMCgRwaWNrGAUgASgJEhIKCnBpY2tfdGl0bGUYBiABKAkSDAoEbm90ZRgHIAEoCRIOCgZ0YXJnZXQYCCABKAkSFQoNYXNzdW1wdGlvbl9pZBgJIAEoCRIXCg9hc3N1bXB0aW9uX3RleHQYCiABKAkSDwoHdGFyZ2V0cxgLIAMoCRIpCghwcm9ncmVzcxgMIAMoCzIXLnBhaXIudjEuVGFyZ2V0UHJvZ3Jlc3MSDQoFc3RlZXIYDSABKAgSEgoKZHJhaW5lZF9ieRgOIAEoCRISCgpjcmVhdGVkX2F0GA8gASgDEhQKDHRyaWdnZXJlZF9hdBgQIAEoAxISCgpkcmFpbmVkX2F0GBEgASgDEhMKC3Jlc29sdmVkX2F0GBIgASgDIg0KC1BpbmdSZXF1ZXN0InEKDFBpbmdSZXNwb25zZRIPCgd2ZXJzaW9uGAEgASgJEhMKC2ZpbmdlcnByaW50GAIgASgJEgwKBHJvb3QYAyABKAkSDgoGYnJhbmNoGAQgASgJEgsKA3BpZBgFIAEoBRIQCghsYXN0X3NlcRgGIAEoAyIPCg1TdGF0dXNSZXF1ZXN0IsEBCg5TdGF0dXNSZXNwb25zZRIMCgRyb290GAEgASgJEg4KBmJyYW5jaBgCIAEoCRIhCgRkb2NzGAMgAygLMhMucGFpci52MS5Eb2NTdW1tYXJ5Eg4KBnN0YWdlZBgEIAEoBRIRCgl0cmlnZ2VyZWQYBSABKAUSDwoHZHJhaW5lZBgGIAEoBRITCgtlcnJvcl9jb3VudBgHIAEoBRIVCg13YXJuaW5nX2NvdW50GAggASgFEg4KBnVpX3VybBgJIAEoCSIxCg9MaXN0RG9jc1JlcXVlc3QSHgoEa2luZBgBIAEoDjIQLnBhaXIudjEuRG9jS2luZCI1ChBMaXN0RG9jc1Jlc3BvbnNlEiEKBGRvY3MYASADKAsyEy5wYWlyLnYxLkRvY1N1bW1hcnkiOwoNR2V0RG9jUmVxdWVzdBIKCgJpZBgBIAEoCRIeCgRraW5kGAIgASgOMhAucGFpci52MS5Eb2NLaW5kIisKDkdldERvY1Jlc3BvbnNlEhkKA2RvYxgBIAEoCzIMLnBhaXIudjEuRG9jIjEKC1Nob3dSZXF1ZXN0Eg4KBnRhcmdldBgBIAEoCRISCgpzZXNzaW9uX2lkGAIgASgJIlwKDFNob3dSZXNwb25zZRIZCgNkb2MYASABKAsyDC5wYWlyLnYxLkRvYxISCgpzZWN0aW9uX2lkGAIgASgJEg8KB2NvbnRlbnQYAyABKAkSDAoEYmFzZRgEIAEoCSIeCg1Mb29rdXBSZXF1ZXN0Eg0KBXBhdGhzGAEgAygJIlAKDExvb2t1cFJlc3VsdBIMCgRwYXRoGAEgASgJEiEKBGRvY3MYAiADKAsyEy5wYWlyLnYxLkRvY1N1bW1hcnkSDwoHaWdub3JlZBgDIAEoCCI4Cg5Mb29rdXBSZXNwb25zZRImCgdyZXN1bHRzGAEgAygLMhUucGFpci52MS5Mb29rdXBSZXN1bHQiHgoMQ2hlY2tSZXF1ZXN0Eg4KBnN0cmljdBgBIAEoCCI5Cg1DaGVja1Jlc3BvbnNlEigKC2RpYWdub3N0aWNzGAEgAygLMhMucGFpci52MS5EaWFnbm9zdGljIiQKElNlY3Rpb25EaWZmUmVxdWVzdBIOCgZ0YXJnZXQYASABKAkiXAoTU2VjdGlvbkRpZmZSZXNwb25zZRIRCglhdmFpbGFibGUYASABKAgSEQoJY29uZmlybWVkGAIgASgJEg8KB2N1cnJlbnQYAyABKAkSDgoGcmVhc29uGAQgASgJIoUBCg1VcGRhdGVSZXF1ZXN0Eg4KBnRhcmdldBgBIAEoCRIPCgdjb250ZW50GAIgASgJEgwKBGJhc2UYAyABKAkSEAoIcmVzb2x2ZXMYBCADKAkSEQoJbm9fY2hhbmdlGAUgASgJEgwKBGtpbmQYBiABKAkSEgoKc2Vzc2lvbl9pZBgHIAEoCSKJAgoOVXBkYXRlUmVzcG9uc2USDgoGZG9jX2lkGAEgASgJEgwKBHBhdGgYAiABKAkSDAoEYmFzZRgDIAEoCRIPCgdjcmVhdGVkGAQgASgIEg8KB2NoYW5nZWQYBSABKAgSDAoEZGlmZhgGIAEoCRIQCghyZXNvbHZlZBgHIAMoCRIZChFkZWxldGVkX2RlY2lzaW9ucxgIIAMoCRIbChNyZW1vdmVkX2Fzc3VtcHRpb25zGAkgAygJEiYKCXJldHJhY3RlZBgKIAMoCzITLnBhaXIudjEuQXNzdW1wdGlvbhIpCg5vcGVuX2RlY2lzaW9ucxgLIAMoCzIRLnBhaXIudjEuRmVlZGJhY2siPQoKQXNrUmVxdWVzdBIKCgJpZBgBIAEoCRIPCgdjb250ZW50GAIgASgJEhIKCnNlc3Npb25faWQYAyABKAkibgoLQXNrUmVzcG9uc2USCgoCaWQYASABKAkSDAoEcGF0aBgCIAEoCRIQCghyZXBsYWNlZBgDIAEoCBIjCghkZWNpc2lvbhgEIAEoCzIRLnBhaXIudjEuRGVjaXNpb24SDgoGdWlfdXJsGAUgASgJIksKE1dhaXREZWNpc2lvblJlcXVlc3QSCgoCaWQYASABKAkSFAoMdGltZW91dF9zZWNzGAIgASgFEhIKCnNlc3Npb25faWQYAyABKAkiegoUV2FpdERlY2lzaW9uUmVzcG9uc2USDwoHZGVjaWRlZBgBIAEoCBIjCghmZWVkYmFjaxgCIAEoCzIRLnBhaXIudjEuRmVlZGJhY2sSFgoOZGVmYXVsdF9vcHRpb24YAyABKAkSFAoMdGltZW91dF9zZWNzGAQgASgFIiIKDERyYWluUmVxdWVzdBISCgpzZXNzaW9uX2lkGAEgASgJIlgKDURyYWluUmVzcG9uc2USIAoFaXRlbXMYASADKAsyES5wYWlyLnYxLkZlZWRiYWNrEiUKCnVucmVzb2x2ZWQYAiADKAsyES5wYWlyLnYxLkZlZWRiYWNrIkUKElN0YWdlRGVjaWRlUmVxdWVzdBITCgtkZWNpc2lvbl9pZBgBIAEoCRIMCgRwaWNrGAIgASgJEgwKBG5vdGUYAyABKAkiNgoTU3RhZ2VEZWNpZGVSZXNwb25zZRIfCgRpdGVtGAEgASgLMhEucGFpci52MS5GZWVkYmFjayJKChBTdGFnZU5vdGVSZXF1ZXN0Eg4KBnRhcmdldBgBIAEoCRIVCg1hc3N1bXB0aW9uX2lkGAIgASgJEg8KB21lc3NhZ2UYAyABKAkiNAoRU3RhZ2VOb3RlUmVzcG9uc2USHwoEaXRlbRgBIAEoCzIRLnBhaXIudjEuRmVlZGJhY2siIAoSU3RhZ2VSZW1vdmVSZXF1ZXN0EgoKAmlkGAEgASgJIhUKE1N0YWdlUmVtb3ZlUmVzcG9uc2UiPQoTTGlzdEZlZWRiYWNrUmVxdWVzdBImCgZzdGF0ZXMYASADKA4yFi5wYWlyLnYxLkZlZWRiYWNrU3RhdGUiOAoUTGlzdEZlZWRiYWNrUmVzcG9uc2USIAoFaXRlbXMYASADKAsyES5wYWlyLnYxLkZlZWRiYWNrIiAKDkNvbmZpcm1SZXF1ZXN0Eg4KBnRhcmdldBgBIAEoCSJBCg9Db25maXJtUmVzcG9uc2USDgoGZG9jX2lkGAEgASgJEhAKCHNlY3Rpb25zGAIgAygJEgwKBGJhc2UYAyABKAkiPAoTQWNrUmV0cmFjdGVkUmVxdWVzdBIOCgZ0YXJnZXQYASABKAkSFQoNYXNzdW1wdGlvbl9pZBgCIAEoCSIWChRBY2tSZXRyYWN0ZWRSZXNwb25zZSIfCg5UcmlnZ2VyUmVxdWVzdBINCgVzdGVlchgBIAEoCCIzCg9UcmlnZ2VyUmVzcG9uc2USIAoFaXRlbXMYASADKAsyES5wYWlyLnYxLkZlZWRiYWNrIkQKC0JpbmRSZXF1ZXN0Eg8KB3RhcmdldHMYASADKAkSEgoKc2Vzc2lvbl9pZBgCIAEoCRIQCghwcmVzZXJ2ZRgDIAEoCSI6CghCb3VuZERvYxIOCgZkb2NfaWQYASABKAkSEAoIc2VjdGlvbnMYAiADKAkSDAoEYmFzZRgDIAEoCSKKAQoMQmluZFJlc3BvbnNlEg8KB2JpbmRfaWQYASABKAkSEgoKc2Vzc2lvbl9pZBgCIAEoCRIfCgRkb2NzGAMgAygLMhEucGFpci52MS5Cb3VuZERvYxIRCgljb25mbGljdHMYBCADKAkSDwoHbm90aWNlcxgFIAMoCRIQCghwcmVzZXJ2ZRgGIAEoCSI3ChFTa2lwVXBkYXRlUmVxdWVzdBISCgpzZXNzaW9uX2lkGAEgASgJEg4KBnJlYXNvbhgCIAEoCSIkChJTa2lwVXBkYXRlUmVzcG9uc2USDgoGcmVhc29uGAEgASgJIlEKFlNldFNlc3Npb25TdGF0ZVJlcXVlc3QSEgoKc2Vzc2lvbl9pZBgBIAEoCRINCgVzdGF0ZRgCIAEoCRIUCgxjYXBhYmlsaXRpZXMYAyADKAkiGQoXU2V0U2Vzc2lvblN0YXRlUmVzcG9uc2UirQEKB1Nlc3Npb24SCgoCaWQYASABKAkSEgoKc2hvcnRfY29kZRgCIAEoCRINCgVzdGF0ZRgDIAEoCRIUCgxjYXBhYmlsaXRpZXMYBCADKAkSIwoIYmluZGluZ3MYBSADKAsyES5wYWlyLnYxLkJvdW5kRG9jEhAKCHByZXNlcnZlGAYgASgJEhIKCnVwZGF0ZWRfYXQYByABKAMSEgoKdW52ZXJpZmllZBgIIAEoCSIVChNMaXN0U2Vzc2lvbnNSZXF1ZXN0IjoKFExpc3RTZXNzaW9uc1Jlc3BvbnNlEiIKCHNlc3Npb25zGAEgAygLMhAucGFpci52MS5TZXNzaW9uIj8KC0hvb2tSZXF1ZXN0Eg0KBWV2ZW50GAEgASgJEg8KB3BheWxvYWQYAiABKAwSEAoIZW52X2ZpbGUYAyABKAkiNwoMSG9va1Jlc3BvbnNlEg4KBm91dHB1dBgBIAEoDBIXCg9lbnZfZmlsZV9hcHBlbmQYAiABKAkiEQoPU2h1dGRvd25SZXF1ZXN0IhIKEFNodXRkb3duUmVzcG9uc2UibgoFRXZlbnQSCwoDc2VxGAEgASgDEgwKBHR5cGUYAiABKAkSCgoCYXQYAyABKAMSDgoGYnJhbmNoGAQgASgJEgsKA2lkcxgFIAMoCRINCgVzdGVlchgGIAEoCBISCgpzZXNzaW9uX2lkGAcgASgJKmIKB0RvY0tpbmQSGAoURE9DX0tJTkRfVU5TUEVDSUZJRUQQABITCg9ET0NfS0lORF9NT0RVTEUQARIRCg1ET0NfS0lORF9GTE9XEAISFQoRRE9DX0tJTkRfREVDSVNJT04QAyqJAQoNU2VjdGlvblN0YXR1cxIeChpTRUNUSU9OX1NUQVRVU19VTlNQRUNJRklFRBAAEh4KGlNFQ1RJT05fU1RBVFVTX1VOQ09ORklSTUVEEAESHAoYU0VDVElPTl9TVEFUVVNfQ09ORklSTUVEEAISGgoWU0VDVElPTl9TVEFUVVNfQ0hBTkdFRBADKrwBCglCbG9ja0tpbmQSGgoWQkxPQ0tfS0lORF9VTlNQRUNJRklFRBAAEhcKE0JMT0NLX0tJTkRfTUFSS0RPV04QARIWChJCTE9DS19LSU5EX01FUk1BSUQQAhIVChFCTE9DS19LSU5EX0xBWU9VVBADEhYKEkJMT0NLX0tJTkRfQ09NUEFSRRAEEhgKFEJMT0NLX0tJTkRfU0NFTkFSSU9TEAUSGQoVQkxPQ0tfS0lORF9XT1JLQVJPVU5EEAYqTgoIU2V2ZXJpdHkSGAoUU0VWRVJJVFlfVU5TUEVDSUZJRUQQABISCg5TRVZFUklUWV9FUlJPUhABEhQKEFNFVkVSSVRZX1dBUk5JTkcQAiphCgxGZWVkYmFja0tpbmQSHQoZRkVFREJBQ0tfS0lORF9VTlNQRUNJRklFRBAAEhoKFkZFRURCQUNLX0tJTkRfREVDSVNJT04QARIWChJGRUVEQkFDS19LSU5EX05PVEUQAiqhAQoNRmVlZGJhY2tTdGF0ZRIeChpGRUVEQkFDS19TVEFURV9VTlNQRUNJRklFRBAAEhkKFUZFRURCQUNLX1NUQVRFX1NUQUdFRBABEhwKGEZFRURCQUNLX1NUQVRFX1RSSUdHRVJFRBACEhoKFkZFRURCQUNLX1NUQVRFX0RSQUlORUQQAxIbChdGRUVEQkFDS19TVEFURV9SRVNPTFZFRBAEMuAMCgtQYWlyU2VydmljZRIzCgRQaW5nEhQucGFpci52MS5QaW5nUmVxdWVzdBoVLnBhaXIudjEuUGluZ1Jlc3BvbnNlEjkKBlN0YXR1cxIWLnBhaXIudjEuU3RhdHVzUmVxdWVzdBoXLnBhaXIudjEuU3RhdHVzUmVzcG9uc2USPwoITGlzdERvY3MSGC5wYWlyLnYxLkxpc3REb2NzUmVxdWVzdBoZLnBhaXIudjEuTGlzdERvY3NSZXNwb25zZRI5CgZHZXREb2MSFi5wYWlyLnYxLkdldERvY1JlcXVlc3QaFy5wYWlyLnYxLkdldERvY1Jlc3BvbnNlEjMKBFNob3cSFC5wYWlyLnYxLlNob3dSZXF1ZXN0GhUucGFpci52MS5TaG93UmVzcG9uc2USOQoGTG9va3VwEhYucGFpci52MS5Mb29rdXBSZXF1ZXN0GhcucGFpci52MS5Mb29rdXBSZXNwb25zZRI2CgVDaGVjaxIVLnBhaXIudjEuQ2hlY2tSZXF1ZXN0GhYucGFpci52MS5DaGVja1Jlc3BvbnNlEkgKC1NlY3Rpb25EaWZmEhsucGFpci52MS5TZWN0aW9uRGlmZlJlcXVlc3QaHC5wYWlyLnYxLlNlY3Rpb25EaWZmUmVzcG9uc2USOQoGVXBkYXRlEhYucGFpci52MS5VcGRhdGVSZXF1ZXN0GhcucGFpci52MS5VcGRhdGVSZXNwb25zZRIwCgNBc2sSEy5wYWlyLnYxLkFza1JlcXVlc3QaFC5wYWlyLnYxLkFza1Jlc3BvbnNlEksKDFdhaXREZWNpc2lvbhIcLnBhaXIudjEuV2FpdERlY2lzaW9uUmVxdWVzdBodLnBhaXIudjEuV2FpdERlY2lzaW9uUmVzcG9uc2USNgoFRHJhaW4SFS5wYWlyLnYxLkRyYWluUmVxdWVzdBoWLnBhaXIudjEuRHJhaW5SZXNwb25zZRJICgtTdGFnZURlY2lkZRIbLnBhaXIudjEuU3RhZ2VEZWNpZGVSZXF1ZXN0GhwucGFpci52MS5TdGFnZURlY2lkZVJlc3BvbnNlEkIKCVN0YWdlTm90ZRIZLnBhaXIudjEuU3RhZ2VOb3RlUmVxdWVzdBoaLnBhaXIudjEuU3RhZ2VOb3RlUmVzcG9uc2USSAoLU3RhZ2VSZW1vdmUSGy5wYWlyLnYxLlN0YWdlUmVtb3ZlUmVxdWVzdBocLnBhaXIudjEuU3RhZ2VSZW1vdmVSZXNwb25zZRJLCgxMaXN0RmVlZGJhY2sSHC5wYWlyLnYxLkxpc3RGZWVkYmFja1JlcXVlc3QaHS5wYWlyLnYxLkxpc3RGZWVkYmFja1Jlc3BvbnNlEjwKB0NvbmZpcm0SFy5wYWlyLnYxLkNvbmZpcm1SZXF1ZXN0GhgucGFpci52MS5Db25maXJtUmVzcG9uc2USSwoMQWNrUmV0cmFjdGVkEhwucGFpci52MS5BY2tSZXRyYWN0ZWRSZXF1ZXN0Gh0ucGFpci52MS5BY2tSZXRyYWN0ZWRSZXNwb25zZRI8CgdUcmlnZ2VyEhcucGFpci52MS5UcmlnZ2VyUmVxdWVzdBoYLnBhaXIudjEuVHJpZ2dlclJlc3BvbnNlEjMKBEJpbmQSFC5wYWlyLnYxLkJpbmRSZXF1ZXN0GhUucGFpci52MS5CaW5kUmVzcG9uc2USRQoKU2tpcFVwZGF0ZRIaLnBhaXIudjEuU2tpcFVwZGF0ZVJlcXVlc3QaGy5wYWlyLnYxLlNraXBVcGRhdGVSZXNwb25zZRJUCg9TZXRTZXNzaW9uU3RhdGUSHy5wYWlyLnYxLlNldFNlc3Npb25TdGF0ZVJlcXVlc3QaIC5wYWlyLnYxLlNldFNlc3Npb25TdGF0ZVJlc3BvbnNlEksKDExpc3RTZXNzaW9ucxIcLnBhaXIudjEuTGlzdFNlc3Npb25zUmVxdWVzdBodLnBhaXIudjEuTGlzdFNlc3Npb25zUmVzcG9uc2USMwoESG9vaxIULnBhaXIudjEuSG9va1JlcXVlc3QaFS5wYWlyLnYxLkhvb2tSZXNwb25zZRI/CghTaHV0ZG93bhIYLnBhaXIudjEuU2h1dGRvd25SZXF1ZXN0GhkucGFpci52MS5TaHV0ZG93blJlc3BvbnNlQjJaMGdpdGh1Yi5jb20vRm9vRmlzaGVzL3BhaXJ3aXNlL2dlbi9wYWlyL3YxO3BhaXJ2MWIGcHJvdG8z");
+  fileDesc("ChJwYWlyL3YxL3BhaXIucHJvdG8SB3BhaXIudjEiJgoKQXNzdW1wdGlvbhIKCgJpZBgBIAEoCRIMCgR0ZXh0GAIgASgJIkIKCkxheW91dE5vZGUSDQoFbGFiZWwYASABKAkSJQoIY2hpbGRyZW4YAiADKAsyEy5wYWlyLnYxLkxheW91dE5vZGUiWAoJQmxvY2tJdGVtEgoKAmlkGAEgASgJEg0KBXRpdGxlGAIgASgJEhAKCG1hcmtkb3duGAMgASgJEh4KBmJsb2NrcxgEIAMoCzIOLnBhaXIudjEuQmxvY2sisAEKBUJsb2NrEiAKBGtpbmQYASABKA4yEi5wYWlyLnYxLkJsb2NrS2luZBIQCghtYXJrZG93bhgCIAEoCRIMCgRjb2RlGAMgASgJEiMKBmxheW91dBgEIAMoCzITLnBhaXIudjEuTGF5b3V0Tm9kZRIKCgJpZBgFIAEoCRIhCgVpdGVtcxgGIAMoCzISLnBhaXIudjEuQmxvY2tJdGVtEhEKCWNvbmRpdGlvbhgHIAEoCSLqAQoHU2VjdGlvbhIKCgJpZBgBIAEoCRINCgV0aXRsZRgCIAEoCRIMCgRoYXNoGAMgASgJEhYKDmNvbmZpcm1lZF9oYXNoGAQgASgJEiYKBnN0YXR1cxgFIAEoDjIWLnBhaXIudjEuU2VjdGlvblN0YXR1cxIoCgthc3N1bXB0aW9ucxgGIAMoCzITLnBhaXIudjEuQXNzdW1wdGlvbhIQCghtYXJrZG93bhgHIAEoCRIeCgZibG9ja3MYCCADKAsyDi5wYWlyLnYxLkJsb2NrEgwKBHJlZnMYCSADKAkSDAoEbGluZRgKIAEoBSJ5CgpEaWFnbm9zdGljEiMKCHNldmVyaXR5GAEgASgOMhEucGFpci52MS5TZXZlcml0eRIMCgRwYXRoGAIgASgJEgwKBGxpbmUYAyABKAUSDAoEY29kZRgEIAEoCRIPCgdtZXNzYWdlGAUgASgJEgsKA2ZpeBgGIAEoCSK3AQoKRG9jU3VtbWFyeRIKCgJpZBgBIAEoCRIeCgRraW5kGAIgASgOMhAucGFpci52MS5Eb2NLaW5kEgwKBHBhdGgYAyABKAkSDQoFdGl0bGUYBCABKAkSFQoNc2VjdGlvbl9jb3VudBgFIAEoBRIVCg1wZW5kaW5nX2NvdW50GAYgASgFEhgKEGFzc3VtcHRpb25fY291bnQYByABKAUSGAoQd29ya2Fyb3VuZF9jb3VudBgIIAEoBSKYAgoDRG9jEgoKAmlkGAEgASgJEh4KBGtpbmQYAiABKA4yEC5wYWlyLnYxLkRvY0tpbmQSDAoEcGF0aBgDIAEoCRINCgV0aXRsZRgEIAEoCRIMCgRiYXNlGAUgASgJEg0KBXNjb3BlGAYgAygJEhkKEXByZWFtYmxlX21hcmtkb3duGAcgASgJEicKD3ByZWFtYmxlX2Jsb2NrcxgIIAMoCzIOLnBhaXIudjEuQmxvY2sSIgoIc2VjdGlvbnMYCSADKAsyEC5wYWlyLnYxLlNlY3Rpb24SDAoEcmVmcxgKIAMoCRIoCgtkaWFnbm9zdGljcxgLIAMoCzITLnBhaXIudjEuRGlhZ25vc3RpYxILCgNyYXcYDCABKAkiJwoHRG9jQmFzZRIOCgZkb2NfaWQYASABKAkSDAoEYmFzZRgCIAEoCSI1CgpTZXNzaW9uUmVmEgoKAmlkGAEgASgJEg4KBmNsaWVudBgCIAEoCRILCgNjd2QYAyABKAkihQEKB0Fza0NhcmQSDAoEYm9keRgBIAEoCRIeCgZibG9ja3MYAiADKAsyDi5wYWlyLnYxLkJsb2NrEg8KB3RhcmdldHMYAyADKAkSIwoHb3B0aW9ucxgEIAMoCzISLnBhaXIudjEuQmxvY2tJdGVtEhYKDmRlZmF1bHRfb3B0aW9uGAUgASgJIoIBCg1SZXZpZXdTZWN0aW9uEg4KBnRhcmdldBgBIAEoCRIPCgdjb250ZW50GAIgASgJEiYKBnN0YXR1cxgDIAEoDjIWLnBhaXIudjEuU2VjdGlvblN0YXR1cxIoCgthc3N1bXB0aW9ucxgEIAMoCzITLnBhaXIudjEuQXNzdW1wdGlvbiJYCgpSZXZpZXdTcGVjEg8KB21lc3NhZ2UYASABKAkSDwoHdGFyZ2V0cxgCIAMoCRIoCghzZWN0aW9ucxgDIAMoCzIWLnBhaXIudjEuUmV2aWV3U2VjdGlvbiJMCg1SZXZpZXdPdXRjb21lEg4KBnRhcmdldBgBIAEoCRIPCgdvdXRjb21lGAIgASgJEgwKBG5vdGUYAyABKAkSDAoEZGlmZhgEIAEoCSKjAQoGQW5zd2VyEgwKBHBpY2sYASABKAkSEgoKcGlja190aXRsZRgCIAEoCRIMCgRub3RlGAMgASgJEg0KBXJlcGx5GAQgASgJEg8KB2NvbW1lbnQYBSABKAkSKAoIc2VjdGlvbnMYBiADKAsyFi5wYWlyLnYxLlJldmlld091dGNvbWUSHwoFYmFzZXMYByADKAsyEC5wYWlyLnYxLkRvY0Jhc2UivAIKC0ludGVyYWN0aW9uEgoKAmlkGAEgASgJEiYKBGtpbmQYAiABKA4yGC5wYWlyLnYxLkludGVyYWN0aW9uS2luZBIoCgVzdGF0ZRgDIAEoDjIZLnBhaXIudjEuSW50ZXJhY3Rpb25TdGF0ZRIkCgdzZXNzaW9uGAQgASgLMhMucGFpci52MS5TZXNzaW9uUmVmEg4KBmJyYW5jaBgFIAEoCRINCgV0aXRsZRgGIAEoCRISCgpjcmVhdGVkX2F0GAcgASgDEhEKCWNsb3NlZF9hdBgIIAEoAxIdCgNhc2sYCSABKAsyEC5wYWlyLnYxLkFza0NhcmQSIwoGcmV2aWV3GAogASgLMhMucGFpci52MS5SZXZpZXdTcGVjEh8KBmFuc3dlchgLIAEoCzIPLnBhaXIudjEuQW5zd2VyIisKC1NlY3Rpb25Ob3RlEg4KBnRhcmdldBgBIAEoCRIMCgRub3RlGAIgASgJIg0KC1BpbmdSZXF1ZXN0InEKDFBpbmdSZXNwb25zZRIPCgd2ZXJzaW9uGAEgASgJEhMKC2ZpbmdlcnByaW50GAIgASgJEgwKBHJvb3QYAyABKAkSDgoGYnJhbmNoGAQgASgJEgsKA3BpZBgFIAEoBRIQCghsYXN0X3NlcRgGIAEoAyIPCg1TdGF0dXNSZXF1ZXN0Is8BCg5TdGF0dXNSZXNwb25zZRIMCgRyb290GAEgASgJEg4KBmJyYW5jaBgCIAEoCRIhCgRkb2NzGAMgAygLMhMucGFpci52MS5Eb2NTdW1tYXJ5EhUKDXBlbmRpbmdfY291bnQYBCABKAUSGAoQYXNzdW1wdGlvbl9jb3VudBgFIAEoBRIPCgd3YWl0aW5nGAYgASgFEhMKC2Vycm9yX2NvdW50GAcgASgFEhUKDXdhcm5pbmdfY291bnQYCCABKAUSDgoGdWlfdXJsGAkgASgJIjEKD0xpc3REb2NzUmVxdWVzdBIeCgRraW5kGAEgASgOMhAucGFpci52MS5Eb2NLaW5kIjUKEExpc3REb2NzUmVzcG9uc2USIQoEZG9jcxgBIAMoCzITLnBhaXIudjEuRG9jU3VtbWFyeSI7Cg1HZXREb2NSZXF1ZXN0EgoKAmlkGAEgASgJEh4KBGtpbmQYAiABKA4yEC5wYWlyLnYxLkRvY0tpbmQiKwoOR2V0RG9jUmVzcG9uc2USGQoDZG9jGAEgASgLMgwucGFpci52MS5Eb2MiHQoLU2hvd1JlcXVlc3QSDgoGdGFyZ2V0GAEgASgJIlwKDFNob3dSZXNwb25zZRIZCgNkb2MYASABKAsyDC5wYWlyLnYxLkRvYxISCgpzZWN0aW9uX2lkGAIgASgJEg8KB2NvbnRlbnQYAyABKAkSDAoEYmFzZRgEIAEoCSIeCg1Mb29rdXBSZXF1ZXN0Eg0KBXBhdGhzGAEgAygJIlAKDExvb2t1cFJlc3VsdBIMCgRwYXRoGAEgASgJEiEKBGRvY3MYAiADKAsyEy5wYWlyLnYxLkRvY1N1bW1hcnkSDwoHaWdub3JlZBgDIAEoCCI4Cg5Mb29rdXBSZXNwb25zZRImCgdyZXN1bHRzGAEgAygLMhUucGFpci52MS5Mb29rdXBSZXN1bHQiHgoMQ2hlY2tSZXF1ZXN0Eg4KBnN0cmljdBgBIAEoCCI5Cg1DaGVja1Jlc3BvbnNlEigKC2RpYWdub3N0aWNzGAEgAygLMhMucGFpci52MS5EaWFnbm9zdGljIiQKElNlY3Rpb25EaWZmUmVxdWVzdBIOCgZ0YXJnZXQYASABKAkiXAoTU2VjdGlvbkRpZmZSZXNwb25zZRIRCglhdmFpbGFibGUYASABKAgSEQoJY29uZmlybWVkGAIgASgJEg8KB2N1cnJlbnQYAyABKAkSDgoGcmVhc29uGAQgASgJIl4KDVVwZGF0ZVJlcXVlc3QSDgoGdGFyZ2V0GAEgASgJEg8KB2NvbnRlbnQYAiABKAkSDAoEYmFzZRgDIAEoCRIMCgRraW5kGAQgASgJEhAKCGJhc2VsaW5lGAUgASgIImwKDlVwZGF0ZVJlc3BvbnNlEg4KBmRvY19pZBgBIAEoCRIMCgRwYXRoGAIgASgJEgwKBGJhc2UYAyABKAkSDwoHY3JlYXRlZBgEIAEoCBIPCgdjaGFuZ2VkGAUgASgIEgwKBGRpZmYYBiABKAkiPAoLRWRpdFJlcXVlc3QSDgoGdGFyZ2V0GAEgASgJEg8KB2NvbnRlbnQYAiABKAkSDAoEYmFzZRgDIAEoCSIsCgxFZGl0UmVzcG9uc2USDgoGZG9jX2lkGAEgASgJEgwKBGJhc2UYAiABKAkiIAoOQ29uZmlybVJlcXVlc3QSDgoGdGFyZ2V0GAEgASgJIkEKD0NvbmZpcm1SZXNwb25zZRIOCgZkb2NfaWQYASABKAkSEAoIc2VjdGlvbnMYAiADKAkSDAoEYmFzZRgDIAEoCSJ4CgpBc2tSZXF1ZXN0EiQKB3Nlc3Npb24YASABKAsyEy5wYWlyLnYxLlNlc3Npb25SZWYSDQoFdGl0bGUYAiABKAkSDAoEYm9keRgDIAEoCRIPCgd0YXJnZXRzGAQgAygJEhYKDmRlZmF1bHRfb3B0aW9uGAUgASgJIjQKC0Fza1Jlc3BvbnNlEiUKB3JlcXVlc3QYASABKAsyFC5wYWlyLnYxLkludGVyYWN0aW9uImYKDVJldmlld1JlcXVlc3QSJAoHc2Vzc2lvbhgBIAEoCzITLnBhaXIudjEuU2Vzc2lvblJlZhINCgV0aXRsZRgCIAEoCRIPCgdtZXNzYWdlGAMgASgJEg8KB3RhcmdldHMYBCADKAkiNwoOUmV2aWV3UmVzcG9uc2USJQoHcmVxdWVzdBgBIAEoCzIULnBhaXIudjEuSW50ZXJhY3Rpb24iTQoLV2FpdFJlcXVlc3QSCgoCaWQYASABKAkSFAoMdGltZW91dF9zZWNzGAIgASgFEhwKFGNhbmNlbF9vbl9kaXNjb25uZWN0GAMgASgIIjUKDFdhaXRSZXNwb25zZRIlCgdyZXF1ZXN0GAEgASgLMhQucGFpci52MS5JbnRlcmFjdGlvbiKjAQoOUmVzcG9uZFJlcXVlc3QSCgoCaWQYASABKAkSDAoEcGljaxgCIAEoCRIMCgRub3RlGAMgASgJEg0KBXJlcGx5GAQgASgJEgwKBHNraXAYBSABKAgSDgoGY2FuY2VsGAYgASgIEg8KB2NvbW1lbnQYByABKAkSKwoNc2VjdGlvbl9ub3RlcxgIIAMoCzIULnBhaXIudjEuU2VjdGlvbk5vdGUiOAoPUmVzcG9uZFJlc3BvbnNlEiUKB3JlcXVlc3QYASABKAsyFC5wYWlyLnYxLkludGVyYWN0aW9uIi0KE0xpc3RSZXF1ZXN0c1JlcXVlc3QSFgoOaW5jbHVkZV9jbG9zZWQYASABKAgiPgoUTGlzdFJlcXVlc3RzUmVzcG9uc2USJgoIcmVxdWVzdHMYASADKAsyFC5wYWlyLnYxLkludGVyYWN0aW9uIi0KC0hvb2tSZXF1ZXN0Eg0KBWV2ZW50GAEgASgJEg8KB3BheWxvYWQYAiABKAwiHgoMSG9va1Jlc3BvbnNlEg4KBm91dHB1dBgBIAEoDCIRCg9TaHV0ZG93blJlcXVlc3QiEgoQU2h1dGRvd25SZXNwb25zZSJLCgVFdmVudBILCgNzZXEYASABKAMSDAoEdHlwZRgCIAEoCRIKCgJhdBgDIAEoAxIOCgZicmFuY2gYBCABKAkSCwoDaWRzGAUgAygJKksKB0RvY0tpbmQSGAoURE9DX0tJTkRfVU5TUEVDSUZJRUQQABITCg9ET0NfS0lORF9NT0RVTEUQARIRCg1ET0NfS0lORF9GTE9XEAIqaQoNU2VjdGlvblN0YXR1cxIeChpTRUNUSU9OX1NUQVRVU19VTlNQRUNJRklFRBAAEhoKFlNFQ1RJT05fU1RBVFVTX1BFTkRJTkcQARIcChhTRUNUSU9OX1NUQVRVU19DT05GSVJNRUQQAiq8AQoJQmxvY2tLaW5kEhoKFkJMT0NLX0tJTkRfVU5TUEVDSUZJRUQQABIXChNCTE9DS19LSU5EX01BUktET1dOEAESFgoSQkxPQ0tfS0lORF9NRVJNQUlEEAISFQoRQkxPQ0tfS0lORF9MQVlPVVQQAxIWChJCTE9DS19LSU5EX0NPTVBBUkUQBBIYChRCTE9DS19LSU5EX1NDRU5BUklPUxAFEhkKFUJMT0NLX0tJTkRfV09SS0FST1VORBAGKk4KCFNldmVyaXR5EhgKFFNFVkVSSVRZX1VOU1BFQ0lGSUVEEAASEgoOU0VWRVJJVFlfRVJST1IQARIUChBTRVZFUklUWV9XQVJOSU5HEAIqagoPSW50ZXJhY3Rpb25LaW5kEiAKHElOVEVSQUNUSU9OX0tJTkRfVU5TUEVDSUZJRUQQABIYChRJTlRFUkFDVElPTl9LSU5EX0FTSxABEhsKF0lOVEVSQUNUSU9OX0tJTkRfUkVWSUVXEAIqtAEKEEludGVyYWN0aW9uU3RhdGUSIQodSU5URVJBQ1RJT05fU1RBVEVfVU5TUEVDSUZJRUQQABIdChlJTlRFUkFDVElPTl9TVEFURV9QRU5ESU5HEAESHgoaSU5URVJBQ1RJT05fU1RBVEVfQU5TV0VSRUQQAhIdChlJTlRFUkFDVElPTl9TVEFURV9TS0lQUEVEEAMSHwobSU5URVJBQ1RJT05fU1RBVEVfQ0FOQ0VMTEVEEAQyvAgKC1BhaXJTZXJ2aWNlEjMKBFBpbmcSFC5wYWlyLnYxLlBpbmdSZXF1ZXN0GhUucGFpci52MS5QaW5nUmVzcG9uc2USOQoGU3RhdHVzEhYucGFpci52MS5TdGF0dXNSZXF1ZXN0GhcucGFpci52MS5TdGF0dXNSZXNwb25zZRI/CghMaXN0RG9jcxIYLnBhaXIudjEuTGlzdERvY3NSZXF1ZXN0GhkucGFpci52MS5MaXN0RG9jc1Jlc3BvbnNlEjkKBkdldERvYxIWLnBhaXIudjEuR2V0RG9jUmVxdWVzdBoXLnBhaXIudjEuR2V0RG9jUmVzcG9uc2USMwoEU2hvdxIULnBhaXIudjEuU2hvd1JlcXVlc3QaFS5wYWlyLnYxLlNob3dSZXNwb25zZRI5CgZMb29rdXASFi5wYWlyLnYxLkxvb2t1cFJlcXVlc3QaFy5wYWlyLnYxLkxvb2t1cFJlc3BvbnNlEjYKBUNoZWNrEhUucGFpci52MS5DaGVja1JlcXVlc3QaFi5wYWlyLnYxLkNoZWNrUmVzcG9uc2USSAoLU2VjdGlvbkRpZmYSGy5wYWlyLnYxLlNlY3Rpb25EaWZmUmVxdWVzdBocLnBhaXIudjEuU2VjdGlvbkRpZmZSZXNwb25zZRI5CgZVcGRhdGUSFi5wYWlyLnYxLlVwZGF0ZVJlcXVlc3QaFy5wYWlyLnYxLlVwZGF0ZVJlc3BvbnNlEjMKBEVkaXQSFC5wYWlyLnYxLkVkaXRSZXF1ZXN0GhUucGFpci52MS5FZGl0UmVzcG9uc2USPAoHQ29uZmlybRIXLnBhaXIudjEuQ29uZmlybVJlcXVlc3QaGC5wYWlyLnYxLkNvbmZpcm1SZXNwb25zZRIwCgNBc2sSEy5wYWlyLnYxLkFza1JlcXVlc3QaFC5wYWlyLnYxLkFza1Jlc3BvbnNlEjkKBlJldmlldxIWLnBhaXIudjEuUmV2aWV3UmVxdWVzdBoXLnBhaXIudjEuUmV2aWV3UmVzcG9uc2USMwoEV2FpdBIULnBhaXIudjEuV2FpdFJlcXVlc3QaFS5wYWlyLnYxLldhaXRSZXNwb25zZRI8CgdSZXNwb25kEhcucGFpci52MS5SZXNwb25kUmVxdWVzdBoYLnBhaXIudjEuUmVzcG9uZFJlc3BvbnNlEksKDExpc3RSZXF1ZXN0cxIcLnBhaXIudjEuTGlzdFJlcXVlc3RzUmVxdWVzdBodLnBhaXIudjEuTGlzdFJlcXVlc3RzUmVzcG9uc2USMwoESG9vaxIULnBhaXIudjEuSG9va1JlcXVlc3QaFS5wYWlyLnYxLkhvb2tSZXNwb25zZRI/CghTaHV0ZG93bhIYLnBhaXIudjEuU2h1dGRvd25SZXF1ZXN0GhkucGFpci52MS5TaHV0ZG93blJlc3BvbnNlQjJaMGdpdGh1Yi5jb20vRm9vRmlzaGVzL3BhaXJ3aXNlL2dlbi9wYWlyL3YxO3BhaXJ2MWIGcHJvdG8z");
 
 /**
  * @generated from message pair.v1.Assumption
@@ -184,31 +184,26 @@ export type Section = Message<"pair.v1.Section"> & {
   assumptions: Assumption[];
 
   /**
-   * @generated from field: repeated pair.v1.Assumption retracted = 7;
-   */
-  retracted: Assumption[];
-
-  /**
    * 不含标题行的正文.
    *
-   * @generated from field: string markdown = 8;
+   * @generated from field: string markdown = 7;
    */
   markdown: string;
 
   /**
-   * @generated from field: repeated pair.v1.Block blocks = 9;
+   * @generated from field: repeated pair.v1.Block blocks = 8;
    */
   blocks: Block[];
 
   /**
    * 正文中的 @doc#sec 引用.
    *
-   * @generated from field: repeated string refs = 10;
+   * @generated from field: repeated string refs = 9;
    */
   refs: string[];
 
   /**
-   * @generated from field: int32 line = 11;
+   * @generated from field: int32 line = 10;
    */
   line: number;
 };
@@ -294,27 +289,19 @@ export type DocSummary = Message<"pair.v1.DocSummary"> & {
   sectionCount: number;
 
   /**
-   * @generated from field: int32 unconfirmed_count = 6;
+   * 待核对区块数.
+   *
+   * @generated from field: int32 pending_count = 6;
    */
-  unconfirmedCount: number;
+  pendingCount: number;
 
   /**
-   * @generated from field: int32 changed_count = 7;
-   */
-  changedCount: number;
-
-  /**
-   * @generated from field: int32 assumption_count = 8;
+   * @generated from field: int32 assumption_count = 7;
    */
   assumptionCount: number;
 
   /**
-   * @generated from field: int32 retracted_count = 9;
-   */
-  retractedCount: number;
-
-  /**
-   * @generated from field: int32 workaround_count = 10;
+   * @generated from field: int32 workaround_count = 8;
    */
   workaroundCount: number;
 };
@@ -325,71 +312,6 @@ export type DocSummary = Message<"pair.v1.DocSummary"> & {
  */
 export const DocSummarySchema: GenMessage<DocSummary> = /*@__PURE__*/
   messageDesc(file_pair_v1_pair, 6);
-
-/**
- * TargetProgress 是待确认问题某个 target 的闭环进度.
- *
- * @generated from message pair.v1.TargetProgress
- */
-export type TargetProgress = Message<"pair.v1.TargetProgress"> & {
-  /**
-   * @generated from field: string target = 1;
-   */
-  target: string;
-
-  /**
-   * pending | updated | no_change
-   *
-   * @generated from field: string status = 2;
-   */
-  status: string;
-
-  /**
-   * @generated from field: string reason = 3;
-   */
-  reason: string;
-};
-
-/**
- * Describes the message pair.v1.TargetProgress.
- * Use `create(TargetProgressSchema)` to create a new message.
- */
-export const TargetProgressSchema: GenMessage<TargetProgress> = /*@__PURE__*/
-  messageDesc(file_pair_v1_pair, 7);
-
-/**
- * @generated from message pair.v1.Decision
- */
-export type Decision = Message<"pair.v1.Decision"> & {
-  /**
-   * @generated from field: repeated string targets = 1;
-   */
-  targets: string[];
-
-  /**
-   * @generated from field: string default_option = 2;
-   */
-  defaultOption: string;
-
-  /**
-   * 首个 pw:compare 容器的方案.
-   *
-   * @generated from field: repeated pair.v1.BlockItem options = 3;
-   */
-  options: BlockItem[];
-
-  /**
-   * @generated from field: repeated pair.v1.TargetProgress progress = 4;
-   */
-  progress: TargetProgress[];
-};
-
-/**
- * Describes the message pair.v1.Decision.
- * Use `create(DecisionSchema)` to create a new message.
- */
-export const DecisionSchema: GenMessage<Decision> = /*@__PURE__*/
-  messageDesc(file_pair_v1_pair, 8);
 
 /**
  * @generated from message pair.v1.Doc
@@ -450,17 +372,12 @@ export type Doc = Message<"pair.v1.Doc"> & {
   refs: string[];
 
   /**
-   * @generated from field: pair.v1.Decision decision = 11;
-   */
-  decision?: Decision | undefined;
-
-  /**
-   * @generated from field: repeated pair.v1.Diagnostic diagnostics = 12;
+   * @generated from field: repeated pair.v1.Diagnostic diagnostics = 11;
    */
   diagnostics: Diagnostic[];
 
   /**
-   * @generated from field: string raw = 13;
+   * @generated from field: string raw = 12;
    */
   raw: string;
 };
@@ -470,119 +387,366 @@ export type Doc = Message<"pair.v1.Doc"> & {
  * Use `create(DocSchema)` to create a new message.
  */
 export const DocSchema: GenMessage<Doc> = /*@__PURE__*/
+  messageDesc(file_pair_v1_pair, 7);
+
+/**
+ * DocBase 是某个文档的整文件 base 哈希.
+ *
+ * @generated from message pair.v1.DocBase
+ */
+export type DocBase = Message<"pair.v1.DocBase"> & {
+  /**
+   * @generated from field: string doc_id = 1;
+   */
+  docId: string;
+
+  /**
+   * @generated from field: string base = 2;
+   */
+  base: string;
+};
+
+/**
+ * Describes the message pair.v1.DocBase.
+ * Use `create(DocBaseSchema)` to create a new message.
+ */
+export const DocBaseSchema: GenMessage<DocBase> = /*@__PURE__*/
+  messageDesc(file_pair_v1_pair, 8);
+
+/**
+ * SessionRef 是发起请求的宿主会话, 只是请求上的标签.
+ *
+ * @generated from message pair.v1.SessionRef
+ */
+export type SessionRef = Message<"pair.v1.SessionRef"> & {
+  /**
+   * @generated from field: string id = 1;
+   */
+  id: string;
+
+  /**
+   * 宿主名, MCP 取 initialize 的 clientInfo.name, CLI 为 cli.
+   *
+   * @generated from field: string client = 2;
+   */
+  client: string;
+
+  /**
+   * @generated from field: string cwd = 3;
+   */
+  cwd: string;
+};
+
+/**
+ * Describes the message pair.v1.SessionRef.
+ * Use `create(SessionRefSchema)` to create a new message.
+ */
+export const SessionRefSchema: GenMessage<SessionRef> = /*@__PURE__*/
   messageDesc(file_pair_v1_pair, 9);
 
 /**
- * @generated from message pair.v1.Feedback
+ * AskCard 是决策卡片.
+ *
+ * @generated from message pair.v1.AskCard
  */
-export type Feedback = Message<"pair.v1.Feedback"> & {
+export type AskCard = Message<"pair.v1.AskCard"> & {
   /**
-   * decision ID 或 fb-<n>.
+   * @generated from field: string body = 1;
+   */
+  body: string;
+
+  /**
+   * body 按预设组件切分后的结果.
+   *
+   * @generated from field: repeated pair.v1.Block blocks = 2;
+   */
+  blocks: Block[];
+
+  /**
+   * @generated from field: repeated string targets = 3;
+   */
+  targets: string[];
+
+  /**
+   * 首个 pw:compare 容器的方案.
+   *
+   * @generated from field: repeated pair.v1.BlockItem options = 4;
+   */
+  options: BlockItem[];
+
+  /**
+   * @generated from field: string default_option = 5;
+   */
+  defaultOption: string;
+};
+
+/**
+ * Describes the message pair.v1.AskCard.
+ * Use `create(AskCardSchema)` to create a new message.
+ */
+export const AskCardSchema: GenMessage<AskCard> = /*@__PURE__*/
+  messageDesc(file_pair_v1_pair, 10);
+
+/**
+ * ReviewSection 是过目起点时的区块快照.
+ *
+ * @generated from message pair.v1.ReviewSection
+ */
+export type ReviewSection = Message<"pair.v1.ReviewSection"> & {
+  /**
+   * doc#sec
+   *
+   * @generated from field: string target = 1;
+   */
+  target: string;
+
+  /**
+   * 含标题行的区块原文.
+   *
+   * @generated from field: string content = 2;
+   */
+  content: string;
+
+  /**
+   * @generated from field: pair.v1.SectionStatus status = 3;
+   */
+  status: SectionStatus;
+
+  /**
+   * @generated from field: repeated pair.v1.Assumption assumptions = 4;
+   */
+  assumptions: Assumption[];
+};
+
+/**
+ * Describes the message pair.v1.ReviewSection.
+ * Use `create(ReviewSectionSchema)` to create a new message.
+ */
+export const ReviewSectionSchema: GenMessage<ReviewSection> = /*@__PURE__*/
+  messageDesc(file_pair_v1_pair, 11);
+
+/**
+ * @generated from message pair.v1.ReviewSpec
+ */
+export type ReviewSpec = Message<"pair.v1.ReviewSpec"> & {
+  /**
+   * @generated from field: string message = 1;
+   */
+  message: string;
+
+  /**
+   * @generated from field: repeated string targets = 2;
+   */
+  targets: string[];
+
+  /**
+   * @generated from field: repeated pair.v1.ReviewSection sections = 3;
+   */
+  sections: ReviewSection[];
+};
+
+/**
+ * Describes the message pair.v1.ReviewSpec.
+ * Use `create(ReviewSpecSchema)` to create a new message.
+ */
+export const ReviewSpecSchema: GenMessage<ReviewSpec> = /*@__PURE__*/
+  messageDesc(file_pair_v1_pair, 12);
+
+/**
+ * ReviewOutcome 是过目结束时单个区块的判定.
+ *
+ * @generated from message pair.v1.ReviewOutcome
+ */
+export type ReviewOutcome = Message<"pair.v1.ReviewOutcome"> & {
+  /**
+   * doc#sec
+   *
+   * @generated from field: string target = 1;
+   */
+  target: string;
+
+  /**
+   * confirmed | edited | noted | untouched
+   *
+   * @generated from field: string outcome = 2;
+   */
+  outcome: string;
+
+  /**
+   * @generated from field: string note = 3;
+   */
+  note: string;
+
+  /**
+   * 相对过目起点的统一格式差异, 区块未被编辑时为空.
+   *
+   * @generated from field: string diff = 4;
+   */
+  diff: string;
+};
+
+/**
+ * Describes the message pair.v1.ReviewOutcome.
+ * Use `create(ReviewOutcomeSchema)` to create a new message.
+ */
+export const ReviewOutcomeSchema: GenMessage<ReviewOutcome> = /*@__PURE__*/
+  messageDesc(file_pair_v1_pair, 13);
+
+/**
+ * @generated from message pair.v1.Answer
+ */
+export type Answer = Message<"pair.v1.Answer"> & {
+  /**
+   * ask: 所选方案及其标题.
+   *
+   * @generated from field: string pick = 1;
+   */
+  pick: string;
+
+  /**
+   * @generated from field: string pick_title = 2;
+   */
+  pickTitle: string;
+
+  /**
+   * ask: 选方案时附的备注.
+   *
+   * @generated from field: string note = 3;
+   */
+  note: string;
+
+  /**
+   * ask: 自定义回复.
+   *
+   * @generated from field: string reply = 4;
+   */
+  reply: string;
+
+  /**
+   * review: 总体意见.
+   *
+   * @generated from field: string comment = 5;
+   */
+  comment: string;
+
+  /**
+   * @generated from field: repeated pair.v1.ReviewOutcome sections = 6;
+   */
+  sections: ReviewOutcome[];
+
+  /**
+   * review: 回应时各文档的最新 base.
+   *
+   * @generated from field: repeated pair.v1.DocBase bases = 7;
+   */
+  bases: DocBase[];
+};
+
+/**
+ * Describes the message pair.v1.Answer.
+ * Use `create(AnswerSchema)` to create a new message.
+ */
+export const AnswerSchema: GenMessage<Answer> = /*@__PURE__*/
+  messageDesc(file_pair_v1_pair, 14);
+
+/**
+ * Interaction 是一次 ask 或 review 阻塞请求.
+ *
+ * @generated from message pair.v1.Interaction
+ */
+export type Interaction = Message<"pair.v1.Interaction"> & {
+  /**
+   * r-<n>
    *
    * @generated from field: string id = 1;
    */
   id: string;
 
   /**
-   * @generated from field: pair.v1.FeedbackKind kind = 2;
+   * @generated from field: pair.v1.InteractionKind kind = 2;
    */
-  kind: FeedbackKind;
+  kind: InteractionKind;
 
   /**
-   * @generated from field: pair.v1.FeedbackState state = 3;
+   * @generated from field: pair.v1.InteractionState state = 3;
    */
-  state: FeedbackState;
+  state: InteractionState;
 
   /**
-   * @generated from field: string branch = 4;
+   * @generated from field: pair.v1.SessionRef session = 4;
+   */
+  session?: SessionRef | undefined;
+
+  /**
+   * 发起时的分支.
+   *
+   * @generated from field: string branch = 5;
    */
   branch: string;
 
   /**
-   * DECISION: 所选方案及其标题.
-   *
-   * @generated from field: string pick = 5;
+   * @generated from field: string title = 6;
    */
-  pick: string;
+  title: string;
 
   /**
-   * @generated from field: string pick_title = 6;
-   */
-  pickTitle: string;
-
-  /**
-   * 附带的说明.
-   *
-   * @generated from field: string note = 7;
-   */
-  note: string;
-
-  /**
-   * NOTE: 目标区块 doc#sec 与可选的假设.
-   *
-   * @generated from field: string target = 8;
-   */
-  target: string;
-
-  /**
-   * @generated from field: string assumption_id = 9;
-   */
-  assumptionId: string;
-
-  /**
-   * @generated from field: string assumption_text = 10;
-   */
-  assumptionText: string;
-
-  /**
-   * DECISION: 受影响目标与闭环进度.
-   *
-   * @generated from field: repeated string targets = 11;
-   */
-  targets: string[];
-
-  /**
-   * @generated from field: repeated pair.v1.TargetProgress progress = 12;
-   */
-  progress: TargetProgress[];
-
-  /**
-   * @generated from field: bool steer = 13;
-   */
-  steer: boolean;
-
-  /**
-   * @generated from field: string drained_by = 14;
-   */
-  drainedBy: string;
-
-  /**
-   * @generated from field: int64 created_at = 15;
+   * @generated from field: int64 created_at = 7;
    */
   createdAt: bigint;
 
   /**
-   * @generated from field: int64 triggered_at = 16;
+   * @generated from field: int64 closed_at = 8;
    */
-  triggeredAt: bigint;
+  closedAt: bigint;
 
   /**
-   * @generated from field: int64 drained_at = 17;
+   * @generated from field: pair.v1.AskCard ask = 9;
    */
-  drainedAt: bigint;
+  ask?: AskCard | undefined;
 
   /**
-   * @generated from field: int64 resolved_at = 18;
+   * @generated from field: pair.v1.ReviewSpec review = 10;
    */
-  resolvedAt: bigint;
+  review?: ReviewSpec | undefined;
+
+  /**
+   * @generated from field: pair.v1.Answer answer = 11;
+   */
+  answer?: Answer | undefined;
 };
 
 /**
- * Describes the message pair.v1.Feedback.
- * Use `create(FeedbackSchema)` to create a new message.
+ * Describes the message pair.v1.Interaction.
+ * Use `create(InteractionSchema)` to create a new message.
  */
-export const FeedbackSchema: GenMessage<Feedback> = /*@__PURE__*/
-  messageDesc(file_pair_v1_pair, 10);
+export const InteractionSchema: GenMessage<Interaction> = /*@__PURE__*/
+  messageDesc(file_pair_v1_pair, 15);
+
+/**
+ * SectionNote 是过目时对单个区块的意见.
+ *
+ * @generated from message pair.v1.SectionNote
+ */
+export type SectionNote = Message<"pair.v1.SectionNote"> & {
+  /**
+   * doc#sec
+   *
+   * @generated from field: string target = 1;
+   */
+  target: string;
+
+  /**
+   * @generated from field: string note = 2;
+   */
+  note: string;
+};
+
+/**
+ * Describes the message pair.v1.SectionNote.
+ * Use `create(SectionNoteSchema)` to create a new message.
+ */
+export const SectionNoteSchema: GenMessage<SectionNote> = /*@__PURE__*/
+  messageDesc(file_pair_v1_pair, 16);
 
 /**
  * @generated from message pair.v1.PingRequest
@@ -595,7 +759,7 @@ export type PingRequest = Message<"pair.v1.PingRequest"> & {
  * Use `create(PingRequestSchema)` to create a new message.
  */
 export const PingRequestSchema: GenMessage<PingRequest> = /*@__PURE__*/
-  messageDesc(file_pair_v1_pair, 11);
+  messageDesc(file_pair_v1_pair, 17);
 
 /**
  * @generated from message pair.v1.PingResponse
@@ -639,7 +803,7 @@ export type PingResponse = Message<"pair.v1.PingResponse"> & {
  * Use `create(PingResponseSchema)` to create a new message.
  */
 export const PingResponseSchema: GenMessage<PingResponse> = /*@__PURE__*/
-  messageDesc(file_pair_v1_pair, 12);
+  messageDesc(file_pair_v1_pair, 18);
 
 /**
  * @generated from message pair.v1.StatusRequest
@@ -652,7 +816,7 @@ export type StatusRequest = Message<"pair.v1.StatusRequest"> & {
  * Use `create(StatusRequestSchema)` to create a new message.
  */
 export const StatusRequestSchema: GenMessage<StatusRequest> = /*@__PURE__*/
-  messageDesc(file_pair_v1_pair, 13);
+  messageDesc(file_pair_v1_pair, 19);
 
 /**
  * @generated from message pair.v1.StatusResponse
@@ -674,19 +838,21 @@ export type StatusResponse = Message<"pair.v1.StatusResponse"> & {
   docs: DocSummary[];
 
   /**
-   * @generated from field: int32 staged = 4;
+   * @generated from field: int32 pending_count = 4;
    */
-  staged: number;
+  pendingCount: number;
 
   /**
-   * @generated from field: int32 triggered = 5;
+   * @generated from field: int32 assumption_count = 5;
    */
-  triggered: number;
+  assumptionCount: number;
 
   /**
-   * @generated from field: int32 drained = 6;
+   * 等待回应的阻塞请求数.
+   *
+   * @generated from field: int32 waiting = 6;
    */
-  drained: number;
+  waiting: number;
 
   /**
    * @generated from field: int32 error_count = 7;
@@ -709,7 +875,7 @@ export type StatusResponse = Message<"pair.v1.StatusResponse"> & {
  * Use `create(StatusResponseSchema)` to create a new message.
  */
 export const StatusResponseSchema: GenMessage<StatusResponse> = /*@__PURE__*/
-  messageDesc(file_pair_v1_pair, 14);
+  messageDesc(file_pair_v1_pair, 20);
 
 /**
  * @generated from message pair.v1.ListDocsRequest
@@ -726,7 +892,7 @@ export type ListDocsRequest = Message<"pair.v1.ListDocsRequest"> & {
  * Use `create(ListDocsRequestSchema)` to create a new message.
  */
 export const ListDocsRequestSchema: GenMessage<ListDocsRequest> = /*@__PURE__*/
-  messageDesc(file_pair_v1_pair, 15);
+  messageDesc(file_pair_v1_pair, 21);
 
 /**
  * @generated from message pair.v1.ListDocsResponse
@@ -743,7 +909,7 @@ export type ListDocsResponse = Message<"pair.v1.ListDocsResponse"> & {
  * Use `create(ListDocsResponseSchema)` to create a new message.
  */
 export const ListDocsResponseSchema: GenMessage<ListDocsResponse> = /*@__PURE__*/
-  messageDesc(file_pair_v1_pair, 16);
+  messageDesc(file_pair_v1_pair, 22);
 
 /**
  * @generated from message pair.v1.GetDocRequest
@@ -765,7 +931,7 @@ export type GetDocRequest = Message<"pair.v1.GetDocRequest"> & {
  * Use `create(GetDocRequestSchema)` to create a new message.
  */
 export const GetDocRequestSchema: GenMessage<GetDocRequest> = /*@__PURE__*/
-  messageDesc(file_pair_v1_pair, 17);
+  messageDesc(file_pair_v1_pair, 23);
 
 /**
  * @generated from message pair.v1.GetDocResponse
@@ -782,23 +948,18 @@ export type GetDocResponse = Message<"pair.v1.GetDocResponse"> & {
  * Use `create(GetDocResponseSchema)` to create a new message.
  */
 export const GetDocResponseSchema: GenMessage<GetDocResponse> = /*@__PURE__*/
-  messageDesc(file_pair_v1_pair, 18);
+  messageDesc(file_pair_v1_pair, 24);
 
 /**
  * @generated from message pair.v1.ShowRequest
  */
 export type ShowRequest = Message<"pair.v1.ShowRequest"> & {
   /**
-   * doc 或 doc#sec, 也可以是 decision ID.
+   * doc 或 doc#sec.
    *
    * @generated from field: string target = 1;
    */
   target: string;
-
-  /**
-   * @generated from field: string session_id = 2;
-   */
-  sessionId: string;
 };
 
 /**
@@ -806,7 +967,7 @@ export type ShowRequest = Message<"pair.v1.ShowRequest"> & {
  * Use `create(ShowRequestSchema)` to create a new message.
  */
 export const ShowRequestSchema: GenMessage<ShowRequest> = /*@__PURE__*/
-  messageDesc(file_pair_v1_pair, 19);
+  messageDesc(file_pair_v1_pair, 25);
 
 /**
  * @generated from message pair.v1.ShowResponse
@@ -840,7 +1001,7 @@ export type ShowResponse = Message<"pair.v1.ShowResponse"> & {
  * Use `create(ShowResponseSchema)` to create a new message.
  */
 export const ShowResponseSchema: GenMessage<ShowResponse> = /*@__PURE__*/
-  messageDesc(file_pair_v1_pair, 20);
+  messageDesc(file_pair_v1_pair, 26);
 
 /**
  * @generated from message pair.v1.LookupRequest
@@ -857,7 +1018,7 @@ export type LookupRequest = Message<"pair.v1.LookupRequest"> & {
  * Use `create(LookupRequestSchema)` to create a new message.
  */
 export const LookupRequestSchema: GenMessage<LookupRequest> = /*@__PURE__*/
-  messageDesc(file_pair_v1_pair, 21);
+  messageDesc(file_pair_v1_pair, 27);
 
 /**
  * @generated from message pair.v1.LookupResult
@@ -884,7 +1045,7 @@ export type LookupResult = Message<"pair.v1.LookupResult"> & {
  * Use `create(LookupResultSchema)` to create a new message.
  */
 export const LookupResultSchema: GenMessage<LookupResult> = /*@__PURE__*/
-  messageDesc(file_pair_v1_pair, 22);
+  messageDesc(file_pair_v1_pair, 28);
 
 /**
  * @generated from message pair.v1.LookupResponse
@@ -901,7 +1062,7 @@ export type LookupResponse = Message<"pair.v1.LookupResponse"> & {
  * Use `create(LookupResponseSchema)` to create a new message.
  */
 export const LookupResponseSchema: GenMessage<LookupResponse> = /*@__PURE__*/
-  messageDesc(file_pair_v1_pair, 23);
+  messageDesc(file_pair_v1_pair, 29);
 
 /**
  * @generated from message pair.v1.CheckRequest
@@ -918,7 +1079,7 @@ export type CheckRequest = Message<"pair.v1.CheckRequest"> & {
  * Use `create(CheckRequestSchema)` to create a new message.
  */
 export const CheckRequestSchema: GenMessage<CheckRequest> = /*@__PURE__*/
-  messageDesc(file_pair_v1_pair, 24);
+  messageDesc(file_pair_v1_pair, 30);
 
 /**
  * @generated from message pair.v1.CheckResponse
@@ -935,7 +1096,7 @@ export type CheckResponse = Message<"pair.v1.CheckResponse"> & {
  * Use `create(CheckResponseSchema)` to create a new message.
  */
 export const CheckResponseSchema: GenMessage<CheckResponse> = /*@__PURE__*/
-  messageDesc(file_pair_v1_pair, 25);
+  messageDesc(file_pair_v1_pair, 31);
 
 /**
  * @generated from message pair.v1.SectionDiffRequest
@@ -954,7 +1115,7 @@ export type SectionDiffRequest = Message<"pair.v1.SectionDiffRequest"> & {
  * Use `create(SectionDiffRequestSchema)` to create a new message.
  */
 export const SectionDiffRequestSchema: GenMessage<SectionDiffRequest> = /*@__PURE__*/
-  messageDesc(file_pair_v1_pair, 26);
+  messageDesc(file_pair_v1_pair, 32);
 
 /**
  * @generated from message pair.v1.SectionDiffResponse
@@ -986,7 +1147,7 @@ export type SectionDiffResponse = Message<"pair.v1.SectionDiffResponse"> & {
  * Use `create(SectionDiffResponseSchema)` to create a new message.
  */
 export const SectionDiffResponseSchema: GenMessage<SectionDiffResponse> = /*@__PURE__*/
-  messageDesc(file_pair_v1_pair, 27);
+  messageDesc(file_pair_v1_pair, 33);
 
 /**
  * @generated from message pair.v1.UpdateRequest
@@ -1010,28 +1171,18 @@ export type UpdateRequest = Message<"pair.v1.UpdateRequest"> & {
   base: string;
 
   /**
-   * @generated from field: repeated string resolves = 4;
-   */
-  resolves: string[];
-
-  /**
-   * 非空时为 --no-change 结案, 不写正文.
-   *
-   * @generated from field: string no_change = 5;
-   */
-  noChange: string;
-
-  /**
    * module | flow, 仅新建时生效.
    *
-   * @generated from field: string kind = 6;
+   * @generated from field: string kind = 4;
    */
   kind: string;
 
   /**
-   * @generated from field: string session_id = 7;
+   * 为本次新增的区块写入 confirmed_hash.
+   *
+   * @generated from field: bool baseline = 5;
    */
-  sessionId: string;
+  baseline: boolean;
 };
 
 /**
@@ -1039,7 +1190,7 @@ export type UpdateRequest = Message<"pair.v1.UpdateRequest"> & {
  * Use `create(UpdateRequestSchema)` to create a new message.
  */
 export const UpdateRequestSchema: GenMessage<UpdateRequest> = /*@__PURE__*/
-  messageDesc(file_pair_v1_pair, 28);
+  messageDesc(file_pair_v1_pair, 34);
 
 /**
  * @generated from message pair.v1.UpdateResponse
@@ -1074,31 +1225,6 @@ export type UpdateResponse = Message<"pair.v1.UpdateResponse"> & {
    * @generated from field: string diff = 6;
    */
   diff: string;
-
-  /**
-   * @generated from field: repeated string resolved = 7;
-   */
-  resolved: string[];
-
-  /**
-   * @generated from field: repeated string deleted_decisions = 8;
-   */
-  deletedDecisions: string[];
-
-  /**
-   * @generated from field: repeated string removed_assumptions = 9;
-   */
-  removedAssumptions: string[];
-
-  /**
-   * @generated from field: repeated pair.v1.Assumption retracted = 10;
-   */
-  retracted: Assumption[];
-
-  /**
-   * @generated from field: repeated pair.v1.Feedback open_decisions = 11;
-   */
-  openDecisions: Feedback[];
 };
 
 /**
@@ -1106,16 +1232,18 @@ export type UpdateResponse = Message<"pair.v1.UpdateResponse"> & {
  * Use `create(UpdateResponseSchema)` to create a new message.
  */
 export const UpdateResponseSchema: GenMessage<UpdateResponse> = /*@__PURE__*/
-  messageDesc(file_pair_v1_pair, 29);
+  messageDesc(file_pair_v1_pair, 35);
 
 /**
- * @generated from message pair.v1.AskRequest
+ * @generated from message pair.v1.EditRequest
  */
-export type AskRequest = Message<"pair.v1.AskRequest"> & {
+export type EditRequest = Message<"pair.v1.EditRequest"> & {
   /**
-   * @generated from field: string id = 1;
+   * doc 或 doc#sec, 输入格式与 Update 相同.
+   *
+   * @generated from field: string target = 1;
    */
-  id: string;
+  target: string;
 
   /**
    * @generated from field: string content = 2;
@@ -1123,312 +1251,39 @@ export type AskRequest = Message<"pair.v1.AskRequest"> & {
   content: string;
 
   /**
-   * @generated from field: string session_id = 3;
+   * @generated from field: string base = 3;
    */
-  sessionId: string;
+  base: string;
 };
 
 /**
- * Describes the message pair.v1.AskRequest.
- * Use `create(AskRequestSchema)` to create a new message.
+ * Describes the message pair.v1.EditRequest.
+ * Use `create(EditRequestSchema)` to create a new message.
  */
-export const AskRequestSchema: GenMessage<AskRequest> = /*@__PURE__*/
-  messageDesc(file_pair_v1_pair, 30);
-
-/**
- * @generated from message pair.v1.AskResponse
- */
-export type AskResponse = Message<"pair.v1.AskResponse"> & {
-  /**
-   * @generated from field: string id = 1;
-   */
-  id: string;
-
-  /**
-   * @generated from field: string path = 2;
-   */
-  path: string;
-
-  /**
-   * @generated from field: bool replaced = 3;
-   */
-  replaced: boolean;
-
-  /**
-   * @generated from field: pair.v1.Decision decision = 4;
-   */
-  decision?: Decision | undefined;
-
-  /**
-   * @generated from field: string ui_url = 5;
-   */
-  uiUrl: string;
-};
-
-/**
- * Describes the message pair.v1.AskResponse.
- * Use `create(AskResponseSchema)` to create a new message.
- */
-export const AskResponseSchema: GenMessage<AskResponse> = /*@__PURE__*/
-  messageDesc(file_pair_v1_pair, 31);
-
-/**
- * @generated from message pair.v1.WaitDecisionRequest
- */
-export type WaitDecisionRequest = Message<"pair.v1.WaitDecisionRequest"> & {
-  /**
-   * @generated from field: string id = 1;
-   */
-  id: string;
-
-  /**
-   * 0 时取 config.toml 的 ask_wait_timeout_secs.
-   *
-   * @generated from field: int32 timeout_secs = 2;
-   */
-  timeoutSecs: number;
-
-  /**
-   * @generated from field: string session_id = 3;
-   */
-  sessionId: string;
-};
-
-/**
- * Describes the message pair.v1.WaitDecisionRequest.
- * Use `create(WaitDecisionRequestSchema)` to create a new message.
- */
-export const WaitDecisionRequestSchema: GenMessage<WaitDecisionRequest> = /*@__PURE__*/
-  messageDesc(file_pair_v1_pair, 32);
-
-/**
- * @generated from message pair.v1.WaitDecisionResponse
- */
-export type WaitDecisionResponse = Message<"pair.v1.WaitDecisionResponse"> & {
-  /**
-   * @generated from field: bool decided = 1;
-   */
-  decided: boolean;
-
-  /**
-   * @generated from field: pair.v1.Feedback feedback = 2;
-   */
-  feedback?: Feedback | undefined;
-
-  /**
-   * @generated from field: string default_option = 3;
-   */
-  defaultOption: string;
-
-  /**
-   * @generated from field: int32 timeout_secs = 4;
-   */
-  timeoutSecs: number;
-};
-
-/**
- * Describes the message pair.v1.WaitDecisionResponse.
- * Use `create(WaitDecisionResponseSchema)` to create a new message.
- */
-export const WaitDecisionResponseSchema: GenMessage<WaitDecisionResponse> = /*@__PURE__*/
-  messageDesc(file_pair_v1_pair, 33);
-
-/**
- * @generated from message pair.v1.DrainRequest
- */
-export type DrainRequest = Message<"pair.v1.DrainRequest"> & {
-  /**
-   * @generated from field: string session_id = 1;
-   */
-  sessionId: string;
-};
-
-/**
- * Describes the message pair.v1.DrainRequest.
- * Use `create(DrainRequestSchema)` to create a new message.
- */
-export const DrainRequestSchema: GenMessage<DrainRequest> = /*@__PURE__*/
-  messageDesc(file_pair_v1_pair, 34);
-
-/**
- * @generated from message pair.v1.DrainResponse
- */
-export type DrainResponse = Message<"pair.v1.DrainResponse"> & {
-  /**
-   * @generated from field: repeated pair.v1.Feedback items = 1;
-   */
-  items: Feedback[];
-
-  /**
-   * 此前已读取但尚未闭环的反馈, 不含本次读取的条目; 读取它们的会话中断后由后续会话接手闭环.
-   *
-   * @generated from field: repeated pair.v1.Feedback unresolved = 2;
-   */
-  unresolved: Feedback[];
-};
-
-/**
- * Describes the message pair.v1.DrainResponse.
- * Use `create(DrainResponseSchema)` to create a new message.
- */
-export const DrainResponseSchema: GenMessage<DrainResponse> = /*@__PURE__*/
-  messageDesc(file_pair_v1_pair, 35);
-
-/**
- * @generated from message pair.v1.StageDecideRequest
- */
-export type StageDecideRequest = Message<"pair.v1.StageDecideRequest"> & {
-  /**
-   * @generated from field: string decision_id = 1;
-   */
-  decisionId: string;
-
-  /**
-   * @generated from field: string pick = 2;
-   */
-  pick: string;
-
-  /**
-   * @generated from field: string note = 3;
-   */
-  note: string;
-};
-
-/**
- * Describes the message pair.v1.StageDecideRequest.
- * Use `create(StageDecideRequestSchema)` to create a new message.
- */
-export const StageDecideRequestSchema: GenMessage<StageDecideRequest> = /*@__PURE__*/
+export const EditRequestSchema: GenMessage<EditRequest> = /*@__PURE__*/
   messageDesc(file_pair_v1_pair, 36);
 
 /**
- * @generated from message pair.v1.StageDecideResponse
+ * @generated from message pair.v1.EditResponse
  */
-export type StageDecideResponse = Message<"pair.v1.StageDecideResponse"> & {
+export type EditResponse = Message<"pair.v1.EditResponse"> & {
   /**
-   * @generated from field: pair.v1.Feedback item = 1;
+   * @generated from field: string doc_id = 1;
    */
-  item?: Feedback | undefined;
+  docId: string;
+
+  /**
+   * @generated from field: string base = 2;
+   */
+  base: string;
 };
 
 /**
- * Describes the message pair.v1.StageDecideResponse.
- * Use `create(StageDecideResponseSchema)` to create a new message.
+ * Describes the message pair.v1.EditResponse.
+ * Use `create(EditResponseSchema)` to create a new message.
  */
-export const StageDecideResponseSchema: GenMessage<StageDecideResponse> = /*@__PURE__*/
+export const EditResponseSchema: GenMessage<EditResponse> = /*@__PURE__*/
   messageDesc(file_pair_v1_pair, 37);
-
-/**
- * @generated from message pair.v1.StageNoteRequest
- */
-export type StageNoteRequest = Message<"pair.v1.StageNoteRequest"> & {
-  /**
-   * doc#sec
-   *
-   * @generated from field: string target = 1;
-   */
-  target: string;
-
-  /**
-   * @generated from field: string assumption_id = 2;
-   */
-  assumptionId: string;
-
-  /**
-   * @generated from field: string message = 3;
-   */
-  message: string;
-};
-
-/**
- * Describes the message pair.v1.StageNoteRequest.
- * Use `create(StageNoteRequestSchema)` to create a new message.
- */
-export const StageNoteRequestSchema: GenMessage<StageNoteRequest> = /*@__PURE__*/
-  messageDesc(file_pair_v1_pair, 38);
-
-/**
- * @generated from message pair.v1.StageNoteResponse
- */
-export type StageNoteResponse = Message<"pair.v1.StageNoteResponse"> & {
-  /**
-   * @generated from field: pair.v1.Feedback item = 1;
-   */
-  item?: Feedback | undefined;
-};
-
-/**
- * Describes the message pair.v1.StageNoteResponse.
- * Use `create(StageNoteResponseSchema)` to create a new message.
- */
-export const StageNoteResponseSchema: GenMessage<StageNoteResponse> = /*@__PURE__*/
-  messageDesc(file_pair_v1_pair, 39);
-
-/**
- * @generated from message pair.v1.StageRemoveRequest
- */
-export type StageRemoveRequest = Message<"pair.v1.StageRemoveRequest"> & {
-  /**
-   * @generated from field: string id = 1;
-   */
-  id: string;
-};
-
-/**
- * Describes the message pair.v1.StageRemoveRequest.
- * Use `create(StageRemoveRequestSchema)` to create a new message.
- */
-export const StageRemoveRequestSchema: GenMessage<StageRemoveRequest> = /*@__PURE__*/
-  messageDesc(file_pair_v1_pair, 40);
-
-/**
- * @generated from message pair.v1.StageRemoveResponse
- */
-export type StageRemoveResponse = Message<"pair.v1.StageRemoveResponse"> & {
-};
-
-/**
- * Describes the message pair.v1.StageRemoveResponse.
- * Use `create(StageRemoveResponseSchema)` to create a new message.
- */
-export const StageRemoveResponseSchema: GenMessage<StageRemoveResponse> = /*@__PURE__*/
-  messageDesc(file_pair_v1_pair, 41);
-
-/**
- * @generated from message pair.v1.ListFeedbackRequest
- */
-export type ListFeedbackRequest = Message<"pair.v1.ListFeedbackRequest"> & {
-  /**
-   * 为空时返回当前分支全部未闭环条目.
-   *
-   * @generated from field: repeated pair.v1.FeedbackState states = 1;
-   */
-  states: FeedbackState[];
-};
-
-/**
- * Describes the message pair.v1.ListFeedbackRequest.
- * Use `create(ListFeedbackRequestSchema)` to create a new message.
- */
-export const ListFeedbackRequestSchema: GenMessage<ListFeedbackRequest> = /*@__PURE__*/
-  messageDesc(file_pair_v1_pair, 42);
-
-/**
- * @generated from message pair.v1.ListFeedbackResponse
- */
-export type ListFeedbackResponse = Message<"pair.v1.ListFeedbackResponse"> & {
-  /**
-   * @generated from field: repeated pair.v1.Feedback items = 1;
-   */
-  items: Feedback[];
-};
-
-/**
- * Describes the message pair.v1.ListFeedbackResponse.
- * Use `create(ListFeedbackResponseSchema)` to create a new message.
- */
-export const ListFeedbackResponseSchema: GenMessage<ListFeedbackResponse> = /*@__PURE__*/
-  messageDesc(file_pair_v1_pair, 43);
 
 /**
  * @generated from message pair.v1.ConfirmRequest
@@ -1447,7 +1302,7 @@ export type ConfirmRequest = Message<"pair.v1.ConfirmRequest"> & {
  * Use `create(ConfirmRequestSchema)` to create a new message.
  */
 export const ConfirmRequestSchema: GenMessage<ConfirmRequest> = /*@__PURE__*/
-  messageDesc(file_pair_v1_pair, 44);
+  messageDesc(file_pair_v1_pair, 38);
 
 /**
  * @generated from message pair.v1.ConfirmResponse
@@ -1474,354 +1329,280 @@ export type ConfirmResponse = Message<"pair.v1.ConfirmResponse"> & {
  * Use `create(ConfirmResponseSchema)` to create a new message.
  */
 export const ConfirmResponseSchema: GenMessage<ConfirmResponse> = /*@__PURE__*/
-  messageDesc(file_pair_v1_pair, 45);
+  messageDesc(file_pair_v1_pair, 39);
 
 /**
- * @generated from message pair.v1.AckRetractedRequest
+ * @generated from message pair.v1.AskRequest
  */
-export type AckRetractedRequest = Message<"pair.v1.AckRetractedRequest"> & {
+export type AskRequest = Message<"pair.v1.AskRequest"> & {
   /**
-   * doc#sec
-   *
-   * @generated from field: string target = 1;
+   * @generated from field: pair.v1.SessionRef session = 1;
    */
-  target: string;
+  session?: SessionRef | undefined;
 
   /**
-   * @generated from field: string assumption_id = 2;
+   * @generated from field: string title = 2;
    */
-  assumptionId: string;
-};
+  title: string;
 
-/**
- * Describes the message pair.v1.AckRetractedRequest.
- * Use `create(AckRetractedRequestSchema)` to create a new message.
- */
-export const AckRetractedRequestSchema: GenMessage<AckRetractedRequest> = /*@__PURE__*/
-  messageDesc(file_pair_v1_pair, 46);
-
-/**
- * @generated from message pair.v1.AckRetractedResponse
- */
-export type AckRetractedResponse = Message<"pair.v1.AckRetractedResponse"> & {
-};
-
-/**
- * Describes the message pair.v1.AckRetractedResponse.
- * Use `create(AckRetractedResponseSchema)` to create a new message.
- */
-export const AckRetractedResponseSchema: GenMessage<AckRetractedResponse> = /*@__PURE__*/
-  messageDesc(file_pair_v1_pair, 47);
-
-/**
- * @generated from message pair.v1.TriggerRequest
- */
-export type TriggerRequest = Message<"pair.v1.TriggerRequest"> & {
   /**
-   * @generated from field: bool steer = 1;
+   * @generated from field: string body = 3;
    */
-  steer: boolean;
-};
+  body: string;
 
-/**
- * Describes the message pair.v1.TriggerRequest.
- * Use `create(TriggerRequestSchema)` to create a new message.
- */
-export const TriggerRequestSchema: GenMessage<TriggerRequest> = /*@__PURE__*/
-  messageDesc(file_pair_v1_pair, 48);
-
-/**
- * @generated from message pair.v1.TriggerResponse
- */
-export type TriggerResponse = Message<"pair.v1.TriggerResponse"> & {
   /**
-   * @generated from field: repeated pair.v1.Feedback items = 1;
-   */
-  items: Feedback[];
-};
-
-/**
- * Describes the message pair.v1.TriggerResponse.
- * Use `create(TriggerResponseSchema)` to create a new message.
- */
-export const TriggerResponseSchema: GenMessage<TriggerResponse> = /*@__PURE__*/
-  messageDesc(file_pair_v1_pair, 49);
-
-/**
- * @generated from message pair.v1.BindRequest
- */
-export type BindRequest = Message<"pair.v1.BindRequest"> & {
-  /**
-   * @generated from field: repeated string targets = 1;
+   * @generated from field: repeated string targets = 4;
    */
   targets: string[];
 
   /**
-   * @generated from field: string session_id = 2;
+   * @generated from field: string default_option = 5;
    */
-  sessionId: string;
-
-  /**
-   * @generated from field: string preserve = 3;
-   */
-  preserve: string;
+  defaultOption: string;
 };
 
 /**
- * Describes the message pair.v1.BindRequest.
- * Use `create(BindRequestSchema)` to create a new message.
+ * Describes the message pair.v1.AskRequest.
+ * Use `create(AskRequestSchema)` to create a new message.
  */
-export const BindRequestSchema: GenMessage<BindRequest> = /*@__PURE__*/
-  messageDesc(file_pair_v1_pair, 50);
+export const AskRequestSchema: GenMessage<AskRequest> = /*@__PURE__*/
+  messageDesc(file_pair_v1_pair, 40);
 
 /**
- * @generated from message pair.v1.BoundDoc
+ * @generated from message pair.v1.AskResponse
  */
-export type BoundDoc = Message<"pair.v1.BoundDoc"> & {
+export type AskResponse = Message<"pair.v1.AskResponse"> & {
   /**
-   * @generated from field: string doc_id = 1;
+   * @generated from field: pair.v1.Interaction request = 1;
    */
-  docId: string;
-
-  /**
-   * @generated from field: repeated string sections = 2;
-   */
-  sections: string[];
-
-  /**
-   * @generated from field: string base = 3;
-   */
-  base: string;
+  request?: Interaction | undefined;
 };
 
 /**
- * Describes the message pair.v1.BoundDoc.
- * Use `create(BoundDocSchema)` to create a new message.
+ * Describes the message pair.v1.AskResponse.
+ * Use `create(AskResponseSchema)` to create a new message.
  */
-export const BoundDocSchema: GenMessage<BoundDoc> = /*@__PURE__*/
-  messageDesc(file_pair_v1_pair, 51);
+export const AskResponseSchema: GenMessage<AskResponse> = /*@__PURE__*/
+  messageDesc(file_pair_v1_pair, 41);
 
 /**
- * @generated from message pair.v1.BindResponse
+ * @generated from message pair.v1.ReviewRequest
  */
-export type BindResponse = Message<"pair.v1.BindResponse"> & {
+export type ReviewRequest = Message<"pair.v1.ReviewRequest"> & {
   /**
-   * @generated from field: string bind_id = 1;
+   * @generated from field: pair.v1.SessionRef session = 1;
    */
-  bindId: string;
+  session?: SessionRef | undefined;
 
   /**
-   * @generated from field: string session_id = 2;
+   * @generated from field: string title = 2;
    */
-  sessionId: string;
+  title: string;
 
   /**
-   * @generated from field: repeated pair.v1.BoundDoc docs = 3;
+   * @generated from field: string message = 3;
    */
-  docs: BoundDoc[];
+  message: string;
 
   /**
-   * 与其他会话命中同一区块的冲突.
-   *
-   * @generated from field: repeated string conflicts = 4;
+   * @generated from field: repeated string targets = 4;
    */
-  conflicts: string[];
-
-  /**
-   * 其他会话正在修改的区块等单向提示.
-   *
-   * @generated from field: repeated string notices = 5;
-   */
-  notices: string[];
-
-  /**
-   * 压成一行后记录的保持规格原因.
-   *
-   * @generated from field: string preserve = 6;
-   */
-  preserve: string;
+  targets: string[];
 };
 
 /**
- * Describes the message pair.v1.BindResponse.
- * Use `create(BindResponseSchema)` to create a new message.
+ * Describes the message pair.v1.ReviewRequest.
+ * Use `create(ReviewRequestSchema)` to create a new message.
  */
-export const BindResponseSchema: GenMessage<BindResponse> = /*@__PURE__*/
-  messageDesc(file_pair_v1_pair, 52);
+export const ReviewRequestSchema: GenMessage<ReviewRequest> = /*@__PURE__*/
+  messageDesc(file_pair_v1_pair, 42);
 
 /**
- * @generated from message pair.v1.SkipUpdateRequest
+ * @generated from message pair.v1.ReviewResponse
  */
-export type SkipUpdateRequest = Message<"pair.v1.SkipUpdateRequest"> & {
+export type ReviewResponse = Message<"pair.v1.ReviewResponse"> & {
   /**
-   * @generated from field: string session_id = 1;
+   * @generated from field: pair.v1.Interaction request = 1;
    */
-  sessionId: string;
-
-  /**
-   * @generated from field: string reason = 2;
-   */
-  reason: string;
+  request?: Interaction | undefined;
 };
 
 /**
- * Describes the message pair.v1.SkipUpdateRequest.
- * Use `create(SkipUpdateRequestSchema)` to create a new message.
+ * Describes the message pair.v1.ReviewResponse.
+ * Use `create(ReviewResponseSchema)` to create a new message.
  */
-export const SkipUpdateRequestSchema: GenMessage<SkipUpdateRequest> = /*@__PURE__*/
-  messageDesc(file_pair_v1_pair, 53);
+export const ReviewResponseSchema: GenMessage<ReviewResponse> = /*@__PURE__*/
+  messageDesc(file_pair_v1_pair, 43);
 
 /**
- * @generated from message pair.v1.SkipUpdateResponse
+ * @generated from message pair.v1.WaitRequest
  */
-export type SkipUpdateResponse = Message<"pair.v1.SkipUpdateResponse"> & {
-  /**
-   * 压成一行后登记的跳过原因, 即写入 Pair-Skip trailer 的内容.
-   *
-   * @generated from field: string reason = 1;
-   */
-  reason: string;
-};
-
-/**
- * Describes the message pair.v1.SkipUpdateResponse.
- * Use `create(SkipUpdateResponseSchema)` to create a new message.
- */
-export const SkipUpdateResponseSchema: GenMessage<SkipUpdateResponse> = /*@__PURE__*/
-  messageDesc(file_pair_v1_pair, 54);
-
-/**
- * @generated from message pair.v1.SetSessionStateRequest
- */
-export type SetSessionStateRequest = Message<"pair.v1.SetSessionStateRequest"> & {
-  /**
-   * @generated from field: string session_id = 1;
-   */
-  sessionId: string;
-
-  /**
-   * idle | running | waiting
-   *
-   * @generated from field: string state = 2;
-   */
-  state: string;
-
-  /**
-   * @generated from field: repeated string capabilities = 3;
-   */
-  capabilities: string[];
-};
-
-/**
- * Describes the message pair.v1.SetSessionStateRequest.
- * Use `create(SetSessionStateRequestSchema)` to create a new message.
- */
-export const SetSessionStateRequestSchema: GenMessage<SetSessionStateRequest> = /*@__PURE__*/
-  messageDesc(file_pair_v1_pair, 55);
-
-/**
- * @generated from message pair.v1.SetSessionStateResponse
- */
-export type SetSessionStateResponse = Message<"pair.v1.SetSessionStateResponse"> & {
-};
-
-/**
- * Describes the message pair.v1.SetSessionStateResponse.
- * Use `create(SetSessionStateResponseSchema)` to create a new message.
- */
-export const SetSessionStateResponseSchema: GenMessage<SetSessionStateResponse> = /*@__PURE__*/
-  messageDesc(file_pair_v1_pair, 56);
-
-/**
- * @generated from message pair.v1.Session
- */
-export type Session = Message<"pair.v1.Session"> & {
+export type WaitRequest = Message<"pair.v1.WaitRequest"> & {
   /**
    * @generated from field: string id = 1;
    */
   id: string;
 
   /**
-   * @generated from field: string short_code = 2;
-   */
-  shortCode: string;
-
-  /**
-   * @generated from field: string state = 3;
-   */
-  state: string;
-
-  /**
-   * @generated from field: repeated string capabilities = 4;
-   */
-  capabilities: string[];
-
-  /**
-   * @generated from field: repeated pair.v1.BoundDoc bindings = 5;
-   */
-  bindings: BoundDoc[];
-
-  /**
-   * @generated from field: string preserve = 6;
-   */
-  preserve: string;
-
-  /**
-   * @generated from field: int64 updated_at = 7;
-   */
-  updatedAt: bigint;
-
-  /**
-   * before-stop 同一原因第二次放行时仍未解决的拦截原因, 工作台标记为待核对; 新回合开始时清空.
+   * 0 表示不限.
    *
-   * @generated from field: string unverified = 8;
+   * @generated from field: int32 timeout_secs = 2;
    */
-  unverified: string;
-};
+  timeoutSecs: number;
 
-/**
- * Describes the message pair.v1.Session.
- * Use `create(SessionSchema)` to create a new message.
- */
-export const SessionSchema: GenMessage<Session> = /*@__PURE__*/
-  messageDesc(file_pair_v1_pair, 57);
-
-/**
- * @generated from message pair.v1.ListSessionsRequest
- */
-export type ListSessionsRequest = Message<"pair.v1.ListSessionsRequest"> & {
-};
-
-/**
- * Describes the message pair.v1.ListSessionsRequest.
- * Use `create(ListSessionsRequestSchema)` to create a new message.
- */
-export const ListSessionsRequestSchema: GenMessage<ListSessionsRequest> = /*@__PURE__*/
-  messageDesc(file_pair_v1_pair, 58);
-
-/**
- * @generated from message pair.v1.ListSessionsResponse
- */
-export type ListSessionsResponse = Message<"pair.v1.ListSessionsResponse"> & {
   /**
-   * @generated from field: repeated pair.v1.Session sessions = 1;
+   * 调用方断开 (MCP 取消或连接断开) 时把仍在等待的请求标为 cancelled; CLI 不设, 超时后可续等.
+   *
+   * @generated from field: bool cancel_on_disconnect = 3;
    */
-  sessions: Session[];
+  cancelOnDisconnect: boolean;
 };
 
 /**
- * Describes the message pair.v1.ListSessionsResponse.
- * Use `create(ListSessionsResponseSchema)` to create a new message.
+ * Describes the message pair.v1.WaitRequest.
+ * Use `create(WaitRequestSchema)` to create a new message.
  */
-export const ListSessionsResponseSchema: GenMessage<ListSessionsResponse> = /*@__PURE__*/
-  messageDesc(file_pair_v1_pair, 59);
+export const WaitRequestSchema: GenMessage<WaitRequest> = /*@__PURE__*/
+  messageDesc(file_pair_v1_pair, 44);
+
+/**
+ * @generated from message pair.v1.WaitResponse
+ */
+export type WaitResponse = Message<"pair.v1.WaitResponse"> & {
+  /**
+   * @generated from field: pair.v1.Interaction request = 1;
+   */
+  request?: Interaction | undefined;
+};
+
+/**
+ * Describes the message pair.v1.WaitResponse.
+ * Use `create(WaitResponseSchema)` to create a new message.
+ */
+export const WaitResponseSchema: GenMessage<WaitResponse> = /*@__PURE__*/
+  messageDesc(file_pair_v1_pair, 45);
+
+/**
+ * @generated from message pair.v1.RespondRequest
+ */
+export type RespondRequest = Message<"pair.v1.RespondRequest"> & {
+  /**
+   * @generated from field: string id = 1;
+   */
+  id: string;
+
+  /**
+   * ask: 所选方案与备注.
+   *
+   * @generated from field: string pick = 2;
+   */
+  pick: string;
+
+  /**
+   * @generated from field: string note = 3;
+   */
+  note: string;
+
+  /**
+   * ask: 自定义回复.
+   *
+   * @generated from field: string reply = 4;
+   */
+  reply: string;
+
+  /**
+   * ask: 按默认 / 暂不决定.
+   *
+   * @generated from field: bool skip = 5;
+   */
+  skip: boolean;
+
+  /**
+   * 开发者取消.
+   *
+   * @generated from field: bool cancel = 6;
+   */
+  cancel: boolean;
+
+  /**
+   * review: 总体意见与单个区块的意见.
+   *
+   * @generated from field: string comment = 7;
+   */
+  comment: string;
+
+  /**
+   * @generated from field: repeated pair.v1.SectionNote section_notes = 8;
+   */
+  sectionNotes: SectionNote[];
+};
+
+/**
+ * Describes the message pair.v1.RespondRequest.
+ * Use `create(RespondRequestSchema)` to create a new message.
+ */
+export const RespondRequestSchema: GenMessage<RespondRequest> = /*@__PURE__*/
+  messageDesc(file_pair_v1_pair, 46);
+
+/**
+ * @generated from message pair.v1.RespondResponse
+ */
+export type RespondResponse = Message<"pair.v1.RespondResponse"> & {
+  /**
+   * @generated from field: pair.v1.Interaction request = 1;
+   */
+  request?: Interaction | undefined;
+};
+
+/**
+ * Describes the message pair.v1.RespondResponse.
+ * Use `create(RespondResponseSchema)` to create a new message.
+ */
+export const RespondResponseSchema: GenMessage<RespondResponse> = /*@__PURE__*/
+  messageDesc(file_pair_v1_pair, 47);
+
+/**
+ * @generated from message pair.v1.ListRequestsRequest
+ */
+export type ListRequestsRequest = Message<"pair.v1.ListRequestsRequest"> & {
+  /**
+   * 为真时同时返回已结束的请求.
+   *
+   * @generated from field: bool include_closed = 1;
+   */
+  includeClosed: boolean;
+};
+
+/**
+ * Describes the message pair.v1.ListRequestsRequest.
+ * Use `create(ListRequestsRequestSchema)` to create a new message.
+ */
+export const ListRequestsRequestSchema: GenMessage<ListRequestsRequest> = /*@__PURE__*/
+  messageDesc(file_pair_v1_pair, 48);
+
+/**
+ * @generated from message pair.v1.ListRequestsResponse
+ */
+export type ListRequestsResponse = Message<"pair.v1.ListRequestsResponse"> & {
+  /**
+   * @generated from field: repeated pair.v1.Interaction requests = 1;
+   */
+  requests: Interaction[];
+};
+
+/**
+ * Describes the message pair.v1.ListRequestsResponse.
+ * Use `create(ListRequestsResponseSchema)` to create a new message.
+ */
+export const ListRequestsResponseSchema: GenMessage<ListRequestsResponse> = /*@__PURE__*/
+  messageDesc(file_pair_v1_pair, 49);
 
 /**
  * @generated from message pair.v1.HookRequest
  */
 export type HookRequest = Message<"pair.v1.HookRequest"> & {
   /**
-   * session-start | session-end | prompt-submit | before-tool | after-tool | before-stop
+   * 只有 before-tool.
    *
    * @generated from field: string event = 1;
    */
@@ -1833,13 +1614,6 @@ export type HookRequest = Message<"pair.v1.HookRequest"> & {
    * @generated from field: bytes payload = 2;
    */
   payload: Uint8Array;
-
-  /**
-   * 宿主提供的会话环境文件路径, 如 CLAUDE_ENV_FILE.
-   *
-   * @generated from field: string env_file = 3;
-   */
-  envFile: string;
 };
 
 /**
@@ -1847,7 +1621,7 @@ export type HookRequest = Message<"pair.v1.HookRequest"> & {
  * Use `create(HookRequestSchema)` to create a new message.
  */
 export const HookRequestSchema: GenMessage<HookRequest> = /*@__PURE__*/
-  messageDesc(file_pair_v1_pair, 60);
+  messageDesc(file_pair_v1_pair, 50);
 
 /**
  * @generated from message pair.v1.HookResponse
@@ -1859,13 +1633,6 @@ export type HookResponse = Message<"pair.v1.HookResponse"> & {
    * @generated from field: bytes output = 1;
    */
   output: Uint8Array;
-
-  /**
-   * 需要追加写入会话环境文件的内容.
-   *
-   * @generated from field: string env_file_append = 2;
-   */
-  envFileAppend: string;
 };
 
 /**
@@ -1873,7 +1640,7 @@ export type HookResponse = Message<"pair.v1.HookResponse"> & {
  * Use `create(HookResponseSchema)` to create a new message.
  */
 export const HookResponseSchema: GenMessage<HookResponse> = /*@__PURE__*/
-  messageDesc(file_pair_v1_pair, 61);
+  messageDesc(file_pair_v1_pair, 51);
 
 /**
  * @generated from message pair.v1.ShutdownRequest
@@ -1886,7 +1653,7 @@ export type ShutdownRequest = Message<"pair.v1.ShutdownRequest"> & {
  * Use `create(ShutdownRequestSchema)` to create a new message.
  */
 export const ShutdownRequestSchema: GenMessage<ShutdownRequest> = /*@__PURE__*/
-  messageDesc(file_pair_v1_pair, 62);
+  messageDesc(file_pair_v1_pair, 52);
 
 /**
  * @generated from message pair.v1.ShutdownResponse
@@ -1899,7 +1666,7 @@ export type ShutdownResponse = Message<"pair.v1.ShutdownResponse"> & {
  * Use `create(ShutdownResponseSchema)` to create a new message.
  */
 export const ShutdownResponseSchema: GenMessage<ShutdownResponse> = /*@__PURE__*/
-  messageDesc(file_pair_v1_pair, 63);
+  messageDesc(file_pair_v1_pair, 53);
 
 /**
  * Event 经 SSE 以 JSON 推送, seq 同时作为 SSE 的 id.
@@ -1913,7 +1680,7 @@ export type Event = Message<"pair.v1.Event"> & {
   seq: bigint;
 
   /**
-   * doc_changed | branch_changed | stage_changed | trigger | drained | resolved | decision_closed | session_changed
+   * doc_changed | branch_changed | request_changed
    *
    * @generated from field: string type = 2;
    */
@@ -1930,19 +1697,11 @@ export type Event = Message<"pair.v1.Event"> & {
   branch: string;
 
   /**
+   * 文档 ID 或请求 ID.
+   *
    * @generated from field: repeated string ids = 5;
    */
   ids: string[];
-
-  /**
-   * @generated from field: bool steer = 6;
-   */
-  steer: boolean;
-
-  /**
-   * @generated from field: string session_id = 7;
-   */
-  sessionId: string;
 };
 
 /**
@@ -1950,7 +1709,7 @@ export type Event = Message<"pair.v1.Event"> & {
  * Use `create(EventSchema)` to create a new message.
  */
 export const EventSchema: GenMessage<Event> = /*@__PURE__*/
-  messageDesc(file_pair_v1_pair, 64);
+  messageDesc(file_pair_v1_pair, 54);
 
 /**
  * @generated from enum pair.v1.DocKind
@@ -1970,11 +1729,6 @@ export enum DocKind {
    * @generated from enum value: DOC_KIND_FLOW = 2;
    */
   FLOW = 2,
-
-  /**
-   * @generated from enum value: DOC_KIND_DECISION = 3;
-   */
-  DECISION = 3,
 }
 
 /**
@@ -1993,25 +1747,18 @@ export enum SectionStatus {
   UNSPECIFIED = 0,
 
   /**
-   * 无 confirmed_hash.
+   * 待核对: 没有 confirmed_hash, 或确认后又被改动.
    *
-   * @generated from enum value: SECTION_STATUS_UNCONFIRMED = 1;
+   * @generated from enum value: SECTION_STATUS_PENDING = 1;
    */
-  UNCONFIRMED = 1,
+  PENDING = 1,
 
   /**
-   * confirmed_hash 与当前哈希一致.
+   * 已确认: confirmed_hash 与当前哈希一致.
    *
    * @generated from enum value: SECTION_STATUS_CONFIRMED = 2;
    */
   CONFIRMED = 2,
-
-  /**
-   * 已确认区块含未审阅改动.
-   *
-   * @generated from enum value: SECTION_STATUS_CHANGED = 3;
-   */
-  CHANGED = 3,
 }
 
 /**
@@ -2093,69 +1840,79 @@ export const SeveritySchema: GenEnum<Severity> = /*@__PURE__*/
   enumDesc(file_pair_v1_pair, 3);
 
 /**
- * @generated from enum pair.v1.FeedbackKind
+ * @generated from enum pair.v1.InteractionKind
  */
-export enum FeedbackKind {
+export enum InteractionKind {
   /**
-   * @generated from enum value: FEEDBACK_KIND_UNSPECIFIED = 0;
+   * @generated from enum value: INTERACTION_KIND_UNSPECIFIED = 0;
    */
   UNSPECIFIED = 0,
 
   /**
-   * @generated from enum value: FEEDBACK_KIND_DECISION = 1;
+   * 决策拍板.
+   *
+   * @generated from enum value: INTERACTION_KIND_ASK = 1;
    */
-  DECISION = 1,
+  ASK = 1,
 
   /**
-   * @generated from enum value: FEEDBACK_KIND_NOTE = 2;
+   * 文档过目.
+   *
+   * @generated from enum value: INTERACTION_KIND_REVIEW = 2;
    */
-  NOTE = 2,
+  REVIEW = 2,
 }
 
 /**
- * Describes the enum pair.v1.FeedbackKind.
+ * Describes the enum pair.v1.InteractionKind.
  */
-export const FeedbackKindSchema: GenEnum<FeedbackKind> = /*@__PURE__*/
+export const InteractionKindSchema: GenEnum<InteractionKind> = /*@__PURE__*/
   enumDesc(file_pair_v1_pair, 4);
 
 /**
- * @generated from enum pair.v1.FeedbackState
+ * @generated from enum pair.v1.InteractionState
  */
-export enum FeedbackState {
+export enum InteractionState {
   /**
-   * @generated from enum value: FEEDBACK_STATE_UNSPECIFIED = 0;
+   * @generated from enum value: INTERACTION_STATE_UNSPECIFIED = 0;
    */
   UNSPECIFIED = 0,
 
   /**
-   * @generated from enum value: FEEDBACK_STATE_STAGED = 1;
+   * @generated from enum value: INTERACTION_STATE_PENDING = 1;
    */
-  STAGED = 1,
+  PENDING = 1,
 
   /**
-   * @generated from enum value: FEEDBACK_STATE_TRIGGERED = 2;
+   * 开发者选了方案、写了自定义回复, 或过目点了「通过 / 继续」.
+   *
+   * @generated from enum value: INTERACTION_STATE_ANSWERED = 2;
    */
-  TRIGGERED = 2,
+  ANSWERED = 2,
 
   /**
-   * @generated from enum value: FEEDBACK_STATE_DRAINED = 3;
+   * 仅 ask: 按默认 / 暂不决定.
+   *
+   * @generated from enum value: INTERACTION_STATE_SKIPPED = 3;
    */
-  DRAINED = 3,
+  SKIPPED = 3,
 
   /**
-   * @generated from enum value: FEEDBACK_STATE_RESOLVED = 4;
+   * 宿主取消等待、MCP 连接断开或开发者取消.
+   *
+   * @generated from enum value: INTERACTION_STATE_CANCELLED = 4;
    */
-  RESOLVED = 4,
+  CANCELLED = 4,
 }
 
 /**
- * Describes the enum pair.v1.FeedbackState.
+ * Describes the enum pair.v1.InteractionState.
  */
-export const FeedbackStateSchema: GenEnum<FeedbackState> = /*@__PURE__*/
+export const InteractionStateSchema: GenEnum<InteractionState> = /*@__PURE__*/
   enumDesc(file_pair_v1_pair, 5);
 
 /**
- * PairService 是常驻进程对 CLI 与界面提供的唯一接口.
+ * PairService 是常驻进程对 CLI、MCP Server 与界面提供的唯一接口.
  *
  * @generated from service pair.v1.PairService
  */
@@ -2227,7 +1984,7 @@ export const PairService: GenService<{
     output: typeof SectionDiffResponseSchema;
   },
   /**
-   * Agent 协作
+   * 写入
    *
    * @generated from rpc pair.v1.PairService.Update
    */
@@ -2237,62 +1994,12 @@ export const PairService: GenService<{
     output: typeof UpdateResponseSchema;
   },
   /**
-   * @generated from rpc pair.v1.PairService.Ask
+   * @generated from rpc pair.v1.PairService.Edit
    */
-  ask: {
+  edit: {
     methodKind: "unary";
-    input: typeof AskRequestSchema;
-    output: typeof AskResponseSchema;
-  },
-  /**
-   * @generated from rpc pair.v1.PairService.WaitDecision
-   */
-  waitDecision: {
-    methodKind: "unary";
-    input: typeof WaitDecisionRequestSchema;
-    output: typeof WaitDecisionResponseSchema;
-  },
-  /**
-   * @generated from rpc pair.v1.PairService.Drain
-   */
-  drain: {
-    methodKind: "unary";
-    input: typeof DrainRequestSchema;
-    output: typeof DrainResponseSchema;
-  },
-  /**
-   * 开发者决策与反馈
-   *
-   * @generated from rpc pair.v1.PairService.StageDecide
-   */
-  stageDecide: {
-    methodKind: "unary";
-    input: typeof StageDecideRequestSchema;
-    output: typeof StageDecideResponseSchema;
-  },
-  /**
-   * @generated from rpc pair.v1.PairService.StageNote
-   */
-  stageNote: {
-    methodKind: "unary";
-    input: typeof StageNoteRequestSchema;
-    output: typeof StageNoteResponseSchema;
-  },
-  /**
-   * @generated from rpc pair.v1.PairService.StageRemove
-   */
-  stageRemove: {
-    methodKind: "unary";
-    input: typeof StageRemoveRequestSchema;
-    output: typeof StageRemoveResponseSchema;
-  },
-  /**
-   * @generated from rpc pair.v1.PairService.ListFeedback
-   */
-  listFeedback: {
-    methodKind: "unary";
-    input: typeof ListFeedbackRequestSchema;
-    output: typeof ListFeedbackResponseSchema;
+    input: typeof EditRequestSchema;
+    output: typeof EditResponseSchema;
   },
   /**
    * @generated from rpc pair.v1.PairService.Confirm
@@ -2303,56 +2010,50 @@ export const PairService: GenService<{
     output: typeof ConfirmResponseSchema;
   },
   /**
-   * @generated from rpc pair.v1.PairService.AckRetracted
-   */
-  ackRetracted: {
-    methodKind: "unary";
-    input: typeof AckRetractedRequestSchema;
-    output: typeof AckRetractedResponseSchema;
-  },
-  /**
-   * @generated from rpc pair.v1.PairService.Trigger
-   */
-  trigger: {
-    methodKind: "unary";
-    input: typeof TriggerRequestSchema;
-    output: typeof TriggerResponseSchema;
-  },
-  /**
-   * 会话、宿主 Hook 与 Git 钩子
+   * 阻塞交互
    *
-   * @generated from rpc pair.v1.PairService.Bind
+   * @generated from rpc pair.v1.PairService.Ask
    */
-  bind: {
+  ask: {
     methodKind: "unary";
-    input: typeof BindRequestSchema;
-    output: typeof BindResponseSchema;
+    input: typeof AskRequestSchema;
+    output: typeof AskResponseSchema;
   },
   /**
-   * @generated from rpc pair.v1.PairService.SkipUpdate
+   * @generated from rpc pair.v1.PairService.Review
    */
-  skipUpdate: {
+  review: {
     methodKind: "unary";
-    input: typeof SkipUpdateRequestSchema;
-    output: typeof SkipUpdateResponseSchema;
+    input: typeof ReviewRequestSchema;
+    output: typeof ReviewResponseSchema;
   },
   /**
-   * @generated from rpc pair.v1.PairService.SetSessionState
+   * @generated from rpc pair.v1.PairService.Wait
    */
-  setSessionState: {
+  wait: {
     methodKind: "unary";
-    input: typeof SetSessionStateRequestSchema;
-    output: typeof SetSessionStateResponseSchema;
+    input: typeof WaitRequestSchema;
+    output: typeof WaitResponseSchema;
   },
   /**
-   * @generated from rpc pair.v1.PairService.ListSessions
+   * @generated from rpc pair.v1.PairService.Respond
    */
-  listSessions: {
+  respond: {
     methodKind: "unary";
-    input: typeof ListSessionsRequestSchema;
-    output: typeof ListSessionsResponseSchema;
+    input: typeof RespondRequestSchema;
+    output: typeof RespondResponseSchema;
   },
   /**
+   * @generated from rpc pair.v1.PairService.ListRequests
+   */
+  listRequests: {
+    methodKind: "unary";
+    input: typeof ListRequestsRequestSchema;
+    output: typeof ListRequestsResponseSchema;
+  },
+  /**
+   * 宿主与进程
+   *
    * @generated from rpc pair.v1.PairService.Hook
    */
   hook: {
@@ -2361,8 +2062,6 @@ export const PairService: GenService<{
     output: typeof HookResponseSchema;
   },
   /**
-   * 进程管理
-   *
    * @generated from rpc pair.v1.PairService.Shutdown
    */
   shutdown: {

@@ -86,42 +86,25 @@ func (w *Workspace) ListDocs(ctx context.Context, req *pairv1.ListDocsRequest) (
 
 // GetDoc 返回整份文档的结构化视图.
 func (w *Workspace) GetDoc(ctx context.Context, req *pairv1.GetDocRequest) (*pairv1.GetDocResponse, error) {
-	ix, branch, err := w.sync(ctx)
+	ix, _, err := w.sync(ctx)
 	if err != nil {
 		return nil, err
 	}
-	e := lookupEntry(ix, req.Id, doc.Kind(req.Kind))
-	if e == nil {
+	e := ix.Doc(req.Id)
+	if e == nil || req.Kind != pairv1.DocKind_DOC_KIND_UNSPECIFIED && pairv1.DocKind(e.Kind) != req.Kind {
 		return nil, connect.NewError(connect.CodeNotFound,
 			fmt.Sprintf("文档「%s」不存在.\n修复操作: 执行 `pair list` 查看已有的文档 ID", req.Id))
 	}
-	d, err := w.toDoc(ix, branch, e)
+	d, err := toDoc(ix, e)
 	if err != nil {
 		return nil, err
 	}
 	return &pairv1.GetDocResponse{Doc: d}, nil
 }
 
-// lookupEntry 按类型查找文档; kind 为零值时先查模块与流程, 再查问题.
-func lookupEntry(ix *repo.Index, id string, kind doc.Kind) *repo.Entry {
-	switch kind {
-	case 0:
-		if e := ix.Doc(id); e != nil {
-			return e
-		}
-		return ix.Decision(id)
-	case doc.KindDecision:
-		return ix.Decision(id)
-	}
-	if e := ix.Doc(id); e != nil && e.Kind == kind {
-		return e
-	}
-	return nil
-}
-
 // Show 返回整文件或单个区块的原文, 并把整文件写入基准快照.
 func (w *Workspace) Show(ctx context.Context, req *pairv1.ShowRequest) (*pairv1.ShowResponse, error) {
-	ix, branch, err := w.sync(ctx)
+	ix, _, err := w.sync(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -131,15 +114,15 @@ func (w *Workspace) Show(ctx context.Context, req *pairv1.ShowRequest) (*pairv1.
 	}
 	var e *repo.Entry
 	if t.Section == "" {
-		e = lookupEntry(ix, t.Doc, 0)
+		e = ix.Doc(t.Doc)
 	} else if e, _, err = findSection(ix, req.Target); err != nil {
 		return nil, err
 	}
 	if e == nil {
 		return nil, connect.NewError(connect.CodeNotFound,
-			fmt.Sprintf("文档或问题「%s」不存在.\n修复操作: 执行 `pair list` 查看已有的文档与问题 ID", t.Doc))
+			fmt.Sprintf("模块或流程「%s」不存在.\n修复操作: 执行 `pair list` 查看已有的模块与流程 ID", t.Doc))
 	}
-	d, err := w.toDoc(ix, branch, e)
+	d, err := toDoc(ix, e)
 	if err != nil {
 		return nil, err
 	}
@@ -302,7 +285,7 @@ func (w *Workspace) walkHistory(ctx context.Context, rel string, match func(raw 
 	return store.ErrNotFound
 }
 
-// Confirm 把区块 (省略 #sec 时为全部区块) 的当前哈希写入 confirmed_hash, 并清空其假设与撤回列表.
+// Confirm 把区块 (省略 #sec 时为全部区块) 的当前哈希写入 confirmed_hash, 并清空其假设.
 // 只改 Frontmatter, 正文字节不变.
 func (w *Workspace) Confirm(ctx context.Context, req *pairv1.ConfirmRequest) (*pairv1.ConfirmResponse, error) {
 	t, err := parseTarget(req.Target)
@@ -353,37 +336,6 @@ func (w *Workspace) Confirm(ctx context.Context, req *pairv1.ConfirmRequest) (*p
 		return nil, err
 	}
 	return resp, nil
-}
-
-// AckRetracted 移除区块中的一条撤回假设.
-func (w *Workspace) AckRetracted(ctx context.Context, req *pairv1.AckRetractedRequest) (*pairv1.AckRetractedResponse, error) {
-	w.wmu.Lock()
-	defer w.wmu.Unlock()
-	ix, _, err := w.sync(ctx)
-	if err != nil {
-		return nil, err
-	}
-	e, s, err := findSection(ix, req.Target)
-	if err != nil {
-		return nil, err
-	}
-	// 索引中的文档被并发读取, 修改 Frontmatter 前先解析出私有副本.
-	d, err := doc.Parse(e.Doc.Raw, e.Kind)
-	if err != nil {
-		return nil, err
-	}
-	m := metaOf(d, s.ID)
-	n := len(m.Retracted)
-	m.Retracted = slices.DeleteFunc(slices.Clone(m.Retracted), func(a doc.Assumption) bool { return a.ID == req.AssumptionId })
-	if len(m.Retracted) == n {
-		return nil, connect.NewError(connect.CodeNotFound,
-			fmt.Sprintf("区块「%s」中没有撤回假设「%s」.\n修复操作: 执行 `pair show %[1]s` 查看该区块的 retracted 列表", req.Target, req.AssumptionId))
-	}
-	setMeta(d.Front, s.ID, m)
-	if _, err := w.writeFront(e, d, true); err != nil {
-		return nil, err
-	}
-	return &pairv1.AckRetractedResponse{}, nil
 }
 
 // writeFront 在 Frontmatter 有变化时写回 d, 正文字节不变, 返回写回后的整文件.

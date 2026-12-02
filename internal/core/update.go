@@ -4,9 +4,7 @@ import (
 	"bytes"
 	"cmp"
 	"context"
-	"errors"
 	"fmt"
-	"io/fs"
 	"os"
 	"path/filepath"
 	"slices"
@@ -19,153 +17,55 @@ import (
 	"github.com/FooFishes/pairwise/internal/doc"
 	"github.com/FooFishes/pairwise/internal/merge"
 	"github.com/FooFishes/pairwise/internal/repo"
-	"github.com/FooFishes/pairwise/internal/store"
-)
-
-// 问题 target 的闭环进度.
-const (
-	progressUpdated  = "updated"
-	progressNoChange = "no_change"
-)
-
-const (
-	kindNote     = pairv1.FeedbackKind_FEEDBACK_KIND_NOTE
-	kindDecision = pairv1.FeedbackKind_FEEDBACK_KIND_DECISION
 )
 
 var kindNames = map[doc.Kind]string{doc.KindModule: "模块", doc.KindFlow: "流程"}
 
-// Update 以基准快照为 base、磁盘当前文件为 ours、按输入构造的文档为 theirs 三路合并写回,
-// 并原子闭环 --resolves 关联的反馈. 全部校验在写入之前完成.
+// writeMode 决定写入时哪些区块写入 confirmed_hash.
+type writeMode int
+
+const (
+	// modeUpdate 是 Agent 的普通更新, 不写 confirmed_hash.
+	modeUpdate writeMode = iota
+	// modeBaseline 为本次新增的区块写入 confirmed_hash.
+	modeBaseline
+	// modeEdit 是工作台就地编辑, 为本次改动到的区块写入 confirmed_hash.
+	modeEdit
+)
+
+// input 是一次写入的输入, Update 与 Edit 共用.
+type input struct {
+	content, base, kind string
+}
+
+// Update 以基准快照为 base、磁盘当前文件为 ours、按输入构造的文档为 theirs 三路合并写回. 全部校验在写入之前完成.
 func (w *Workspace) Update(ctx context.Context, req *pairv1.UpdateRequest) (*pairv1.UpdateResponse, error) {
-	t, err := parseTarget(req.Target)
+	mode := modeUpdate
+	if req.Baseline {
+		mode = modeBaseline
+	}
+	return w.write(ctx, req.Target, input{req.Content, req.Base, req.Kind}, mode)
+}
+
+// Edit 是工作台的就地编辑: 与 Update 走同一套三路合并, 本次改动到的区块写入新的 confirmed_hash. 只能编辑已存在的文档.
+func (w *Workspace) Edit(ctx context.Context, req *pairv1.EditRequest) (*pairv1.EditResponse, error) {
+	resp, err := w.write(ctx, req.Target, input{content: req.Content, base: req.Base}, modeEdit)
 	if err != nil {
 		return nil, err
 	}
-	if req.SessionId, err = w.sessionID(req.SessionId); err != nil {
+	return &pairv1.EditResponse{DocId: resp.DocId, Base: resp.Base}, nil
+}
+
+// write 合并输入并写回文件, 新写入的 confirmed_hash 同时存入确认原文.
+func (w *Workspace) write(ctx context.Context, target string, in input, mode writeMode) (*pairv1.UpdateResponse, error) {
+	t, err := parseTarget(target)
+	if err != nil {
 		return nil, err
 	}
 	w.wmu.Lock()
 	defer w.wmu.Unlock()
-	ix, branch, err := w.sync(ctx)
+	ix, _, err := w.sync(ctx)
 	if err != nil {
-		return nil, err
-	}
-	fbs, err := w.resolving(ix, branch, req.Resolves)
-	if err != nil {
-		return nil, err
-	}
-	var resp *pairv1.UpdateResponse
-	if req.NoChange != "" {
-		resp, err = w.noChange(ix, branch, t, req, fbs)
-	} else {
-		resp, err = w.write(ctx, ix, branch, t, req, fbs)
-	}
-	if err != nil {
-		return nil, err
-	}
-	if err := w.settle(ix, branch, fbs, resp); err != nil {
-		return nil, err
-	}
-	// 写入后会话的绑定基准推进到新 base, 下次省略 --base 时以本次结果为共同祖先.
-	if req.SessionId != "" && resp.Base != "" {
-		advanced, err := w.store.AdvanceBinding(req.SessionId, t.Doc, resp.Base)
-		if err != nil {
-			return nil, err
-		}
-		if advanced {
-			w.emit(&pairv1.Event{Type: evSessionChanged, Branch: branch, SessionId: req.SessionId})
-		}
-	}
-	// --no-change 不写文档, 不算本回合更新过该文档.
-	if req.NoChange == "" {
-		err = w.touchTurn(req.SessionId, func(tu *store.Turn) { tu.Updated = appendNew(tu.Updated, t.Doc) })
-	}
-	return resp, err
-}
-
-// resolving 查找 --resolves 关联的反馈, 只接受开发者已发送且尚未闭环的条目.
-func (w *Workspace) resolving(ix *repo.Index, branch string, ids []string) ([]*pairv1.Feedback, error) {
-	var out []*pairv1.Feedback
-	for _, id := range appendNew(nil, ids...) {
-		fb, err := w.store.Feedback(branch, id)
-		if isNotFound(err) && ix.Decision(id) != nil {
-			return nil, undecided(id)
-		}
-		if isNotFound(err) {
-			return nil, connect.NewError(connect.CodeNotFound,
-				fmt.Sprintf("反馈「%s」不存在.\n修复操作: 执行 `pair drain` 查看已发送反馈的 ID 后重试", id))
-		}
-		if err != nil {
-			return nil, err
-		}
-		switch fb.State {
-		case pairv1.FeedbackState_FEEDBACK_STATE_TRIGGERED, pairv1.FeedbackState_FEEDBACK_STATE_DRAINED:
-			out = append(out, fb)
-		case pairv1.FeedbackState_FEEDBACK_STATE_RESOLVED:
-			// 闭环会删除问题文件; 问题文件仍在说明它以同一 ID 重新提交, 是尚未确认的新一轮问题.
-			if fb.Kind == kindDecision && ix.Decision(id) != nil {
-				return nil, undecided(id)
-			}
-			return nil, connect.NewError(connect.CodeFailedPrecondition,
-				fmt.Sprintf("反馈「%s」已闭环, 不能再次关联.\n修复操作: 去掉 `--resolves %[1]s` 后重试", id))
-		default:
-			return nil, undecided(id)
-		}
-	}
-	return out, nil
-}
-
-func undecided(id string) error {
-	return connect.NewError(connect.CodeFailedPrecondition,
-		fmt.Sprintf("反馈「%s」开发者尚未确认, 不能闭环.\n修复操作: 等开发者在工作台选择并点击 Trigger 发送后, 执行 `pair drain` 读取再闭环", id))
-}
-
-// noChange 把问题的单个目标标记为已核对且无需改动, 不写正文.
-func (w *Workspace) noChange(ix *repo.Index, branch string, t doc.Target, req *pairv1.UpdateRequest, fbs []*pairv1.Feedback) (*pairv1.UpdateResponse, error) {
-	switch {
-	case len(fbs) == 0:
-		return nil, connect.NewError(connect.CodeInvalidArgument,
-			fmt.Sprintf("--no-change 必须与 --resolves 一起使用, 用来声明问题的某个目标无需改动.\n修复操作: 执行 `pair update %s --resolves <问题 ID> --no-change \"<原因>\"`", t))
-	case t.Section == "":
-		return nil, connect.NewError(connect.CodeInvalidArgument,
-			"--no-change 只能用于单个目标区块.\n修复操作: 对问题的每个目标分别执行 `pair update <module#sec> --resolves <问题 ID> --no-change \"<原因>\"`")
-	}
-	for _, fb := range fbs {
-		if fb.Kind != kindDecision {
-			return nil, connect.NewError(connect.CodeFailedPrecondition,
-				fmt.Sprintf("批注「%s」不能以 --no-change 结案, 批注须由修改其目标区块的更新闭环.\n"+
-					"修复操作: 执行 `pair show %[2]s` 读取区块最新内容与 base, 按批注修改 (已符合批注时原样提交) 后执行 `pair update %[2]s --base <hash> --resolves %[1]s <<'EOF'`", fb.Id, fb.Target))
-		}
-		if !slices.ContainsFunc(fb.Targets, func(target string) bool { return covers(t, target) }) {
-			return nil, connect.NewError(connect.CodeFailedPrecondition,
-				fmt.Sprintf("「%s」不是问题「%s」的目标, 其 targets 为 %s.\n修复操作: 对其中的目标执行 `pair update <module#sec> --resolves %[2]s --no-change \"<原因>\"`",
-					t, fb.Id, strings.Join(fb.Targets, ", ")))
-		}
-		if slices.ContainsFunc(fb.Progress, func(p *pairv1.TargetProgress) bool { return p.Status == progressUpdated && covers(t, p.Target) }) {
-			return nil, connect.NewError(connect.CodeFailedPrecondition,
-				fmt.Sprintf("问题「%s」的目标「%s」已经更新过, 不能再标记为无需改动.\n修复操作: 无需处理, 该目标已计入完成度; 执行 `pair stage list` 查看问题的剩余目标", fb.Id, t))
-		}
-	}
-	for _, fb := range fbs {
-		for _, target := range fb.Targets {
-			if covers(t, target) {
-				if err := w.store.SetProgress(branch, fb.Id, target, progressNoChange, req.NoChange); err != nil {
-					return nil, err
-				}
-			}
-		}
-	}
-	resp := &pairv1.UpdateResponse{DocId: t.Doc}
-	if e := ix.Doc(t.Doc); e != nil {
-		resp.Path = e.Rel
-	}
-	return resp, nil
-}
-
-// write 合并输入并写回文件, 再记录 --resolves 问题的 updated 进度.
-func (w *Workspace) write(ctx context.Context, ix *repo.Index, branch string, t doc.Target, req *pairv1.UpdateRequest, fbs []*pairv1.Feedback) (*pairv1.UpdateResponse, error) {
-	if err := checkCoverage(t, fbs); err != nil {
 		return nil, err
 	}
 	resp := &pairv1.UpdateResponse{DocId: t.Doc}
@@ -173,17 +73,18 @@ func (w *Workspace) write(ctx context.Context, ix *repo.Index, branch string, t 
 	var kind doc.Kind
 	var path string
 	var oursRaw, raw []byte
-	var err error
 	switch e := ix.Doc(t.Doc); {
+	case e == nil && mode == modeEdit:
+		return nil, connect.NewError(connect.CodeNotFound, fmt.Sprintf("文档「%s」不存在, 可能已被删除.\n修复操作: 重新载入工作台", t.Doc))
 	case e == nil:
-		kind, raw, err = created(t, req)
+		kind, raw, err = created(t, in)
 		path, resp.Created = w.repo.Path(kind, t.Doc), true
 	case e.Doc == nil || merge.Mergeable(e.Doc) != nil:
 		kind, path = e.Kind, e.Path
-		ours, oursRaw, raw, err = overwrite(e, t, req)
+		ours, oursRaw, raw, err = overwrite(e, t, in)
 	default:
 		ours, kind, path, oursRaw = e.Doc, e.Kind, e.Path, e.Doc.Raw
-		raw, err = w.merged(ctx, e, t, req)
+		raw, err = w.merged(ctx, e, t, in)
 	}
 	if err != nil {
 		return nil, err
@@ -193,8 +94,14 @@ func (w *Workspace) write(ctx context.Context, ix *repo.Index, branch string, t 
 	if err != nil {
 		return nil, connect.NewError(connect.CodeInvalidArgument, fmt.Sprintf("输入无法解析: %v.\n修复操作: 按上述原因修正输入后重试", err))
 	}
-	if control(result, ours, fbs, resp) {
+	confirmed, dirty := control(result, ours, mode)
+	if dirty {
 		raw = render(result)
+	}
+	for _, s := range confirmed {
+		if err := w.store.PutConfirmed(s.Hash, doc.Normalize(result.Text(s.Span))); err != nil {
+			return nil, err
+		}
 	}
 	resp.Path = w.repo.Rel(path)
 	if resp.Changed = resp.Created || !bytes.Equal(raw, oursRaw); resp.Changed {
@@ -209,36 +116,28 @@ func (w *Workspace) write(ctx context.Context, ix *repo.Index, branch string, t 
 	if resp.Base, err = w.store.PutBase(raw); err != nil {
 		return nil, err
 	}
-	for _, fb := range fbs {
-		for _, target := range fb.Targets {
-			if fb.Kind == kindDecision && covers(t, target) {
-				if err := w.store.SetProgress(branch, fb.Id, target, progressUpdated, ""); err != nil {
-					return nil, err
-				}
-			}
-		}
-	}
-	return resp, nil
+	_, err = w.reload()
+	return resp, err
 }
 
 // created 构造新建文档: 只接受整文档输入.
-func created(t doc.Target, req *pairv1.UpdateRequest) (doc.Kind, []byte, error) {
-	kind, err := newKind(t, req.Kind)
+func created(t doc.Target, in input) (doc.Kind, []byte, error) {
+	kind, err := newKind(t, in.kind)
 	if err != nil {
 		return 0, nil, err
 	}
-	raw, err := fresh(t, kind, req.Content, nil)
+	raw, err := fresh(t, kind, in.content, nil)
 	return kind, raw, err
 }
 
 // overwrite 以整文档输入覆盖无法按区块合并的已有文件 (无法解析, 或区块 ID 重复而无法对齐). 不做合并,
 // 因此 --base 必须等于当前文件的整文件哈希, 表明调用方读过当前内容. 返回受控字段的来源、当前文件与覆盖后的内容:
 // 无法解析的文件只有 Frontmatter 可读时 (如正文含合并冲突) 以它为来源, 都不可读时为 nil.
-func overwrite(e *repo.Entry, t doc.Target, req *pairv1.UpdateRequest) (ours *doc.Document, cur, raw []byte, err error) {
+func overwrite(e *repo.Entry, t doc.Target, in input) (ours *doc.Document, cur, raw []byte, err error) {
 	if cur, err = os.ReadFile(e.Path); err != nil {
 		return nil, nil, nil, err
 	}
-	if t.Section != "" || req.Base != doc.FileHash(cur) {
+	if t.Section != "" || in.base != doc.FileHash(cur) {
 		reason := e.Err
 		if reason == nil {
 			reason = merge.Mergeable(e.Doc)
@@ -253,13 +152,13 @@ func overwrite(e *repo.Entry, t doc.Target, req *pairv1.UpdateRequest) (ours *do
 		ours = &doc.Document{Front: e.Front}
 	}
 	// 当前 Frontmatter 可读时, 不带 Frontmatter 的输入多半是漏写了, 覆盖会丢掉 id、scope 与确认状态.
-	if in, perr := doc.Parse([]byte(req.Content), e.Kind); ours != nil && perr == nil && in.FrontEnd == 0 {
+	if d, perr := doc.Parse([]byte(in.content), e.Kind); ours != nil && perr == nil && d.FrontEnd == 0 {
 		return nil, nil, nil, connect.NewError(connect.CodeInvalidArgument, fmt.Sprintf(
 			"整文档覆盖的输入缺少 Frontmatter, 覆盖后会丢掉 id、scope 与确认状态.\n"+
-				"修复操作: 以 `pair show %s` 输出中的 Frontmatter 为底, 执行 `pair update %[1]s --base %s <<'EOF'` (或 `--file <doc.md>`) 传入完整文档", e.ID, req.Base))
+				"修复操作: 以 `pair show %s` 输出中的 Frontmatter 为底, 执行 `pair update %[1]s --base %s <<'EOF'` (或 `--file <doc.md>`) 传入完整文档", e.ID, in.base))
 	}
 	// 以当前文件可读的 Frontmatter 为 base, 原样提交的受控字段不算改动, Frontmatter 字节保持不变.
-	raw, err = fresh(t, e.Kind, req.Content, ours)
+	raw, err = fresh(t, e.Kind, in.content, ours)
 	return ours, cur, raw, err
 }
 
@@ -276,16 +175,16 @@ func fresh(t doc.Target, kind doc.Kind, content string, base *doc.Document) ([]b
 }
 
 // merged 以基准快照为 base、磁盘当前文件为 ours、按输入构造的文档为 theirs 三路合并.
-func (w *Workspace) merged(ctx context.Context, e *repo.Entry, t doc.Target, req *pairv1.UpdateRequest) ([]byte, error) {
-	base, err := w.base(ctx, e, t, req)
+func (w *Workspace) merged(ctx context.Context, e *repo.Entry, t doc.Target, in input) ([]byte, error) {
+	base, err := w.base(ctx, e, t, in.base)
 	if err != nil {
 		return nil, err
 	}
 	var theirs *doc.Document
 	if t.Section == "" {
-		theirs, _, err = wholeTheirs(t, e.Kind, req.Content, base)
+		theirs, _, err = wholeTheirs(t, e.Kind, in.content, base)
 	} else {
-		theirs, err = sectionTheirs(t, base, req.Content)
+		theirs, err = sectionTheirs(t, base, in.content)
 	}
 	if err != nil {
 		return nil, err
@@ -300,32 +199,6 @@ func (w *Workspace) merged(ctx context.Context, e *repo.Entry, t doc.Target, req
 		return nil, conflictErr(t, res.Conflicts)
 	}
 	return res.Raw, nil
-}
-
-// checkCoverage 校验本次更新覆盖了每条 --resolves 反馈的目标.
-func checkCoverage(t doc.Target, fbs []*pairv1.Feedback) error {
-	for _, fb := range fbs {
-		switch fb.Kind {
-		case kindNote:
-			if !covers(t, fb.Target) {
-				return connect.NewError(connect.CodeFailedPrecondition,
-					fmt.Sprintf("批注「%s」针对区块「%s」, 本次更新「%s」没有覆盖它.\n修复操作: 执行 `pair show %[2]s` 读取区块最新内容与 base, 修改后执行 `pair update %[2]s --base <hash> --resolves %[1]s <<'EOF'`", fb.Id, fb.Target, t))
-			}
-		case kindDecision:
-			if !slices.ContainsFunc(fb.Targets, func(s string) bool { return covers(t, s) }) {
-				return connect.NewError(connect.CodeFailedPrecondition,
-					fmt.Sprintf("本次更新「%s」没有覆盖问题「%s」的任何目标, 其 targets 为 %s.\n修复操作: 对每个目标执行 `pair update <module#sec> --base <hash> --resolves %[2]s`, 无需改动的目标改用 `--no-change \"<原因>\"`",
-						t, fb.Id, strings.Join(fb.Targets, ", ")))
-			}
-		}
-	}
-	return nil
-}
-
-// covers 报告本次更新是否覆盖区块 target: 整文档更新覆盖该文档的全部区块.
-func covers(t doc.Target, target string) bool {
-	x, err := doc.ParseTarget(target)
-	return err == nil && x.Doc == t.Doc && (t.Section == "" || x.Section == t.Section)
 }
 
 // newKind 返回新建文档的类型; 新建只接受整文档输入.
@@ -344,21 +217,8 @@ func newKind(t doc.Target, kind string) (doc.Kind, error) {
 		fmt.Sprintf("--kind %q 不合法.\n修复操作: 改为 `--kind module` 或 `--kind flow`", kind))
 }
 
-// base 读取本次合并的共同祖先: 取 --base, 为空时取会话对该文档的有效绑定.
-// 本地快照未命中时沿该文件的 Git 历史查找哈希匹配的版本.
-func (w *Workspace) base(ctx context.Context, e *repo.Entry, t doc.Target, req *pairv1.UpdateRequest) (*doc.Document, error) {
-	hash := req.Base
-	if hash == "" && req.SessionId != "" {
-		bs, err := w.store.Bindings(req.SessionId)
-		if err != nil {
-			return nil, err
-		}
-		for _, b := range bs {
-			if b.DocID == e.ID {
-				hash = b.Base
-			}
-		}
-	}
+// base 读取本次合并的共同祖先 --base; 本地快照未命中时沿该文件的 Git 历史查找哈希匹配的版本.
+func (w *Workspace) base(ctx context.Context, e *repo.Entry, t doc.Target, hash string) (*doc.Document, error) {
 	if hash == "" {
 		return nil, connect.NewError(connect.CodeFailedPrecondition, fmt.Sprintf(
 			"拒绝更新: %s `%s` 已存在, 但本次调用未提供基准哈希 `--base`, 直接写入可能覆盖已有内容.\n"+
@@ -420,7 +280,7 @@ func wholeTheirs(t doc.Target, kind doc.Kind, content string, base *doc.Document
 	}
 	for _, id := range union(order, d.Front.SectionOrder) {
 		bm := metaOf(base, id)
-		m := doc.SectionMeta{ConfirmedHash: bm.ConfirmedHash, Assumptions: metaOf(d, id).Assumptions, Retracted: bm.Retracted}
+		m := doc.SectionMeta{ConfirmedHash: bm.ConfirmedHash, Assumptions: metaOf(d, id).Assumptions}
 		dirty = setMeta(d.Front, id, m) || dirty
 	}
 	return d, dirty, nil
@@ -528,85 +388,33 @@ func blankLineAfter(b []byte) []byte {
 	return append(bytes.TrimRight(b, "\n"), "\n\n"...)
 }
 
-// control 把合并结果的受控字段设为 ours 的值, 移除 --resolves 批注针对的假设,
-// 把 ours 中存在、结果中消失且未被关联的假设追加到同区块 retracted, 并丢弃已不存在区块的元数据.
-// 返回 Frontmatter 是否被改动.
-func control(result, ours *doc.Document, fbs []*pairv1.Feedback, resp *pairv1.UpdateResponse) bool {
-	removed := map[string][]string{}
-	for _, fb := range fbs {
-		if fb.Kind == kindNote && fb.AssumptionId != "" {
-			nt, _ := doc.ParseTarget(fb.Target)
-			removed[nt.Section] = append(removed[nt.Section], fb.AssumptionId)
-		}
-	}
-	var order []string
+// control 把合并结果的 confirmed_hash 设为 ours 的值, 假设取合并结果, 丢弃已不存在区块的元数据;
+// 再按 mode 为区块写入新的 confirmed_hash: modeBaseline 为 ours 中没有的区块, modeEdit 为内容与 ours 不同的区块.
+// 返回新写入 confirmed_hash 的区块与 Frontmatter 是否被改动.
+func control(result, ours *doc.Document, mode writeMode) (confirmed []*doc.Section, dirty bool) {
+	var order, ids []string
 	if ours != nil {
 		order = ours.Front.SectionOrder
 	}
-	dirty := false
-	for _, id := range union(result.Front.SectionOrder, order) {
+	for _, s := range result.Sections {
+		ids = append(ids, s.ID)
+	}
+	for _, id := range union(union(result.Front.SectionOrder, order), ids) {
 		var m doc.SectionMeta
-		if result.Section(id) != nil {
-			om, rm := metaOf(ours, id), metaOf(result, id)
-			for _, aid := range removed[id] {
-				if hasAssumption(om.Assumptions, aid) || hasAssumption(rm.Assumptions, aid) {
-					resp.RemovedAssumptions = append(resp.RemovedAssumptions, aid)
-				}
+		if s := result.Section(id); s != nil {
+			m = doc.SectionMeta{ConfirmedHash: metaOf(ours, id).ConfirmedHash, Assumptions: metaOf(result, id).Assumptions}
+			var prev *doc.Section
+			if ours != nil {
+				prev = ours.Section(id)
 			}
-			m.ConfirmedHash = om.ConfirmedHash
-			m.Assumptions = slices.DeleteFunc(slices.Clone(rm.Assumptions), func(a doc.Assumption) bool {
-				return slices.Contains(removed[id], a.ID)
-			})
-			m.Retracted = slices.Clone(om.Retracted)
-			for _, a := range om.Assumptions {
-				if slices.Contains(removed[id], a.ID) || hasAssumption(m.Assumptions, a.ID) || hasAssumption(m.Retracted, a.ID) {
-					continue
-				}
-				m.Retracted = append(m.Retracted, a)
-				resp.Retracted = append(resp.Retracted, &pairv1.Assumption{Id: a.ID, Text: a.Text})
+			if mode == modeBaseline && prev == nil || mode == modeEdit && (prev == nil || prev.Hash != s.Hash) {
+				m.ConfirmedHash = s.Hash
+				confirmed = append(confirmed, s)
 			}
 		}
 		dirty = setMeta(result.Front, id, m) || dirty
 	}
-	return dirty
-}
-
-// settle 闭环批注与全部 targets 都已有进度的问题 (删除其问题文件), 然后统一发出事件.
-func (w *Workspace) settle(ix *repo.Index, branch string, fbs []*pairv1.Feedback, resp *pairv1.UpdateResponse) error {
-	for _, fb := range fbs {
-		if fb.Kind == kindDecision {
-			cur, err := w.store.Feedback(branch, fb.Id)
-			if err != nil {
-				return err
-			}
-			if slices.ContainsFunc(cur.Targets, func(t string) bool { return !hasProgress(cur.Progress, t) }) {
-				resp.OpenDecisions = append(resp.OpenDecisions, enrich(ix, cur))
-				continue
-			}
-			if err := os.Remove(w.repo.Path(doc.KindDecision, fb.Id)); err != nil && !errors.Is(err, fs.ErrNotExist) {
-				return err
-			}
-			resp.DeletedDecisions = append(resp.DeletedDecisions, fb.Id)
-		}
-		if err := w.store.Resolve(branch, fb.Id); err != nil {
-			return err
-		}
-		resp.Resolved = append(resp.Resolved, fb.Id)
-	}
-	if _, err := w.reload(); err != nil {
-		return err
-	}
-	if len(resp.DeletedDecisions) > 0 {
-		w.emit(&pairv1.Event{Type: evDecisionClosed, Branch: branch, Ids: resp.DeletedDecisions})
-	}
-	if len(resp.Resolved) > 0 {
-		w.emit(&pairv1.Event{Type: evResolved, Branch: branch, Ids: resp.Resolved})
-	}
-	return nil
-}
-
-func hasProgress(ps []*pairv1.TargetProgress, target string) bool {
-	return slices.ContainsFunc(ps, func(p *pairv1.TargetProgress) bool { return p.Target == target })
+	return confirmed, dirty
 }
 
 func conflictErr(t doc.Target, cs []merge.Conflict) error {
@@ -656,17 +464,20 @@ func setMeta(f *doc.Front, id string, m doc.SectionMeta) bool {
 	if o := f.Sections[id]; o != nil {
 		old = *o
 	}
-	if old.ConfirmedHash == m.ConfirmedHash && slices.Equal(old.Assumptions, m.Assumptions) && slices.Equal(old.Retracted, m.Retracted) {
+	if old.ConfirmedHash == m.ConfirmedHash && slices.Equal(old.Assumptions, m.Assumptions) {
 		return false
 	}
 	f.SetMeta(id, &m)
 	return true
 }
 
-func hasAssumption(as []doc.Assumption, id string) bool {
-	return slices.ContainsFunc(as, func(a doc.Assumption) bool { return a.ID == id })
-}
-
+// union 返回 a 后接 b 中尚未出现的非空项.
 func union(a, b []string) []string {
-	return appendNew(slices.Clone(a), b...)
+	out := slices.Clone(a)
+	for _, id := range b {
+		if id != "" && !slices.Contains(out, id) {
+			out = append(out, id)
+		}
+	}
+	return out
 }

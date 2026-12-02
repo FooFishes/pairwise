@@ -16,7 +16,6 @@ import (
 	"github.com/FooFishes/pairwise/internal/check"
 	"github.com/FooFishes/pairwise/internal/daemon"
 	"github.com/FooFishes/pairwise/internal/doc"
-	"github.com/FooFishes/pairwise/internal/gitx"
 	"github.com/FooFishes/pairwise/internal/repo"
 	"github.com/FooFishes/pairwise/internal/store"
 )
@@ -28,15 +27,10 @@ const subBuffer = 64
 const (
 	evDocChanged     = "doc_changed"
 	evBranchChanged  = "branch_changed"
-	evStageChanged   = "stage_changed"
-	evTrigger        = "trigger"
-	evDrained        = "drained"
-	evResolved       = "resolved"
-	evDecisionClosed = "decision_closed"
-	evSessionChanged = "session_changed"
+	evRequestChanged = "request_changed"
 )
 
-// Workspace 是一个工作树的业务状态: 文档索引、运行态存储与事件订阅.
+// Workspace 是一个工作树的业务状态: 文档索引、运行态存储、事件订阅与阻塞请求的等待者.
 type Workspace struct {
 	pairv1connect.UnimplementedPairServiceHandler
 
@@ -55,8 +49,10 @@ type Workspace struct {
 
 	// wmu 串行化写 .pair/ 文件的操作, 使读取磁盘、合并与写回之间不被其他写入穿插.
 	wmu sync.Mutex
-	// bmu 串行化 bind, 使冲突判定与记录之间不被其他会话的绑定穿插.
-	bmu sync.Mutex
+
+	// reqMu 保护 closed: 每个有等待者的 pending 请求一个通道, 请求结束时关闭以唤醒全部等待者.
+	reqMu  sync.Mutex
+	closed map[string]chan struct{}
 
 	// subMu 同时串行化事件持久化与扇出, 保证订阅者按序号递增收到事件.
 	subMu sync.Mutex
@@ -90,11 +86,6 @@ func New(ctx context.Context, dir string) (daemon.Service, error) {
 	if err != nil {
 		return nil, err
 	}
-	// 常驻进程未运行期间切换过分支时, 旧分支上的绑定同样失效.
-	if err := invalidateBindings(st, branch); err != nil {
-		st.Close()
-		return nil, err
-	}
 	return &Workspace{
 		repo:   r,
 		store:  st,
@@ -103,6 +94,7 @@ func New(ctx context.Context, dir string) (daemon.Service, error) {
 		branch: branch,
 		head:   head,
 		subs:   map[chan *pairv1.Event]struct{}{},
+		closed: map[string]chan struct{}{},
 		done:   make(chan struct{}),
 	}, nil
 }
@@ -128,7 +120,7 @@ func (w *Workspace) sync(ctx context.Context) (*repo.Index, string, error) {
 	return ix, branch, nil
 }
 
-// syncBranch 在 HEAD 变化时切换到新分支, 并使旧分支的绑定失效.
+// syncBranch 在 HEAD 变化时切换到新分支.
 func (w *Workspace) syncBranch(ctx context.Context) error {
 	head, err := os.ReadFile(w.repo.Git.HeadPath())
 	if err != nil {
@@ -149,20 +141,9 @@ func (w *Workspace) syncBranch(ctx context.Context) error {
 	w.branch, w.head = branch, head
 	w.mu.Unlock()
 	if changed {
-		if err := invalidateBindings(w.store, branch); err != nil {
-			return err
-		}
 		w.emit(&pairv1.Event{Type: evBranchChanged, Branch: branch})
 	}
 	return nil
-}
-
-// invalidateBindings 使不属于 branch 的绑定失效. 分离头指针 (如 rebase 中途停下) 不算切换分支, 回到原分支后绑定仍然有效.
-func invalidateBindings(st *store.Store, branch string) error {
-	if gitx.Detached(branch) {
-		return nil
-	}
-	return st.InvalidateBindings(branch)
 }
 
 // reload 从磁盘重建索引, 对内容哈希变化 (含新增与删除) 的文档发 doc_changed, 返回新索引.
@@ -270,7 +251,7 @@ func (w *Workspace) Reload(ctx context.Context) {
 	}
 }
 
-// BranchChanged 按新分支重建索引并使旧分支的绑定失效.
+// BranchChanged 按新分支重建索引.
 func (w *Workspace) BranchChanged(ctx context.Context) {
 	if _, _, err := w.sync(ctx); err != nil {
 		slog.Warn("按新分支重建索引失败", "err", err)
@@ -330,7 +311,7 @@ func (w *Workspace) Ping(context.Context, *pairv1.PingRequest) (*pairv1.PingResp
 	}, nil
 }
 
-// Status 汇总文档、反馈队列与诊断.
+// Status 汇总文档、待核对计数、等待中的请求与诊断.
 func (w *Workspace) Status(ctx context.Context, _ *pairv1.StatusRequest) (*pairv1.StatusResponse, error) {
 	ix, branch, err := w.sync(ctx)
 	if err != nil {
@@ -338,22 +319,16 @@ func (w *Workspace) Status(ctx context.Context, _ *pairv1.StatusRequest) (*pairv
 	}
 	resp := &pairv1.StatusResponse{Root: w.repo.Root(), Branch: branch, UiUrl: w.uiURLValue()}
 	for _, e := range ix.Entries {
-		resp.Docs = append(resp.Docs, summary(e))
+		s := summary(e)
+		resp.Docs = append(resp.Docs, s)
+		resp.PendingCount += s.PendingCount
+		resp.AssumptionCount += s.AssumptionCount
 	}
-	items, err := w.store.ListFeedback(branch)
+	reqs, err := w.store.Requests(false)
 	if err != nil {
 		return nil, err
 	}
-	for _, f := range items {
-		switch f.State {
-		case pairv1.FeedbackState_FEEDBACK_STATE_STAGED:
-			resp.Staged++
-		case pairv1.FeedbackState_FEEDBACK_STATE_TRIGGERED:
-			resp.Triggered++
-		case pairv1.FeedbackState_FEEDBACK_STATE_DRAINED:
-			resp.Drained++
-		}
-	}
+	resp.Waiting = int32(len(reqs))
 	for _, d := range check.Run(ix, check.Options{}) {
 		if d.Severity == doc.SeverityError {
 			resp.ErrorCount++
@@ -362,25 +337,6 @@ func (w *Workspace) Status(ctx context.Context, _ *pairv1.StatusRequest) (*pairv
 		}
 	}
 	return resp, nil
-}
-
-// touchTurn 在请求带会话时, 在单个事务内修改该会话当前回合的累计状态.
-func (w *Workspace) touchTurn(sessionID string, f func(t *store.Turn)) error {
-	if sessionID == "" {
-		return nil
-	}
-	_, err := w.store.UpdateTurn(sessionID, f)
-	return err
-}
-
-// appendNew 把 ids 中尚未出现的项追加到 list.
-func appendNew(list []string, ids ...string) []string {
-	for _, id := range ids {
-		if !slices.Contains(list, id) {
-			list = append(list, id)
-		}
-	}
-	return list
 }
 
 func isNotFound(err error) bool {
