@@ -18,7 +18,6 @@ import (
 
 	pairv1 "github.com/FooFishes/pairwise/gen/pair/v1"
 	"github.com/FooFishes/pairwise/internal/client"
-	"github.com/FooFishes/pairwise/internal/daemon"
 	"github.com/FooFishes/pairwise/internal/output"
 )
 
@@ -31,8 +30,8 @@ type server struct {
 	session string
 }
 
-// Serve 在 stdin/stdout 上运行 MCP Server, 直到宿主关闭连接或 ctx 结束.
-func Serve(ctx context.Context) error {
+// Serve 在 stdin/stdout 上运行 MCP Server, 直到宿主关闭连接或 ctx 结束. version 为向宿主报告的版本.
+func Serve(ctx context.Context, version string) error {
 	dir, err := os.Getwd()
 	if err != nil {
 		return err
@@ -41,7 +40,7 @@ func Serve(ctx context.Context) error {
 	if s.session == "" {
 		s.session = fmt.Sprintf("mcp-%d", os.Getpid())
 	}
-	srv := mcp.NewServer(&mcp.Implementation{Name: "pair", Version: daemon.Version}, nil)
+	srv := mcp.NewServer(&mcp.Implementation{Name: "pair", Version: version}, nil)
 	mcp.AddTool(srv, &mcp.Tool{Name: "status", Description: "查看文档概况、待核对计数与等待中的请求"}, s.status)
 	mcp.AddTool(srv, &mcp.Tool{Name: "list", Description: "列出模块与流程文档"}, s.list)
 	mcp.AddTool(srv, &mcp.Tool{Name: "show", Description: "查看文档或区块原文, 其后按区块标注状态 (已确认规则必须遵守), 附整文件 base"}, s.show)

@@ -1,0 +1,21 @@
+# pair mcp 与宿主会话同生命周期, 可能与常驻进程版本不同: 它接受任意版本的常驻进程, 不请求其退出.
+[windows] skip '复制出的可执行文件需要 .exe 后缀'
+
+exec git init -q -b main
+pair init
+pair serve
+grab PID 'pid ([0-9]+),' stdout
+
+# 复制出的可执行文件修改时间不同, 构建指纹也就不同, 由它运行的 pair mcp 相当于另一版本.
+mkdir old
+cp $PAIR_EXE old/pair
+chmod 755 old/pair
+env MCPCALL_PAIR=$WORK/old/pair
+mcpcall status
+stdout '^工作树 '
+pair serve
+stdout 'pid '$PID','
+
+-- .gitignore --
+.tmp/
+old/

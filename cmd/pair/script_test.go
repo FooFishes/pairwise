@@ -1,6 +1,7 @@
 package main
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -43,6 +44,12 @@ func TestScript(t *testing.T) {
 			}
 			env.Setenv("PAIR_RUNTIME_DIR", runtime)
 			env.Setenv("PAIR_NO_NOTIFY", "1")
+			// 供用例复制出构建指纹不同的另一份可执行文件.
+			exe, err := exec.LookPath("pair")
+			if err != nil {
+				return err
+			}
+			env.Setenv("PAIR_EXE", exe)
 			env.Setenv("HOME", env.WorkDir)
 			env.Setenv("GIT_CONFIG_NOSYSTEM", "1")
 			// 关闭提交后在后台运行的 git maintenance, 它会与临时目录的清理竞争.
@@ -195,7 +202,8 @@ func cmdSleep(ts *testscript.TestScript, neg bool, args []string) {
 // mcpCall 实现程序 `mcpcall TOOL [KEY=VALUE | KEY=@FILE | KEY:=JSON]...`: 以子进程启动 `pair mcp`,
 // 经真实的 stdio MCP 连接调用一次工具. 文本内容写到 stdout, structuredContent 写到 stderr;
 // 工具返回错误时把错误文本写到 stderr 并以 1 退出. TOOL 为 tools/list 时逐行输出工具名.
-// 收到 SIGINT 时取消调用, 客户端随之发送 notifications/cancelled.
+// 收到 SIGINT 时取消调用, 客户端随之发送 notifications/cancelled. 环境变量 MCPCALL_PAIR 指定启动 pair mcp 的
+// 可执行文件, 默认取 PATH 中的 pair.
 func mcpCall(args []string) int {
 	if len(args) == 0 {
 		fmt.Fprintln(os.Stderr, "usage: mcpcall TOOL [KEY=VALUE | KEY=@FILE | KEY:=JSON]...")
@@ -221,7 +229,7 @@ func mcpCall(args []string) int {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt)
 	defer stop()
 	c := mcp.NewClient(&mcp.Implementation{Name: "pairtest", Version: "0"}, nil)
-	cs, err := c.Connect(context.Background(), &mcp.CommandTransport{Command: exec.Command("pair", "mcp")}, nil)
+	cs, err := c.Connect(context.Background(), &mcp.CommandTransport{Command: exec.Command(cmp.Or(os.Getenv("MCPCALL_PAIR"), "pair"), "mcp")}, nil)
 	if err != nil {
 		fmt.Fprintln(os.Stderr, err)
 		return 1

@@ -39,19 +39,24 @@ grab COOKIE 'Set-Cookie: ([^;]+);' stdout
 mcpcall ask title=是否分页 body=@in/card.md 'targets:=["discover#tabs"]' default_option=paged &ask&
 poll '等待开发者回应的请求: 1' pair status
 http -H 'Cookie: '$COOKIE -H 'Content-Type: application/json' POST $RPC/ListRequests '{}'
-stdout '"session":\{"id":"s-mcp", "client":"pairtest", "cwd":"'
+stdout '"session":\s*\{"id":\s*"s-mcp",\s*"client":\s*"pairtest",'
 http -H 'Cookie: '$COOKIE -H 'Content-Type: application/json' POST $RPC/Respond '{"id":"r-1","pick":"infinite","note":"先试试"}'
 wait ask
 stdout '^开发者选择方案 infinite \(无限滚动\)$'
 stdout '^备注: 先试试$'
 stderr '"state":"INTERACTION_STATE_ANSWERED"'
 
-# 宿主取消调用 (notifications/cancelled): 请求标为已取消.
-! mcpcall review 'targets:=["discover#stage"]' &c1&
-poll '等待开发者回应的请求: 1' pair status
-kill -INT c1
-wait c1
-poll '^请求 r-2「过目 discover#stage」已取消' pair wait r-2 --timeout 1
+# 宿主取消调用 (发送 notifications/cancelled 后关闭连接): 请求标为已取消. Windows 不支持向子进程发送 SIGINT.
+[!windows] ! mcpcall review 'targets:=["discover#stage"]' &c1&
+[!windows] poll '等待开发者回应的请求: 1' pair status
+[!windows] kill -INT c1
+[!windows] wait c1
+[!windows] poll '^请求 r-2「过目 discover#stage」已取消' pair wait r-2 --timeout 1
+[windows] ! mcpcall review 'targets:=["discover#stage"]' &c1&
+[windows] poll '等待开发者回应的请求: 1' pair status
+[windows] kill -KILL c1
+[windows] wait c1
+[windows] poll '^请求 r-2「过目 discover#stage」已取消' pair wait r-2 --timeout 1
 
 # 宿主结束 pair mcp 进程: 同样标为已取消.
 ! mcpcall review 'targets:=["discover"]' &c2&

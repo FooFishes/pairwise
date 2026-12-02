@@ -326,7 +326,7 @@ func (a *app) mcpCmd() *cobra.Command {
 		Short: "运行 stdio MCP Server, 供宿主启动",
 		Args:  cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
-			return mcp.Serve(cmd.Context())
+			return mcp.Serve(cmd.Context(), daemon.Version)
 		},
 	}
 }
