@@ -375,15 +375,23 @@ func Stop(ctx context.Context, dir string) (bool, error) {
 	if err != nil {
 		return false, err
 	}
-	if _, err := c.ping(ctx); err != nil {
+	res, err := c.ping(ctx)
+	if err != nil {
 		if c.locked() {
 			return false, c.unreachable()
 		}
 		return false, nil
 	}
 	// socket 在关闭 HTTP 服务时就已不可连接, 但锁要到业务实现关闭后才释放, 此前拉起的新实例会因锁被占用而退出.
+	// 等待中的 pair mcp 会在锁释放后立即拉起新实例, 因此锁被另一个 pid 持有也算旧实例已退出.
 	_, _ = c.Shutdown(ctx, &pairv1.ShutdownRequest{})
-	if !waitUntil(ctx, func() bool { return !c.locked() }) {
+	if !waitUntil(ctx, func() bool {
+		if !c.locked() {
+			return true
+		}
+		info, err := daemon.ReadInfo(c.stateDir)
+		return err == nil && info.PID != int(res.Pid)
+	}) {
 		return true, fmt.Errorf("常驻进程未能在 %s 内退出", waitTimeout)
 	}
 	return true, nil
