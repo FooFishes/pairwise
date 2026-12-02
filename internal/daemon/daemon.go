@@ -75,7 +75,7 @@ func SocketPath(root string) (string, error) {
 	sock := filepath.Join(dir, hex.EncodeToString(sum[:8])+".sock")
 	// sun_path 还要容纳结尾的空字符.
 	if limit := len(syscall.RawSockaddrUnix{}.Path); len(sock) >= limit {
-		return "", fmt.Errorf("Socket 路径 %s 长 %d 字节，含结尾空字符后超出系统上限 %d 字节。\n修复操作：执行 `export PAIR_RUNTIME_DIR=/tmp` 改用更短的运行目录后重试",
+		return "", fmt.Errorf("常驻进程的 Socket 路径 %s 长 %d 字节，含结尾空字符后超出系统上限 %d 字节。\n修复操作：执行 `export PAIR_RUNTIME_DIR=/tmp` 改用更短的运行目录后重试",
 			sock, len(sock), limit)
 	}
 	// 运行目录可以尚不存在; 私有目录位置上已有的任何东西 (文件、符号链接) 都交给 checkPrivate 判断.

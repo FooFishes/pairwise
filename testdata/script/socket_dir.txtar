@@ -23,8 +23,8 @@ pair serve --stop
 # 未运行: 推算的 socket 路径超出系统上限.
 exitcode 1 pair status
 ! stdout .
-[darwin] stderr '^Socket 路径 .* 长 [0-9]+ 字节，含结尾空字符后超出系统上限 104 字节。$'
-[linux] stderr '^Socket 路径 .* 长 [0-9]+ 字节，含结尾空字符后超出系统上限 108 字节。$'
+[darwin] stderr '^常驻进程的 Socket 路径 .* 长 [0-9]+ 字节，含结尾空字符后超出系统上限 104 字节。$'
+[linux] stderr '^常驻进程的 Socket 路径 .* 长 [0-9]+ 字节，含结尾空字符后超出系统上限 108 字节。$'
 stderr '^修复操作：执行 `export PAIR_RUNTIME_DIR=/tmp` 改用更短的运行目录后重试$'
 ! exists .git/pair/daemon.json
 ! exists $PAIR_RUNTIME_DIR
@@ -33,7 +33,7 @@ stderr '^修复操作：执行 `export PAIR_RUNTIME_DIR=/tmp` 改用更短的运
 env PAIR_RUNTIME_DIR=$RUNTIME
 chmod 0755 $SOCKDIR
 exitcode 1 pair status
-stderr '^Socket 目录 .* 的权限为 755，其他用户可访问其中的 Socket。$'
+stderr '^常驻进程的 Socket 目录 .* 的权限为 755，其他用户可访问其中的 Socket。$'
 stderr '^修复操作：执行 `chmod 700 .*` 后重试$'
 ! exists .git/pair/daemon.json
 chmod 0700 $SOCKDIR

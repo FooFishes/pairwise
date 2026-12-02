@@ -20,9 +20,9 @@ func checkPrivate(dir string) error {
 	case err != nil:
 		return err
 	case !fi.IsDir() || fi.Sys().(*syscall.Stat_t).Uid != uint32(os.Getuid()):
-		return fmt.Errorf("Socket 目录 %s 不属于当前用户（可能已被其他用户创建）。\n修复操作：执行 `export PAIR_RUNTIME_DIR=$HOME/.cache/pair` 改用当前用户专属的运行目录后重试", dir)
+		return fmt.Errorf("常驻进程的 Socket 目录 %s 不属于当前用户（可能已被其他用户创建）。\n修复操作：执行 `export PAIR_RUNTIME_DIR=$HOME/.cache/pair` 改用当前用户专属的运行目录后重试", dir)
 	case fi.Mode().Perm()&0o077 != 0:
-		return fmt.Errorf("Socket 目录 %s 的权限为 %o，其他用户可访问其中的 Socket。\n修复操作：执行 `chmod 700 %s` 后重试", dir, fi.Mode().Perm(), dir)
+		return fmt.Errorf("常驻进程的 Socket 目录 %s 的权限为 %o，其他用户可访问其中的 Socket。\n修复操作：执行 `chmod 700 %s` 后重试", dir, fi.Mode().Perm(), dir)
 	}
 	return nil
 }
