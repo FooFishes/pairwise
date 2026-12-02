@@ -20,7 +20,7 @@ flowchart LR
 | --- | --- | --- |
 | **1. 长篇文档阅读成本高，且容易误导后续 Agent** | 开发者通常只提供少量核心意图，其余交互细节与边界条件由 Agent 自行补全，并混在同一篇长文档中按正式规则写出。 | 开发者难以逐行通读核实；后续 Agent 则会将这些未经确认的默认假设当作明确要求严格执行，产出不符合预期的结果。 |
 | **2. 问题集中在回合末尾提出，容易遗漏** | 为避免中途打断执行，Agent 往往先按猜测完成实现，再在回复末尾集中列出多项细节疑问。 | 开发者此时主要关注运行效果与调试，一旦未逐条留意和回复，这些问题就会留在对话历史、文档角落或代码 `TODO` 中无人处理。 |
-| **3. 决策缺少完整上下文** | 遇到设计取舍时，Agent 通常只给出简短提问和相关文件路径；若将问题暂时搁置，后续集中处理时又涉及多个不同模块。 | 开发者需要自行翻阅源码、排查受影响的页面与调用链路并评估改动后果，决策成本高。 |
+| **3. 决策缺少完整上下文** | 遇到设计取舍时，Agent 通常只给出简短提问和相关文件路径，选项以终端纯文本 A/B/C 列出。 | 开发者需要自行翻阅源码、排查受影响的页面与调用链路并评估改动后果，决策成本高。 |
 | **4. 同一事实分散记录，文档容易过期** | 产品规则与接口差距常分散在多份文档和代码注释中；一旦对话提前结束或切换话题，往往来不及同步更新文档。 | 代码演进后旧描述仍留在原处（Doc Rot），需要开发者额外投入精力手工核对和整理。 |
 
 ---
@@ -29,18 +29,20 @@ flowchart LR
 
 ### 2.1 产品定位与命名约定
 
-**Pairwise**（命令行 `pair`，仓库目录 `.pair/`）是一款**与具体编程语言、框架无关的通用开源开发工具**。它从 Git 仓库直接读写纯文本文档，以**具备完整能力的 CLI 与单进程常驻服务**为底座，向上提供桌面 / Web 可视化界面。默认作为无侵入的外部工作台供 Agent 与开发者使用，也可按需接入各类终端与 IDE 宿主插件（Extension）或 Hook 获得自动唤醒、实时转向与更强的同步约束。
+**Pairwise**（命令行 `pair`，仓库目录 `.pair/`）是一款**与具体编程语言、框架无关的通用开源开发工具**。它从 Git 仓库直接读写纯文本文档，以**具备完整能力的 CLI、内置的 MCP Server 与单进程常驻服务**为底座，向上提供可与终端或 IDE 并排常驻的窄屏 Web 工作台。Agent 通过 MCP 工具（或等价的 CLI 命令）读写文档，并在需要开发者拍板或过目时发起阻塞请求；开发者在工作台中阅读视觉化文档、拍板、过目与就地编辑，结果立即回到正在等待的会话。
 
 ### 2.2 设计原则
 
-- **默认无侵入，按需增强约束**：默认形态仅靠 CLI、轻量 Skill 指引与提交前差异检查（`pair check --diff`）工作，不强制拦截原生工具调用；实时会话级约束、自动唤醒与中途转向由可选的宿主 Extension / Hook 提供。
-- **优先保障开发体验（DX）**：开发者只负责查看关键结构与确认方案；影响范围排查、图表更新、过期过渡项清理由 Agent 完成，不需要人工整理文档。
-- **面向模型友好的 CLI 交互**：命令输出与报错信息直接附带面向模型的下一步行动说明与修复命令指引，减少模型试错轮次。
+- **单 Session 同步阻塞，多 Session 独立并行**：需要开发者参与的交互只有两种会话级阻塞请求——拍板（`ask`）与过目（`review`）。发起请求的会话原地等待，开发者回应后结果立即返回给它继续执行；多个会话同时等待时按请求 ID 各自独立，互不影响。没有暂存、发送、事后读取与闭环登记这类伪异步过程，也没有会话锁与回合拦截。
+- **视觉化、结构化的活文档**：文档按扁平区块组织，用 Mermaid、页面线框、方案对比、场景切换与过渡说明等视觉组件代替长篇文字；工作台始终以富视觉形式呈现，纯文本差异只在需要时切换查看。
+- **两层真相，不制造红点**：面向人的状态只有「已确认规则」与「AI 补全 / 待核对细节」两层。已确认规则是 Agent 必须遵守的约束；待核对细节只轻高亮、可一键筛选，Agent 不把它们当死规矩。
+- **人直接改文档**：开发者在工作台就地修改区块正文与假设，落盘即视为确认，不需要派工单让 Agent 改文字。
+- **面向模型友好的输出**：CLI 与 MCP 工具的输出直接附带面向模型的下一步行动说明与修复命令，减少模型试错轮次。
 - **跨技术栈通用**：核心功能不依赖特定编译器、UI 框架或测试截图环境，同样适用于客户端（Flutter、Compose Multiplatform、iOS/Android）、后端（Go、Java、Rust）、Web 与命令行项目。
 - **状态精简与明确的信任边界**：
   - 不要求手动维护主观分类标签（如 `Locked / Flexible` 或优先级标签），也不在业务源码中写入行号引用或产品决策注释；
-  - 仓库持久层仅记录**待确认问题文件**（`decisions/*.md` 存在即待决）、**区块确认内容哈希**（`confirmed_hash`）、**待确认假设列表**（`assumptions`）与**已撤回待知晓假设列表**（`retracted`）；
-  - **威胁模型**：工具机制旨在防止 Agent 在日常更新时**误写或覆盖**确认状态，不设防蓄意伪造 Git 提交。Git 历史中的状态值默认可信，异常改动由常规 Code Review 与 `pair check` 发现。
+  - 仓库持久层只记录**区块确认内容哈希**（`confirmed_hash`）与**待核对假设列表**（`assumptions`）；阻塞请求只存在于本地运行态，不进入 Git 工作区；
+  - **威胁模型**：工具机制旨在防止 Agent 在日常更新时**误写或覆盖**确认状态，不设防蓄意伪造。`confirmed_hash` 由开发者在工作台的确认与编辑写入，Agent 只在迁移存量代码时以基线确认态写入。Git 历史中的状态值默认可信，异常改动由常规 Code Review 与 `pair check` 发现。
 - **图形增强且真正兼容 GitHub 渲染**：在工作台中将 Mermaid 与预设标记块渲染为交互视图；在 GitHub 或普通编辑器中隐藏控制注释，100% 按原生标准 Markdown 渲染。
 
 ---
@@ -52,24 +54,21 @@ flowchart LR
 ```text
 .pair/
 ├── .gitattributes                 # 注册自定义合并驱动 (*.md merge=pair)，解决跨分支 Frontmatter 冲突
-├── config.toml                    # 全局配置（忽略路径规则 ignore_globs、宿主等待超时 ask_wait_timeout_secs 等）
-├── modules/                       # 【常驻 · 模块文档】按页面或核心子系统划分
+├── config.toml                    # 全局配置（忽略路径规则 ignore_globs、CLI 等待超时 ask_wait_timeout_secs 等）
+├── modules/                       # 【模块文档】按页面或核心子系统划分
 │   ├── discover.md
 │   └── account-session.md
-├── flows/                         # 【常驻 · 业务流程】跨多个模块的完整交互链路或调用时序
-│   ├── meal-decide.md
-│   └── sms-login.md
-└── decisions/                     # 【临时 · 待确认问题】仅存放当前分支尚未确认的设计取舍
-    └── closed-shop-policy.md      # 经 pair update --resolves 合入全部目标后由工具自动删除
+└── flows/                         # 【业务流程】跨多个模块的完整交互链路或调用时序
+    ├── meal-decide.md
+    └── sms-login.md
 ```
 
-- **三类文档统一使用 Frontmatter**：
+- **两类文档统一使用 Frontmatter**：
   - `modules/*.md`：包含 `id`、`scope`（关联源码目录 Glob 列表）与 `sections`（区块确认元数据）；
-  - `flows/*.md`：包含 `id` 与 `sections`（无源码 `scope`，关联模块由正文中引用的 `@module#sec` 自动推导）；
-  - `decisions/*.md`：包含 `id`、`targets`（受影响的 `module#sec` 列表）与 `default_option`（超时或未决期间采用的默认方案 ID）。
-- **随分支隔离与跨分支自动合并**：`.pair/` 跟随当前 Git 分支演进，合并主干前可通过 `pair check --strict` 检查是否残留未决的 `decisions/*.md`。针对多分支并行修改同一模块导致 YAML Frontmatter 邻行冲突的问题，`pair init` 在 `.pair/.gitattributes` 中配置自定义 Git Merge Driver（`pair merge-driver %O %A %B`），在执行 `git merge / rebase` 时自动按 Frontmatter 字典键与正文区块做结构级三路合并。
+  - `flows/*.md`：包含 `id` 与 `sections`（无源码 `scope`，关联模块由正文中引用的 `@module#sec` 自动推导）。
+- **随分支隔离与跨分支自动合并**：`.pair/` 跟随当前 Git 分支演进。针对多分支并行修改同一模块导致 YAML Frontmatter 邻行冲突的问题，`pair init` 在 `.pair/.gitattributes` 中配置自定义 Git Merge Driver（`pair merge-driver %O %A %B`），在执行 `git merge / rebase` 时于后台按 Frontmatter 字典键与正文区块做结构级三路合并，开发者无需感知。
 
-### 3.2 扁平区块切分、内容寻址 `confirmed_hash` 与假设追踪
+### 3.2 扁平区块切分、内容寻址 `confirmed_hash` 与假设
 
 ```markdown
 ---
@@ -87,9 +86,6 @@ sections:
         text: "三个分类共用同一排序状态，切换分类不重置"
       - id: no-mealtime
         text: "按非推荐排序请求列表时不传饭点过滤参数"
-    retracted:
-      - id: auto-reset-tab
-        text: "切走页面再返回时自动重置回第一个分类"
 ---
 
 ## 舞台与转盘 <!-- #stage -->
@@ -105,13 +101,13 @@ sections:
    - 二级标题内部的 `###` / `####` 仅作排版或预设组件子项使用，完整归属于所在的二级区块，不单独进入 Frontmatter 的 `sections` 表。修改标题文字不影响 `<!-- #id -->` 锚点，合并时不会被误判为删旧增新。
 2. **以 `confirmed_hash` 作为内容寻址指针（无需回写提交 SHA）**：
    - **保留缩进的归一化规则**：Markdown 列表层级与代码块缩进具有明确语法语义，计算 `confirmed_hash` 时**仅统一换行符（`\r\n` → `\n`）、去除行尾多余空白字符及区块首尾空行，严格保留行首缩进与正文空白**。
-   - **跨机器按历史反查原文**：不在文件中记录提交 SHA（否则提交后回写 SHA 会再次弄脏工作区）。本机未提交前可直接从 `$GIT_DIR/pair/bases/` 读取确认原文；换机器或克隆后需要对比差异时，常驻进程沿 `git log -- <path>` 向前回溯，找到该区块归一化哈希等于 `confirmed_hash` 的历史版本作为对比起点并缓存到本地（若确认后在尚未提交入库前又被改写，历史中无匹配版本，界面直接显示「确认原文未入库」）。合并驱动无需额外处理该字段。
-   - **防无谓降级**：已确认区块被小幅修改（如修错别字）时，保留原有的 `confirmed_hash` 不清空；界面对比历史确认原文，仅显示**「已确认区块含未审阅改动」并高亮改动的字词**，不会打回成整块未确认状态。
-3. **逐条假设（`assumptions`）与撤回持久化列表（`retracted`）**：
-   - Agent 自行补充的默认细节按短 ID 列入 `assumptions`。当 Agent 通过 `pair update --resolves <feedback-id>` 落地针对某条假设（如 `shared-sort`）的修改批注时，工具**精确移除该条已解决的假设**，同区块其余假设（`no-mealtime`）继续保留。
-   - **防撤回假设在提交后丢失**：若 Agent 在未关联对应 `--resolves` 的情况下从 `assumptions` 中删去了某条已有假设，`pair update` 会自动将该条目移入同区块的 `retracted` 列表中随文件入库（而非仅对比 `HEAD`，避免提交后记录消失）。界面将其显式展示为**「Agent 撤回假设」**，直至开发者在界面点击知晓或执行 `pair stage confirm` 时一并清空。
-4. **受控字段保护**：
-   - `pair update` 一律忽略输入文件 Frontmatter 中携带的 `confirmed_hash` 与 `retracted` 修改，这两个字段完全由常驻进程根据历史记录、`--resolves` 闭环及 `stage confirm` 受控计算写回。
+   - **跨机器按历史反查原文**：不在文件中记录提交 SHA（否则提交后回写 SHA 会再次弄脏工作区）。本机可直接从 `$GIT_DIR/pair/confirmed/` 读取确认原文；换机器或克隆后需要对比差异时，常驻进程沿 `git log -- <path>` 向前回溯，找到该区块归一化哈希等于 `confirmed_hash` 的历史版本并缓存到本地（若确认后在尚未提交入库前又被改写，历史中无匹配版本，界面直接显示「确认原文未入库」）。合并驱动无需额外处理该字段。
+3. **两层真相**：
+   - **已确认规则**：区块当前哈希等于 `confirmed_hash`。来源是开发者拍板过（在工作台确认，包括过目中的确认）、在界面直接编辑过，或从存量代码迁入基线。Agent 必须严格遵守。
+   - **AI 补全 / 待核对细节**：没有 `confirmed_hash` 的新区块、确认后又被 Agent 或外部编辑器改动的区块，以及 `assumptions` 中的每一条。界面轻高亮、可一键筛选；Agent 不把它们当死规矩，发现与实测或新意图冲突时可直接推翻，或对影响面大的取舍发起 `ask`。
+   - **改动已确认区块不清空哈希**：已确认区块被 Agent 改动后保留原 `confirmed_hash`，区块转为待核对；开发者需要时可切换查看相对确认原文的字词差异，确认或编辑后即回到已确认。
+4. **逐条假设（`assumptions`）**：Agent 自行补充的默认细节按短 ID 逐条列入所在区块的 `assumptions`，可随实现演进自由增删改。开发者可在工作台直接编辑假设，确认区块时清空其全部假设。
+5. **受控字段保护**：`pair update` 一律忽略输入 Frontmatter 中携带的 `confirmed_hash`，该字段只由常驻进程在确认、工作台编辑与基线写入时写回。
 
 ### 3.3 语法规范、闭合边界与命名空间（GitHub 原生可读）
 
@@ -122,7 +118,7 @@ sections:
 | **二级受管区块锚点** | `## 标题文字 <!-- #tabs -->` | 识别区块 ID `tabs` 用于引用与局部合并 | 注释完全隐藏，仅显示干净的二级标题 |
 | **逻辑、时序与状态** | 标准 ``` ````mermaid ```` 代码块 | 支持缩放、节点点击与路径高亮的交互画布 | GitHub 原生渲染 Mermaid 图表 |
 | **页面组件槽位结构** | ``` ````pw-layout ```` 缩进树代码块 | 统一线框风格的嵌套区块图（不画圆角字号） | 缩进清晰的纯文本层级代码块 |
-| **多方案并排对比** | `<!-- pw:compare id="x" -->` ... `<!-- /pw:compare -->`，内部用 `#### 方案 A <!-- #opt-a -->` | 并排对比卡片，底部带一键选择按钮直连暂存区 | 成对注释隐藏，内部子标题、表格、Mermaid 按标准 Markdown 正常显示 |
+| **多方案并排对比** | `<!-- pw:compare id="x" -->` ... `<!-- /pw:compare -->`，内部用 `#### 方案 A <!-- #opt-a -->` | 并排对比卡片；出现在 `ask` 决策卡片中时可直接点选 | 成对注释隐藏，内部子标题、表格、Mermaid 按标准 Markdown 正常显示 |
 | **多状态场景切换** | `<!-- pw:scenarios id="s" -->` ... `<!-- /pw:scenarios -->`，内部用 `#### 场景 <!-- #night -->` | 顶部场景切换标签栏，点击切换展示对应子节 | 成对注释隐藏，各场景按顺序纵向正常阅读 |
 | **外部依赖过渡说明** | `<!-- pw:workaround id="w" -->` 包裹 `> **过渡做法（解除条件：…）**：…` 至 `<!-- /pw:workaround -->` | 可按「过渡项」单独筛选的状态卡片 | 成对注释隐藏，正文中显示为包含解除条件的标准引用块 |
 
@@ -132,41 +128,62 @@ sections:
 
 ---
 
-## 4. 界面呈现与决策支持
+## 4. 阻塞交互与工作台
 
-### 4.1 差异与假设过滤（无需逐条打卡确认）
+### 4.1 富上下文拍板（`ask`）
 
-界面支持一键过滤「仅看含未确认 `assumptions`、撤回假设或相对 `confirmed_hash` 有局部变动的区块」：
-- 开发者浏览时认为合理的默认实现可直接略过，**不强制逐条点击确认**；
-- 发现某条假设或局部改动不符预期时，点击添加修改说明（进入暂存区），或随手点确认更新 `confirmed_hash`。
+替代终端里的纯文本 A/B/C。Agent 遇到需要开发者拍板的设计取舍时，提交一张决策卡片并原地阻塞等待：
 
-### 4.2 决策上下文与可配置 `--wait` 超时
+1. **卡片内容**：标题、上下文正文、关联的 `module#sec` 目标、默认方案。正文必须包含一个 `pw:compare` 并排方案容器，写明各方案在不同场景下的具体后果（深度）；关联目标列出全仓受影响的区块（广度）；正文可以嵌入 Mermaid、`pw-layout` 与 `pw:scenarios`，并用 `@module#sec` 引用现有规则。
+2. **开发者回应**：在工作台点选方案（可附一句备注）、写一段自定义回复，或点「按默认 / 暂不决定」跳过。
+3. **结果立即返回**：阻塞的会话收到所选方案、备注或回复后继续执行；跳过时 Agent 按默认方案继续。
 
-1. **广度与深度前置**：Agent 调用 `pair ask` 提交问题文档时，必须列出全仓所有受影响模块（广度），并通过 `pw:compare` 写明各候选方案在不同场景下的具体后果（深度）。
-2. **按宿主配置 `--wait` 超时**：针对高影响范围的基础问题，Agent 可调用 `pair ask <id> --file <doc.md> --wait [--timeout <sec>]` 等待确认。默认超时秒数在 `.pair/config.toml` 的 `ask_wait_timeout_secs` 中按项目所用宿主上限配置（内置默认值 `90` 秒，低于 Claude Code 默认 120 秒上限）：超时前确认则立即返回所选方案；超时未响应则以退出码 `0` 正常返回「暂未确认，请先按 `default_option` 继续执行，问题已保留在队列中」（支持后台任务的宿主也可异步运行等待通知）。
+决策卡片存于本地运行态，不写入仓库，不污染 Git 工作区。
+
+### 4.2 文档过目（`review`）
+
+Agent 扩充定性 PRD、完成一批区块改动或阶段性文档变更后，发起阻塞过目：
+
+1. 工作台聚焦展示改动区块，高亮 AI 补全的细节；
+2. 开发者可以就地修改内容（落盘即确认）、确认区块或附带意见；
+3. 点「通过 / 继续」后，人的确认、改动差异、意见与最新的文件基准立即带回当前会话，Agent 据此继续执行。
+
+### 4.3 就地编辑与确认
+
+- 开发者在任何文档视图中都可以直接编辑区块正文与假设，保存即写回文件并视为已确认，不需要再让 Agent 转述。
+- 浏览时认为合理的待核对内容可以一键确认（同时清空该区块的假设），也可以不管它：待核对细节不阻塞任何流程，只是不具备规则的约束力。
+- 编辑基于读取时的文件基准做三路合并，Agent 同时改了同一区块时提示冲突并重新载入，不会静默覆盖。
+
+### 4.4 窄屏伴随工作台
+
+工作台按 400–520px 的窄屏设计，与终端或 IDE 并排常驻：
+
+- **顶栏**：文档切换器与等待列表入口。等待列表是一等入口，按会话列出当前正在阻塞等待回应的请求（宿主、会话、类型、标题、已等待时长），新请求到达时同时触发轻量桌面通知（平台不支持或失败时静默忽略）。
+- **主区域**：只做三件事——视觉化阅读、拍板与过目、就地编辑。区块始终以富视觉组件渲染，字词级差异按需切换；顶部提供「只看待核对」与「只看过渡项」筛选。
+- 没有侧栏与右侧整栏，也不展示会话绑定、暂存或闭环进度之类的过程状态。
 
 ---
 
-## 5. 运行时架构、数据一致性与两档接入模式
+## 5. 运行时架构与数据一致性
 
-### 5.1 基于全功能 CLI 的单进程架构
+### 5.1 单进程架构
 
 ```mermaid
 flowchart TD
     subgraph Frontends["开发者图形界面"]
-        Web["本地 Web 界面"]
-        Desktop["Desktop 桌面端"]
-        IDEPanel["IDE 内嵌面板"]
+        Web["窄屏 Web 工作台"]
+        Desktop["Desktop 桌面端 (后续)"]
+        IDEPanel["IDE 内嵌面板 (后续)"]
     end
 
-    Core["pair 工作区常驻进程 (文档索引 | 基准缓存 | 暂存与反馈队列)"]
+    Core["pair 工作区常驻进程 (文档索引 | 基准缓存 | 阻塞请求与等待者)"]
     Repo[(".pair/ 仓库文档")]
-    GitState[("$GIT_DIR/pair/ 本地运行态持久化")]
-    CLI["pair 全功能 CLI (读写 | 确认与触发 | 差异与语法检查 | watch 事件流)"]
+    GitState[("$GIT_DIR/pair/ 本地运行态")]
+    Notify["系统桌面通知"]
 
-    subgraph Access["Agent 接入方式 (按需渐进)"]
-        DefaultMode["默认：无侵入工作台 + Git 差异检查"]
-        ExtMode["可选：宿主 Extension / Hook 增强 (自动唤醒、实时转向与会话级约束)"]
+    subgraph Agents["Agent 接入"]
+        MCP["pair mcp (stdio MCP Server)"]
+        CLI["pair CLI (非 MCP 宿主)"]
     end
 
     Web <-->|"HTTP 请求 + SSE 推送 (127.0.0.1)"| Core
@@ -174,124 +191,88 @@ flowchart TD
     IDEPanel <-->|"HTTP 请求 + SSE 推送 (127.0.0.1)"| Core
     Core <-->|"只读监听与命令写回"| Repo
     Core <-->|"实时落盘"| GitState
-    Core <-->|"HTTP over Unix Socket"| CLI
-
-    CLI <--> DefaultMode
-    CLI <-->|"封装 CLI 调用与 watch 流"| ExtMode
+    Core -->|"新阻塞请求"| Notify
+    MCP <-->|"HTTP over Unix Socket"| Core
+    CLI <-->|"HTTP over Unix Socket"| Core
 ```
 
-- **单一接口、两个入口**：常驻进程只提供一套 HTTP 接口，同时监听工作树私有的 Unix Domain Socket（供 CLI 调用，Windows 10 1803 起原生支持 AF_UNIX，不再单独实现 Named Pipe）与 `127.0.0.1` 端口（供图形界面调用）。任意 CLI 命令发现常驻进程未运行时自动在后台拉起，同一工作树由文件锁保证只有一个实例。
-- **单向推送用 SSE**：状态变更与 Trigger 事件只需从常驻进程推向界面和插件，界面的操作走普通 HTTP 请求，因此推送采用 SSE 而非 WebSocket。事件按递增序号持久化在 `$GIT_DIR/pair/` 中，断线重连时凭 `Last-Event-ID` 补发错过的事件；`pair watch --jsonl` 读取的是同一条事件流。
+- **单一接口、两个入口**：常驻进程只提供一套 HTTP 接口，同时监听工作树私有的 Unix Domain Socket（供 CLI 与 MCP Server 调用，Windows 10 1803 起原生支持 AF_UNIX，不再单独实现 Named Pipe）与 `127.0.0.1` 端口（供图形界面调用）。任意命令发现常驻进程未运行时自动在后台拉起，同一工作树由文件锁保证只有一个实例。
+- **MCP 承载阻塞**：`pair mcp` 是宿主按会话启动的 stdio MCP Server，把文档读写与阻塞的 `ask` / `review` 作为 MCP 工具暴露给 Claude Code 等宿主。阻塞调用不受 Bash 工具短超时限制，也不会把等待过程刷到终端；宿主对长时 MCP 调用的处理见 [开发计划](plan.md) 4.11 的实测项。
+- **等价 CLI 子命令**：不支持 MCP 的宿主使用同名 CLI 子命令。CLI 单次等待有上限（默认 90 秒），超时返回续等命令 `pair wait`，请求保持等待状态。
+- **单向推送用 SSE**：文档变更与请求变更只需从常驻进程推向界面，界面的操作走普通 HTTP 请求，因此推送采用 SSE 而非 WebSocket。事件按递增序号持久化在 `$GIT_DIR/pair/` 中，断线重连时凭 `Last-Event-ID` 补发错过的事件；`pair watch --jsonl` 读取的是同一条事件流。
 - **本地端口的访问隔离**：`pair serve --open` 启动时生成一次性访问令牌并附在打开的地址中，常驻进程同时校验 `Host` 与 `Origin`，防止其他网页借 DNS 重绑定访问本地端口。
 - 具体的库与工程选型见 [技术选型](tech_stack.md)。
 
 ### 5.2 运行态持久化、`--base` 合并语义与外部手改处理
 
-- **本地持久化（`$GIT_DIR/pair/`）与分支切换**：在当前工作树私有的 Git 目录（普通仓库为 `.git/pair/`，多 Worktree 对应 `.git/worktrees/<name>/pair/`）持久化保存暂存区（Stage）、待消费队列、活跃会话与历史基准缓存，重启后完整恢复且不污染 `git status`。监听到 `.git/HEAD` 切换分支时，立即按新分支重建索引，并将绑定在旧分支上的合并基准与会话绑定置为失效，原分支未发出的暂存项按分支名挂起保留。
-- **`--base` 的精确语义、保留策略与必填校验**：
-  1. **整文件基准哈希**：`--base <hash>` 始终是**目标文件整体的 SHA-256 前 12 位哈希**（由 `pair show` 或 `pair bind` 输出，即使只查看单区块 `pair show discover#tabs` 也返回该时刻 `discover.md` 的整文件哈希，作为 Frontmatter 与正文区块三路合并的共同祖先版本）。
+- **本地持久化（`$GIT_DIR/pair/`）**：在当前工作树私有的 Git 目录（普通仓库为 `.git/pair/`，多 Worktree 对应 `.git/worktrees/<name>/pair/`）持久化阻塞请求、事件日志、文件基准与确认原文缓存，重启后完整恢复且不污染 `git status`。监听到 `.git/HEAD` 切换分支时立即按新分支重建索引；阻塞请求不随分支隔离。
+- **阻塞请求**：按 `request_id` 存于运行态 SQLite，记录发起的 `session_id`；请求在开发者回应或跳过后结束，多个会话的请求互不影响。
+- **`--base` 的精确语义与必填校验**：
+  1. **整文件基准哈希**：`--base <hash>` 始终是**目标文件整体的 SHA-256 前 12 位哈希**（由 `pair show` 输出，即使只查看单区块 `pair show discover#tabs` 也返回该时刻 `discover.md` 的整文件哈希，作为 Frontmatter 与正文区块三路合并的共同祖先版本）。
   2. **缓存与淘汰**：每次对外输出基准哈希时，常驻进程将对应文件全文存入 `$GIT_DIR/pair/bases/<hash>`，保留最近 7 天或最近 100 个快照（按 LRU 清理；若对应内容已在 Git 对象库中也可直接回退读取）。
-  3. **漏传拒绝防误覆盖**：更新已存在的文档时，若未处于已记录基准的 `bind` 会话中且漏传 `--base`，`pair update` **直接拒绝写入**，防止盲目覆盖前序内容；仅新建尚不存在的文档时免传 `--base`。
+  3. **漏传拒绝防误覆盖**：更新已存在的文档时漏传 `--base`，`pair update` **直接拒绝写入**，防止盲目覆盖前序内容；仅新建尚不存在的文档时免传 `--base`。多个会话与工作台同时修改同一文档时，不同区块自动合并，同一区块冲突时后写者被拒绝并重新读取。
 - **外部直接编辑 `.pair/*.md` 的边界（禁止监听期静默回写）**：
-  1. `pair update <id[#sec]>` 支持直接从 stdin 读取局部区块内容，免建临时文件；开启 Hook 时 `before-tool` 会拦截针对 `.pair/**` 的原生 `Edit / Write` 工具引导改用 `pair update`。
-  2. 在未开启 Hook 的默认模式下，文件系统监听无法区分是「开发者在编辑器手改」还是「Agent 用 `Edit` 直接改」，因此统一按「含未审阅改动」展示（开发者手改后可在界面点确认或运行 `pair stage confirm`）。
-  3. **绝不在文件监听回调中静默回写 `.pair/*.md`**：后台改写文件会改变时间戳与内容，导致宿主编辑器或 Agent 报「文件被外部修改需重读」错误。异常的 Frontmatter 改动仅在工作台提示，留待下次执行 `pair update` 时修正或由 `pair check` 报错。
+  1. `pair update <id[#sec]>` 支持直接从 stdin 读取局部区块内容，免建临时文件；接入 Claude Code 插件时，针对 `.pair/**` 的原生 `Edit / Write` 被拦截并引导改用 MCP `update` 工具。
+  2. 文件系统监听无法区分「开发者在编辑器手改」与「Agent 直接改文件」，因此外部改动一律按待核对展示，开发者可在工作台点确认或运行 `pair confirm`。
+  3. **绝不在文件监听回调中静默回写 `.pair/*.md`**：后台改写文件会改变时间戳与内容，导致宿主编辑器或 Agent 报「文件被外部修改需重读」错误。异常的 Frontmatter 改动仅在工作台提示，留待下次写入时修正或由 `pair check` 报错。
 
-### 5.3 两档接入模式详解
-
-#### 第一档（默认）：无侵入工作台模式 + Git 提交钩子兜底
-默认档不挂载 Agent 会话级 Hook，Agent 通过 `SKILL.md` / `AGENTS.md` 指引调用无状态命令（`show`、`lookup`、`ask`、`update --base <hash>`、`drain`）协同工作。
-- **同步保障边界与 Git 级兜底**：由于默认档没有 `before-stop` 实时拦截，对话过程中若 Agent 未按指引更新文档，单靠自觉无法保证同步。为此提供**无需会话身份、覆盖任意 Agent 与人工提交的 `pair check --diff`**（本地挂在 Git **`commit-msg`** 钩子上以便读取完整提交信息，CI 中作为 PR 检查对比目标分支）：
-  - 根据 `git diff`（本地 `commit-msg` 检查暂存区 `--cached`，CI 检查分支区间）找出改动源码落入哪些模块的 `scope`（排除 `config.toml` 全局忽略路径）；
-  - 若命中模块对应的 `.pair/modules/<id>.md` 未发生修改，且提交信息中无 `Pair-Skip: <原因>` trailer，则报错列出漏更新模块与修复命令。
-  - *定位说明*：`check --diff` 只验证关联模块文件是否有改动（哪怕仅改动一处文字也视为通过），属于防止彻底漏改文档的底线兜底，而非语义完整性强约束。
-- **与 Hook 档打通（`prepare-commit-msg` 自动补 Trailer）**：配套提供 Git **`prepare-commit-msg`** 钩子——若常驻进程中已记录当前工作树通过 `--preserve <reason>` 或 `pair skip-update --reason <reason>` 登记过的跳过原因，提交时自动向提交信息末尾追加 `Pair-Skip: <reason>`（提交后清除待用记录），无需开发者或 Agent 手写，避免 `before-stop` 放行后在提交阶段被二次拦截。
-
-#### 第二档（可选）：接入 Extension / Hook 增强模式
-当开发者在常用主力环境（如 Claude Code、OpenCode、VS Code / Cursor、JetBrains）中启用插件或生命周期 Hook 时，解锁自动唤醒、实时转向与回合内防漏检查：
-
-1. **会话身份对齐的四级路径（确定性硬路径优先，消除 CLI 与 Hook 错位）**：
-   - **路径 ①（首选 · `session-start` 环境文件注入）**：在支持会话环境文件的宿主（如 Claude Code 的 `CLAUDE_ENV_FILE`）中，`pair hook session-start` 直接写入 `export PAIR_SESSION_ID=<session_id>`，此后该会话所有 Bash 子进程天然携带同一 ID，无需模型传参。
-   - **路径 ②（首选 · `before-tool` 自动改写入参）**：在支持 `PreToolUse` 修改工具入参（`updatedInput`）的宿主中，`pair hook before-tool` 检测到 Bash 调用 `pair ...` 未带 `--session` 时自动补入 `--session <session_id>`。
-   - **路径 ③（回退 · 注入短码传参）**：宿主不支持前两项时，由 `prompt-submit` Hook 将宿主 `session_id` 映射为短码注入本轮上下文提示，由模型执行 `pair bind discover#tabs --session <tok>` 关联。
-   - **路径 ④（兜底 · `after-tool` 输出捕获）**：若模型漏传 `--session`，紧随 Bash 触发的 `after-tool` Hook 同时持有宿主 `session_id` 与 `pair bind` 输出文本中的唯一 `bind_id`，常驻进程自动完成绑定。
-
-2. **多会话并行绑定与区块冲突判定（零额外协商轮次）**：
-   - 任一方带 `--preserve <reason>`（声明只修缺陷/调样式/重构、不改文档）时直接并行放行，返回内容末尾单向附带另一会话在改区块提示；
-   - 双方均改文档但绑定的 `<!-- #id -->` 区块不重叠时直接并行放行，提交时基于各自会话缓存的 `base` 按区块自动三路合并；仅在命中同一区块时当场返回冲突提示。
-
-3. **通过 `pair update --resolves <id>` 精确闭环反馈与清理临时文件**：
-   - `pair drain` 输出每条已触发反馈时均附带唯一 ID（待确认问题的 `decision-id` 或批注的 `feedback-id`）。
-   - Agent 修改代码后调用 `pair update <module[#sec]> --base <hash> --resolves <id>`，由常驻进程**原子完成**：合并文档内容、精确移除该条反馈对应的 `assumptions` 项、在会话中标记该反馈已闭环，并在问题的所有关联 `targets` 均更新完毕后**由工具自身删除 `.pair/decisions/<id>.md`**（避免 Agent 需要绕过 `.pair/**` 写拦截去手动执行 `rm`）。
-   - **无需改动的目标显式结案（`--no-change`）**：若按选定方案某个 `target` 的现有文档已经成立、无需修改（如方案 A 只影响发现页，选店页规则保持不变），Agent 执行 `pair update <module#sec> --resolves <id> --no-change "<原因>"`。工具不写入正文、无需 `--base`，仅将该目标标记为「已核对 · 无需改动」并记录原因（界面在决策结案记录中展示）；该目标同样计入 `targets` 完成度，所有目标均已更新或显式结案后即删除问题文件，避免 decision 因等不到更新而永久残留。`before-stop` 第 2 步同样将其视为已闭环。
-
-4. **生命周期 Hook 分工与完整 `before-stop` 三步判断规则**：
-   - **`pair hook before-tool`（挂载 `PreToolUse`）**：① 优先检查队列中是否有立即转向（`Steer`）指令，有则即使在读代码、搜文件阶段也立即切入注入（注：无插件时若正阻塞在单条长耗时编译/测试命令内部，需等该命令返回或人工中断后注入）；② 拦截对 `.pair/**` 的直接 `Edit / Write`；③ 写业务源码触及未绑定模块 `scope` 时提示先执行 `pair bind`。
-   - **`pair hook after-tool`（挂载 `PostToolUse`）**：记录修改过的源码路径，并在必要时完成路径 ④ 的 `bind_id` 兜底关联。
-   - **`pair hook before-stop`（挂载 `Stop`）按以下三步顺序确定性判断**：
-     1. **检查待消费反馈队列**：若存在已点击 `Trigger` 发送但尚未 `drain` 的反馈，直接拦截并返回反馈内容，要求当回合一并处理；
-     2. **检查已读反馈是否通过 `--resolves` 闭环**：若本回合通过 `pair drain` 读取过反馈，精确核对每条反馈 ID 是否均已通过 `pair update --resolves <id>` 完成目标更新与 `decision` 清理（无需按时间先后猜测）；未完成则拦截列出剩余未闭环的 ID 与目标模块；
-     3. **结合 `pair bind` 模式核对源码修改**：
-        - **默认模式（`pair bind discover`，新增功能或调整业务规则）**：若修改了模块 `scope` 下的源码，却全程未调用 `pair update` 或 `pair ask`，拦截提示更新文档（若排查后确认确实不涉及规格变更，执行 `pair skip-update --reason "..."` 即可放行，原因同步记入待提交记录供 `prepare-commit-msg` 自动生成 trailer）；
-        - **保持规格模式（`pair bind discover --preserve "修复返回栈异常"`，修缺陷、调样式或内部重构）**：开局已声明不改既有规则，回合结束时即便修改了源码且未动 `.pair/` 也**直接放行，零额外交互耗时**，并将原因记入待提交记录（中途若发现必须改规则仍可随时调用 `pair update` / `pair ask`）。
-     - **单回合防死循环保护**：检查宿主的 `stop_hook_active` 标记并在常驻进程记录 `(session_id, 拦截原因哈希)`；除新到达的 `Trigger` 反馈外，同一原因在单回合内**最多只拦截一次**，第二次尝试结束时直接放行并在工作台标记待核对状态。
+### 5.3 一次完整的协作
 
 ```mermaid
 sequenceDiagram
-    participant Dev as 开发者 (界面或 CLI)
-    participant Core as pair 常驻进程 / CLI
-    participant Wrap as 宿主 Extension / Hook (可选)
-    participant Agent as Coding Agent
+    participant Dev as 开发者 (窄屏工作台)
+    participant Core as pair 常驻进程
+    participant A as 会话 A (pair mcp)
+    participant B as 会话 B (pair mcp)
 
-    opt 已启用 Hook / Extension
-        Wrap->>Core: session-start 注入 PAIR_SESSION_ID (或 before-tool 自动补参)
-        Agent->>Core: pair bind discover#tabs (记录会话绑定与整文件 base 快照)
-    end
-
-    Agent->>Core: pair ask closed-shop-policy --file doc.md
-    Core-->>Dev: 实时展示影响范围与对比卡片
-    Dev->>Core: 选择方案与批注 (持久化至 Stage) -> 点击 Trigger 发送
-
-    alt 已接入宿主 Extension 且 Agent 空闲 (Idle)
-        Core-->>Wrap: pair watch --jsonl 输出 wake 事件
-        Wrap->>Agent: 调宿主原生会话接口自动发起新回合执行 pair drain
-    else 已启用 Hook 且 Agent 执行中 (Running)
-        alt 立即转向 (Steer)
-            Wrap-->>Agent: 借宿主转向接口或下一次 before-tool 立即注入新指令
-        else 常规发送
-            Agent->>Core: 触发 pair hook before-stop (三步检查 + 单次防死循环)
-            Core-->>Agent: 返回待消费反馈，同回合改码并执行 pair update --resolves 原子闭环
-        end
-    else 默认无侵入模式
-        Dev->>Agent: 下次对话顺带触发执行 pair drain (提交时由 commit-msg 钩子兜底)
-    end
+    A->>Core: show discover#list 读取规则与 base
+    A->>Core: ask 打烊店铺如何处理 (pw:compare + targets)
+    Core-->>Dev: 等待列表新增一项 + 桌面通知
+    B->>Core: review pick-shop (阻塞过目)
+    Core-->>Dev: 等待列表新增一项 + 桌面通知
+    Dev->>Core: 在决策卡片中选择方案 A 并附备注
+    Core-->>A: 返回方案 A 与备注 (B 继续等待)
+    A->>Core: update discover#list --base <hash> (按方案 A 修改)
+    Dev->>Core: 在过目视图中就地改一处、给一个区块附意见、点通过
+    Core-->>B: 返回改动差异、意见与新 base
+    B->>Core: update pick-shop#list --base <新 base> (按意见修改，区块待核对)
 ```
 
----
+### 5.4 提交前的兜底检查
 
-## 6. 存量仓库全仓迁移与新项目初始化
+阻塞交互保证了需要人参与的时刻不被遗漏，但 Agent 改了源码却忘记更新文档仍可能发生。`pair check --diff` 不依赖会话身份，覆盖任意 Agent 与人工提交，可在 CI 或 PR 检查中显式执行：
 
-接入已有项目时统一执行**全仓迁移**，避免新旧两套文档长期并存：
-
-1. **初始化与钩子配置**：执行 `pair init` 创建 `.pair/` 目录、生成 `config.toml`、写入 `.pair/.gitattributes` 注册 Git 合并驱动、按需安装 Git `prepare-commit-msg` 与 `commit-msg` 钩子，并输出全仓迁移任务指引。
-2. **梳理拓扑与归拢遗留问题**：引导 Agent 扫描源码与旧 `docs/`，拆分为带 `scope` 与 `<!-- #id -->` 锚点的 `modules/` 和 `flows/`；将业务类代码 `TODO` 迁入 `pw:workaround` 块；将旧文档矛盾或与代码不符之处写入 `decisions/` 待确认。
-3. **来源初始化与旧文档归档**：迁移生成的区块均不带 `confirmed_hash`（初始为未确认状态），核对后归档或移除原有的重复长篇综述文档。
+- 根据 `git diff` 找出改动源码落入哪些模块的 `scope`（排除 `config.toml` 中的忽略路径）；
+- 命中模块对应的 `.pair/modules/<id>.md` 未发生修改时，报错列出漏更新模块与修复命令。
+- *定位说明*：`check --diff` 只验证关联模块文件是否有改动，属于防止彻底漏改文档的底线兜底，而非语义完整性强约束；不安装本地 Git 钩子。
 
 ---
 
-## 7. CLI 交互提示规范与命令列表
+## 6. 存量仓库轻迁移与新项目初始化
+
+接入已有项目时不要求一次性迁完，也不制造满屏未确认：
+
+1. **初始化**：执行 `pair init` 创建 `.pair/` 目录、生成 `config.toml`、写入 `.pair/.gitattributes` 并注册 Git 合并驱动，输出轻迁移指引。不安装任何 Git 钩子。
+2. **先建骨架**：Agent 扫描源码顶层结构，为每个页面或子系统建立只含 `id`、`scope` 与导语的模块骨架。
+3. **按模块渐进补齐**：首次处理某个模块时再拆分带 `<!-- #id -->` 锚点的区块，用 Mermaid、`pw-layout` 等视觉组件表达结构与流程，跨模块链路写入 `flows/`，业务类代码 `TODO` 迁入 `pw:workaround`。
+4. **基线确认态入库**：首次从已有代码抽出的文档以基线确认态写入（新建文档或向骨架追加区块时均可），直接成为已确认规则；需要开发者拍板之处发起 `ask`。核对后归档或移除原有的重复长篇综述文档。
+
+---
+
+## 7. 输出规范与命令列表
 
 ### 7.1 面向模型的引导式输出与明确错误提示
 
-默认文本输出模式（未传 `--json` 时）专为模型阅读设计：成功返回时附带下一步操作提示，失败或拦截时直接给出明确原因与可直接执行的修复命令，避免模型盲目猜测参数。
+CLI 默认文本输出与 MCP 工具的文本内容一致，专为模型阅读设计：成功返回时附带下一步操作提示，失败或拒绝时直接给出明确原因与可直接执行的修复命令，避免模型盲目猜测参数。
 
-- **成功返回附带引导示例**（`pair drain`）：
+- **成功返回附带引导示例**（`ask` 得到回应）：
   ```text
-  已读取 1 条开发者确认反馈：
-  - [id: closed-shop-policy] 选择方案 opt-a (按场景分流：发现页剔除，搜索与选店保留)
-    受影响目标: discover#list, pick-shop#list
+  开发者已拍板 [r-12] 打烊店铺如何处理：
+  - 选择方案 opt-a（按场景分流：发现页剔除，搜索与选店保留）
+  - 备注：选店页置灰即可，不要隐藏
+    关联目标: discover#list, pick-shop#list
 
-  下一步要求：请按上述结论修改业务代码，随后对每个受影响模块执行 `pair update <module#sec> --base <hash> --resolves closed-shop-policy`（某目标确认无需改动时改用 `pair update <module#sec> --resolves closed-shop-policy --no-change "<原因>"`）；全部目标更新或显式结案后工具将自动删除 `.pair/decisions/closed-shop-policy.md`。
+  下一步：按结论修改业务代码，再对每个关联目标执行 `pair show <module#sec>` 与 `pair update <module#sec> --base <hash>` 更新文档。
   ```
 - **失败返回明确修复指令示例**（`pair update` 漏传 `--base`）：
   ```text
@@ -303,32 +284,30 @@ sequenceDiagram
 
 ```bash
 # 1. 初始化、常驻服务与查询检查
-pair init [--git-hooks]                                # 初始化 .pair/、配置 merge driver 及可选 Git 提交钩子
-pair serve [--open]                                    # 启动或连接当前工作树的常驻进程，可选打开本地界面
-pair status                                            # 查看文档概况、未决问题、未审阅区块与暂存队列
-pair list [modules|flows|decisions]                    # 列出模块、流程与待确认问题
-pair show <id[#sec]>                                   # 查看内容并在输出末尾附带当前整文件 base 哈希与更新提示
+pair init                                              # 初始化 .pair/、注册合并驱动，输出轻迁移指引
+pair serve [--open] [--stop]                           # 启动或连接当前工作树的常驻进程，可选打开工作台
+pair status                                            # 文档概况、待核对计数与等待中的请求
+pair list [modules|flows]                              # 列出模块与流程
+pair show <id[#sec]>                                   # 查看内容与区块状态，输出末尾附带当前整文件 base 哈希
 pair lookup <path...>                                  # 根据源码文件路径反查关联的模块文档
 pair check [--strict] [--diff [<base-ref>]]            # 语法与引用校验；--diff 作文件级联动兜底检查
 
-# 2. Agent 协作与文档更新（支持 stdin 输入，忽略输入中的 confirmed_hash 与 retracted）
-pair ask <id> --file <doc.md> [--wait [--timeout <s>]] # 提交待确认问题（默认超时取自 config.toml）
-pair update <id[#sec]> [--file <doc.md>] --base <hash> [--resolves <id...>] # 三路合并更新并原子闭环指定反馈/删除已决问题
-pair update <id#sec> --resolves <id> --no-change <reason>                  # 目标无需改动时显式结案，计入 targets 完成度
-pair drain                                             # 读取已触发（Trigger）的开发者反馈及对应反馈 ID
+# 2. Agent 写入（支持 stdin 输入，忽略输入中的 confirmed_hash）
+pair update <id[#sec]> [--file <doc.md>] --base <hash>  # 三路合并更新
+pair update <id> --kind module|flow                    # 新建文档（免 --base）
+pair update <id[#sec]> ... --baseline                  # 以基线确认态写入从存量代码抽出的新区块
 
-# 3. 开发者决策与反馈发送（界面操作与下列命令一一对应）
-pair stage decide <id> --pick <opt>                    # 将问题选择结果持久化至暂存区（可附带 --note）
-pair stage note <id#sec> [--assumption <aid>] <msg>    # 针对区块或其中某条具体假设添加修改说明至暂存区
-pair stage confirm <id#sec>                            # 计算写入当前区块 confirmed_hash，并清空已阅假设与 retracted 列表
-pair trigger [--steer]                                 # 发送暂存区反馈（--steer 触发立即转向）
+# 3. 阻塞交互（MCP 中为同名工具，阻塞到开发者回应）
+pair ask [--file <card.md>] [--session <id>] [--timeout <s>]   # 提交决策卡片并等待拍板
+pair review <id[#sec]>... [--title <t>] [--message <text>] [--session <id>] [--timeout <s>]  # 发起文档过目并等待
+pair wait <request-id> [--timeout <s>]                 # CLI 超时后续等
 
-# 4. 可选 Extension、会话关联与 Git 钩子命令
-pair bind <id[#sec]...> [--session <id>] [--preserve <msg>] # 关联宿主会话与目标模块区块，缓存整文件合并基准
-pair skip-update [--session <id>] --reason <text>      # 默认绑定模式下确认本次修改不改规格，放行并登记待提交跳过原因
-pair watch [--session <id>] --jsonl                    # 持续输出状态变更与 Trigger 事件流，供插件或界面订阅
-pair session state <idle|running|waiting> [--session <id>] [--capabilities <list>]
-pair hook <session-start|prompt-submit|before-tool|after-tool|before-stop>
-pair git-hook <prepare-commit-msg|commit-msg>          # 自动追加已登记的 Pair-Skip trailer 并在 commit-msg 阶段执行检查
+# 4. 开发者操作
+pair confirm <id[#sec]>                                # 确认区块并清空其假设（工作台中另有就地编辑，落盘即确认）
+
+# 5. 宿主接入与 Git 集成
+pair mcp                                               # stdio MCP Server，由宿主按会话启动
+pair watch --jsonl                                     # 持续输出文档与请求变更事件流
+pair hook before-tool                                  # 拦截编辑工具直接写入 .pair/**
 pair merge-driver <base> <ours> <theirs>               # 供 Git merge/rebase 自动调用的结构化三路合并驱动
 ```
