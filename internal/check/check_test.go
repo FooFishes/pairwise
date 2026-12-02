@@ -114,10 +114,10 @@ id: meal
 
 func TestRun(t *testing.T) {
 	base := map[string]string{
-		".pair/modules/discover.md":      discover,
-		".pair/modules/pick-shop.md":     pickShop,
-		".pair/flows/meal.md":            meal,
-		".pair/decisions/closed-shop.md": "---\nid: other\n---\n", // 旧版目录不加载也不校验
+		".pair/modules/discover.md":  discover,
+		".pair/modules/pick-shop.md": pickShop,
+		".pair/flows/meal.md":        meal,
+		".pair/notes/closed-shop.md": "---\nid: other\n---\n", // modules/ 与 flows/ 以外的文件不加载也不校验
 	}
 	tests := []struct {
 		name   string

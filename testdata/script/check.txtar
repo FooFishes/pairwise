@@ -4,12 +4,12 @@
 exec git init -q -b main
 pair init
 
-# 合法文档与只有 Frontmatter 和前言区的骨架模块: 通过; 旧版 decisions/ 不加载也不校验; 带 stale-meta 警告时非 strict 仍通过.
+# 合法文档与只有 Frontmatter 和前言区的骨架模块: 通过; modules/ 与 flows/ 以外的文件不加载也不校验; 带 stale-meta 警告时非 strict 仍通过.
 cp in/discover.md .pair/modules/discover.md
 cp in/flow.md .pair/flows/browse.md
 cp in/skeleton.md .pair/modules/skeleton.md
-mkdir .pair/decisions
-cp in/legacy.md .pair/decisions/legacy.md
+mkdir .pair/notes
+cp in/legacy.md .pair/notes/legacy.md
 pair check
 stdout '^检查通过$'
 cp in/stale.md .pair/modules/stale.md
@@ -36,7 +36,6 @@ exec git add src/discover/list.go
 stdout '^\.pair/modules/discover.md: 错误 \[doc-not-updated\] 模块「discover」scope 下的源码有改动, 但模块文档未更新: src/discover/list.go$'
 stdout '修复操作: 执行 `pair show discover` 核对规则, 用 `pair update discover#<sec> --base <hash>` 同步后与源码一起提交 \.pair/modules/discover\.md'
 stdout '^下一步: 按各条「修复操作」处理后重新执行 `pair check --diff`$'
-! stdout 'Pair-Skip'
 exec git commit -q -m 'feat: list'
 # 区间模式: <base-ref>...HEAD 内漏改文档同样报错; 补上文档改动后通过.
 ! pair check --diff HEAD~1
@@ -118,7 +117,7 @@ scope:
 ---
 targets: [nope]
 ---
-旧版问题文档.
+不受管的笔记.
 -- in/list.go --
 package discover
 -- in/discover-v2.md --

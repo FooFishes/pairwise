@@ -15,14 +15,14 @@ exitcode 0 pair hook before-tool
 ! stderr .
 ! exists .git/pair
 
-# 已初始化: 无法解析的输入与未知事件以 1 结束; 旧版的其他事件已移除.
+# 已初始化: 无法解析的输入与未知事件以 1 结束.
 pair init
 stdin hook/garbage.txt
 exitcode 1 pair hook before-tool
 ! stdout .
 stderr '^pair hook: 宿主 Hook 输入不是合法的 JSON: '
 stdin hook/write.json
-exitcode 1 pair hook before-stop
+exitcode 1 pair hook bogus
 stderr '^pair hook: 需要恰好一个事件参数: before-tool$'
 exitcode 1 pair hook before-tool --json
 stderr '^pair hook: 需要恰好一个事件参数'

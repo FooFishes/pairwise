@@ -12,13 +12,9 @@ stdout '已注册 Git 合并驱动 merge.pair'
 stdout '轻迁移指引'
 stdout '先建骨架'
 stdout '--baseline'
-! stdout 'git-hooks'
 exists .pair/modules .pair/flows
-! exists .pair/decisions
 cmp .pair/.gitattributes want/gitattributes
 cmp .pair/config.toml want/config.toml
-! exists .git/hooks/commit-msg
-! exists .git/hooks/prepare-commit-msg
 exec git config merge.pair.driver
 stdout '^pair merge-driver %O %A %B$'
 exec git config merge.pair.recursive
@@ -34,10 +30,6 @@ cmp .pair/config.toml want/custom-config.toml
 cmp .pair/.gitattributes want/gitattributes
 pair check
 stdout '检查通过'
-
-# 旧版的 --git-hooks 已移除.
-! pair init --git-hooks
-stderr '未知参数 --git-hooks'
 
 -- want/gitattributes --
 *.md merge=pair

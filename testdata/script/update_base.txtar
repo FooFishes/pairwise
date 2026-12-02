@@ -50,7 +50,7 @@ grep '列表正文 A' .pair/modules/discover.md
 grep '分类正文已更新' .pair/modules/discover.md
 
 # 参数用法错误以退出码 2 结束并给出用法.
-exitcode 2 pair update 'discover#stage' --kind decision --file in/stage.md
+exitcode 2 pair update 'discover#stage' --kind page --file in/stage.md
 stderr '用法错误: --kind 只能是 module 或 flow'
 
 -- .gitignore --

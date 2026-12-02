@@ -172,7 +172,7 @@ func TestMergeDriver(t *testing.T) {
 	}
 }
 
-// TestCommitMsgMissing 覆盖 commit-msg: 源码命中 scope 而模块文档未改且无 Pair-Skip 时拒绝提交并给出修复命令.
+// TestCheckDiffMissing 覆盖 check --diff: 暂存区中命中 scope 的源码有改动而模块文档未改时报错并给出修复命令.
 func TestCheckDiffMissing(t *testing.T) {
 	root, git := newRepo(t, map[string]string{".pair/modules/discover.md": mergeBase})
 	git("add", ".")
@@ -204,12 +204,11 @@ func TestExitCodes(t *testing.T) {
 		{[]string{"ask", "x"}, 2},
 		{[]string{"review"}, 2},
 		{[]string{"wait"}, 2},
-		{[]string{"update", "x", "--kind", "decision"}, 2},
+		{[]string{"update", "x", "--kind", "page"}, 2},
 		{[]string{"watch"}, 2},
 		// 宿主把退出码 2 视为阻塞, hook 的参数问题只以 1 结束.
 		{[]string{"hook"}, 1},
 		{[]string{"hook", "bogus", "--bogus"}, 1},
-		{[]string{"hook", "before-stop"}, 1},
 	}
 	for _, tt := range tests {
 		if code, out, errOut := pair(t, tt.args...); code != tt.code {
