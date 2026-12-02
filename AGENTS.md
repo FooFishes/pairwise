@@ -29,7 +29,9 @@
 
 包结构与依赖方向见 plan.md 第 3 节。几条容易踩错的边界：
 
-- `internal/cli` 不依赖 `internal/core`；除 `init`、`check`、`merge-driver`、`git-hook` 外，命令一律经 Unix Socket 调常驻进程。
+- `internal/cli` 与 `internal/mcp` 都不依赖 `internal/core`。除 `init`、`check`、`merge-driver` 外，命令与 MCP 工具一律经 `internal/client` 走 Unix Socket 调常驻进程。
+- 面向模型的文本（结果、「下一步」与「修复操作」）统一在 `internal/output` 渲染，CLI 与 MCP 共用，两个入口的措辞不各写一份。
+- `internal/mcp` 只做工具定义与参数映射。`ask` / `review` 在其中阻塞等待，期间定时发送进度通知，宿主断开即取消请求。
 - `internal/core` 直接实现生成的 `PairServiceHandler`，业务判断都在这里；`internal/hook` 只做宿主 JSON 的解析与渲染。
 - 文档读写基于原文字节区间拼接，不经过语法树往返；任何改动都要保证未改动区块与 Frontmatter 的字节不变。
 - 文件监听回调中从不写 `.pair/*.md`。
@@ -39,7 +41,11 @@
 
 - 端到端用例在 `testdata/script/*.txtar`，用 testscript 在临时 Git 仓库中跑真实二进制；`cmd/pair/script_test.go` 提供 `grab`、`http`、`poll`、`sleep` 等自定义命令。
 - 不用 Mock：需要 Git、文件系统或常驻进程的地方都用真实的。
-- 改动 Hook 或插件后，在已登录 Claude Code 且装有 `sqlite3`、`jq` 的环境中运行 `scripts/accept-claude.sh`，用真实的 `claude -p` 会话验收会话身份、`.pair/` 写保护、绑定提示、回合结束拦截、转向反馈与会话结束释放绑定。
+- 改动 MCP、Hook、插件或阻塞请求后，在已登录 Claude Code 且装有 `sqlite3`、`jq` 的环境中运行 `scripts/accept-claude.sh`。它用真实的 `claude -p --plugin-dir plugin/claude-code` 会话验收以下行为，并带着工作台 Cookie 调 `Respond` 模拟开发者：
+  - MCP 读写工具可用；
+  - `.pair/` 写保护生效；
+  - `ask` 与 `review` 阻塞后按回应解除，结果带回差异与意见；
+  - 两个并发会话互不干扰。
 - 纯逻辑（合并、区块切分）配表驱动单元测试；用例宁少勿碎，只钉住重要行为。
 
 ## 本地调试
@@ -48,6 +54,9 @@
 - 停止当前工作树的常驻进程：`pair serve --stop`。重新编译后 CLI 发现构建指纹变化会自动重启它。
 - Socket 放在运行目录下的 `pair-<uid>/`，macOS 路径上限 104 字节；临时目录很深时设置较短的 `PAIR_RUNTIME_DIR`（如 `/tmp/pair`）。
 - 观察事件流：`pair watch --jsonl`。
+- 工作台地址由 `pair serve` 输出，带一次性 `?token=`。在浏览器里换成 Cookie 后令牌作废，需要新地址就再执行一次 `pair serve`。
+- `pair mcp` 与宿主会话同生命周期，不因构建指纹变化重启常驻进程。重新编译后先 `pair serve --stop`，再重启宿主会话。
+- 调试插件：`claude -p --plugin-dir plugin/claude-code --debug=mcp,hooks` 输出 MCP 连接、工具调用与 Hook 日志。会话 ID 取 `CLAUDE_CODE_SESSION_ID`，没有时为 `mcp-<pid>`。
 - 在临时仓库里试用时把二进制放到独立路径，避免和其他正在运行的常驻进程共用同一个构建指纹。
 
 ## 约定

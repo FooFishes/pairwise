@@ -18,8 +18,8 @@
 - **已完成 · 重构前形态**：阶段 0 脚手架、A 文档引擎、B CLI 与常驻进程、C Web 工作台、D 会话与宿主接入。
 - **已完成 · 文档重构**：三份文档落定新闭环、契约与验收标准。
 - **已完成 · DX 重构实现**，按以下顺序落地，每步完成后全部测试通过再进入下一步：
-  1. **文档模型与存储**：两层状态（删除 `CHANGED` 状态与 `retracted`）、合并引擎去掉 `retracted` 与问题文档分支、第 3 条 SQLite 迁移、`decisions/` 不再加载。
-  2. **核心与 CLI**：新 proto 契约；`update --baseline`、`confirm`、`ask`、`review`、`wait`；删除暂存、发送、转向、读取、闭环、绑定、跳过与 Git 钩子相关的命令与 RPC；`check` 去掉 `Pair-Skip` 与问题文档规则；`init` 轻迁移。
+  1. **文档模型与存储**：两层状态、合并引擎只处理模块与流程、第 3 条 SQLite 迁移、只加载 `modules/` 与 `flows/`。
+  2. **核心与 CLI**：新 proto 契约；`update --baseline`、`confirm`、`ask`、`review`、`wait`；旧版的反馈队列、会话与 Git 钩子相关命令与 RPC 全部删除；`check` 只保留语法、引用与 `--diff` 规则；`init` 轻迁移。
   3. **MCP 与通知**：`internal/mcp` 与 `pair mcp`、桌面通知。
   4. **Web 工作台**：窄屏伴随布局、等待列表、决策卡片、文档过目、就地编辑、按需字词差异。
   5. **宿主接入与周边**：插件改为 `.mcp.json` + `.pair/` 写保护 Hook、重写 `SKILL.md`、`scripts/accept-claude.sh`、`testdata/script/*.txtar`、README 与 AGENTS.md。验收时用真实的 `claude -p --plugin-dir plugin/claude-code` 会话跑通 MCP 阻塞调用。
@@ -73,7 +73,7 @@ testdata/script/     testscript 端到端用例
 
 ### 4.2 文档模型
 
-- **文档 ID**：`modules/` 与 `flows/` 中的文档 ID 全局唯一，必须与文件名一致。`.pair/` 下其他目录与文件（含旧版的 `decisions/`）不加载、不校验。
+- **文档 ID**：`modules/` 与 `flows/` 中的文档 ID 全局唯一，必须与文件名一致。`.pair/` 下其他目录与文件不加载、不校验。
 - **前言区**：首个 `##` 之前的内容（如 `# 标题` 与导语）作为不受管的前言区参与合并，但不进入 `sections` 表，也不计算确认状态。
 - **骨架文档**：模块文档可以只有 Frontmatter 与前言区、没有任何 `##` 区块，`check` 不报错，供轻迁移先建骨架。
 - **区块哈希**：从 `##` 标题行起至区块末尾，按设计文档的归一化规则（统一换行、去行尾空白、去首尾空行、保留缩进）计算 SHA-256 前 12 位；标题文字属于区块内容，改标题也算改动。
@@ -102,7 +102,7 @@ testdata/script/     testscript 端到端用例
 
 写入 `confirmed_hash` 的途径，都是写回文件的同步操作，不进入任何队列：
 
-- **确认**（`pair confirm <id[#sec]>` 与工作台「确认」，取代原 `stage confirm`）：区块 `confirmed_hash` 设为当前哈希并清空其 `assumptions`；省略 `#sec` 时确认文档的全部区块。成功后输出新 base。
+- **确认**（`pair confirm <id[#sec]>` 与工作台「确认」）：区块 `confirmed_hash` 设为当前哈希并清空其 `assumptions`；省略 `#sec` 时确认文档的全部区块。成功后输出新 base。
 - **工作台就地编辑**（RPC `Edit`，界面上的「保存并确认」）：输入格式与 `update` 相同，带读取时的 `base`，走同一套三路合并；编辑的目标区块（`id#sec`，即使正文未变）以及正文或 `assumptions` 有变化的区块写入新的 `confirmed_hash` 并缓存确认原文，假设按输入设置。同区块冲突时拒绝，工作台提示并重新载入，不覆盖他人写入。
 - **`update --baseline`**：见 4.3。
 - **外部编辑器直接改 `.pair/*.md`**：文件监听无法区分是人还是 Agent，改动区块一律为待核对，可在工作台确认或执行 `pair confirm`。文件监听回调中从不写 `.pair/*.md`。
@@ -154,19 +154,17 @@ MCP 工具（服务名 `pair`，宿主按自身规则加前缀；每个工具的
 
 ### 4.7 RPC 契约
 
-`proto/pair/v1/pair.proto` 中的 `PairService` 收敛为以下 RPC（生成代码同步重建，删除的 RPC 与消息直接移除）：
+`proto/pair/v1/pair.proto` 中的 `PairService` 包含以下 RPC：
 
-- 工作区与文档：`Ping`、`Status`、`ListDocs`、`GetDoc`、`Show`、`Lookup`、`Check`、`SectionDiff`（确认原文与当前原文，供界面按需切换字词差异）。`ShowRequest` 删除 `session_id`。
+- 工作区与文档：`Ping`、`Status`、`ListDocs`、`GetDoc`、`Show`、`Lookup`、`Check`、`SectionDiff`（确认原文与当前原文，供界面按需切换字词差异）。
 - 写入：`Update`（Agent）、`Edit`（工作台）、`Confirm`。
 - 阻塞交互：`Ask`、`Review`、`Wait`、`Respond`（工作台回应）、`ListRequests`。
 - 宿主与进程：`Hook`（只剩 `before-tool`）、`Shutdown`。
 
-删除的 RPC：`WaitDecision`、`Drain`、`StageDecide`、`StageNote`、`StageRemove`、`ListFeedback`、`AckRetracted`、`Trigger`、`Bind`、`SkipUpdate`、`SetSessionState`、`ListSessions`。删除的消息与枚举：`Feedback`、`FeedbackKind`、`FeedbackState`、`Decision`、`TargetProgress`、`Session`、`BoundDoc`，以及上述 RPC 的请求与响应消息。
+主要消息：
 
-主要消息的变化：
-
-- `DocKind` 只有 `MODULE`、`FLOW`；`SectionStatus` 只有 `CONFIRMED`、`PENDING`；`Section` 删除 `retracted`；`DocSummary` 的计数改为 `section_count`、`pending_count`、`assumption_count`、`workaround_count`；`Doc` 删除 `decision`。
-- `UpdateRequest {target, content, base, kind, baseline}`，`UpdateResponse` 删除 `resolved`、`deleted_decisions`、`removed_assumptions`、`retracted`、`open_decisions`。
+- `DocKind` 只有 `MODULE`、`FLOW`；`SectionStatus` 只有 `CONFIRMED`、`PENDING`；`DocSummary` 的计数为 `section_count`、`pending_count`、`assumption_count`、`workaround_count`。
+- `UpdateRequest {target, content, base, kind, baseline}` → `UpdateResponse {doc_id, path, base, created, changed, diff}`。
 - `EditRequest {target, content, base}` → `EditResponse {doc_id, base}`；`ConfirmRequest {target}` → `ConfirmResponse {doc_id, sections, base}`。
 - `StatusResponse {root, branch, docs, pending_count, assumption_count, waiting, error_count, warning_count, ui_url}`，`waiting` 为等待中的请求数。
 - `SessionRef {id, client, cwd}`。
@@ -174,8 +172,8 @@ MCP 工具（服务名 `pair`，宿主按自身规则加前缀；每个工具的
 - `AskCard {body, blocks, targets, options, default_option}`，`options` 为 `pw:compare` 的方案（复用 `BlockItem`）；`ReviewSpec {message, targets, sections}`，`sections` 为过目起点的区块快照（`target`、原文、状态、假设）。
 - `Answer {pick, pick_title, note, reply, comment, sections, bases}`：`sections` 为 `ReviewOutcome {target, outcome, note, diff}`，`outcome` 为 `confirmed | edited | noted | untouched`；`bases` 为 `DocBase {doc_id, base}` 列表。
 - `AskRequest {session, title, body, targets, default_option}` → `AskResponse {request}`；`ReviewRequest {session, title, message, targets}` → `ReviewResponse {request}`；`WaitRequest {id, timeout_secs, cancel_on_disconnect}`（`timeout_secs` 为 0 表示不限；`cancel_on_disconnect` 为真时调用方断开即取消请求，供 `pair mcp` 使用）→ `WaitResponse {request}`；`RespondRequest {id, pick, note, reply, skip, cancel, comment, section_notes}` → `RespondResponse {request}`，`cancel` 为开发者取消；`ListRequestsRequest {include_closed}` → `ListRequestsResponse {requests}`。
-- `HookRequest.event` 只接受 `before-tool`，删除 `env_file`；`HookResponse` 删除 `env_file_append`。
-- `Event {seq, type, at, branch, ids}`，删除 `steer` 与 `session_id`，`type` 见 4.1。
+- `HookRequest {event, payload}`，`event` 只接受 `before-tool`；`HookResponse {output}`。
+- `Event {seq, type, at, branch, ids}`，`type` 见 4.1。
 
 ### 4.8 运行态存储与迁移
 
@@ -183,13 +181,7 @@ MCP 工具（服务名 `pair`，宿主按自身规则加前缀；每个工具的
 - 已有两条迁移不改，追加第 3 条：
 
   ```sql
-  DROP TABLE feedback;
-  DROP TABLE bindings;
-  DROP TABLE turns;
-  DROP TABLE skips;
-  DROP TABLE sessions;
-  -- 旧事件类型已不存在; AUTOINCREMENT 保证序号继续递增, Last-Event-ID 补发不会回退.
-  DELETE FROM events;
+  -- 先删除旧版运行态表并清空 events; AUTOINCREMENT 保证序号继续递增, Last-Event-ID 补发不会回退.
   CREATE TABLE requests (
   	seq INTEGER PRIMARY KEY AUTOINCREMENT,
   	kind TEXT NOT NULL,          -- ask | review
@@ -207,7 +199,7 @@ MCP 工具（服务名 `pair`，宿主按自身规则加前缀；每个工具的
   CREATE INDEX requests_open ON requests (state) WHERE state = 'pending';
   ```
 
-- 旧表直接删除而不是删列：`sessions.code` 带 `UNIQUE` 约束，SQLite 的 `DROP COLUMN` 不允许。旧数据（暂存、队列、绑定、跳过原因）全部丢弃。
+- 旧版运行态表整表删除而不是删列（SQLite 的 `DROP COLUMN` 不允许删除带 `UNIQUE` 约束的列），旧数据全部丢弃。
 - 等待者只在常驻进程内存中，不落库。
 
 ### 4.9 Web 工作台
@@ -220,7 +212,6 @@ MCP 工具（服务名 `pair`，宿主按自身规则加前缀；每个工具的
 - **文档视图**：区块始终以富视觉组件渲染（Mermaid 画布、`pw-layout` 线框、`pw:compare` 对比卡、`pw:scenarios` 标签栏、`pw:workaround` 状态卡）；待核对区块与假设轻高亮；顶部吸附的分段控件「全部 / 待核对 / 过渡项」切换筛选，文档没有过渡项时不显示该项；字词差异只在区块待核对且有确认原文时可切换查看。
 - **就地编辑**：区块进入编辑态后显示 Markdown 源码编辑器与假设列表编辑，「保存并确认」调用 `Edit`（带进入编辑时读取的 base，确认规则见 4.4），冲突时在编辑器内提示，保留本次编辑并提供复制与载入最新内容。
 - **路由**：`#/waiting`（等待列表）、`#/doc/<kind>/<id>[/<sec>]` 与 `#/request/<id>`；首次打开时恰有一个等待中的请求则直达该请求，否则进入等待列表。
-- **删除**：右侧整栏（暂存区、待闭环、会话绑定）、`min-w-[60rem]`、问题文档分组、撤回假设的「知晓」、四种状态角标、区块改动后默认退回纯文本字词差异的行为。
 
 ### 4.10 校验
 
@@ -235,7 +226,6 @@ MCP 工具（服务名 `pair`，宿主按自身规则加前缀；每个工具的
 - **`.mcp.json`**：注册 stdio 服务 `pair`，命令为 `pair mcp`。
 - **`hooks/hooks.json`**：只保留 `PreToolUse` → `pair hook before-tool`，只做一件事：拒绝 `Edit / Write / MultiEdit / NotebookEdit` 写入 `.pair/**`，原因中给出 MCP `update` 工具与等价的 `pair update` 命令；其余情况不输出，交给宿主默认的权限流程。
 - **`skills/pair/SKILL.md`**：规定读写文档、记录假设、何时 `ask`、何时 `review`，以及两层状态的约束力（已确认规则必须遵守，待核对细节不当死规矩）。
-- **删除**：`SessionStart` / `CwdChanged`、`UserPromptSubmit`、`PostToolUse`、`Stop`、`SessionEnd` 五类 Hook，以及 `session-start`、`prompt-submit`、`after-tool`、`before-stop`、`session-end` 子命令、会话短码与 `PAIR_SESSION_ID` 注入、`pair session state`。
 - **失败处理**：拦截只通过 JSON 输出表达，`pair hook` 永远不以退出码 2 结束。不在已初始化的工作树中时静默放行；其他失败以退出码 1 结束并把原因写到 stderr，宿主显示为非阻塞错误。
 - **实测结论**（Claude Code 2.1.334，`claude -p` 挂载记录全部消息的探针 stdio 服务）：
   - **进度令牌**：`tools/call` 的 `_meta` 总带 `progressToken`，`-p` 模式也带。
