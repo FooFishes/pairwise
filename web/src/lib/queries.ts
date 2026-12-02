@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react"
+import { useEffect, useMemo, useState } from "react"
 import {
   useMutation,
   useQuery,
@@ -8,7 +8,9 @@ import {
 } from "@tanstack/react-query"
 import { toast } from "sonner"
 
-import { DocKind } from "@/gen/pair/v1/pair_pb"
+import type { MessageInitShape } from "@bufbuild/protobuf"
+
+import { DocKind, InteractionState, type RespondRequestSchema } from "@/gen/pair/v1/pair_pb"
 import { client, errorText, isNotFound } from "@/lib/rpc"
 
 export const keys = {
@@ -17,8 +19,7 @@ export const keys = {
   doc: (kind: DocKind, id: string) => ["doc", kind, id],
   // 带上区块哈希, 区块再次改动后重新取确认原文与当前内容.
   diff: (target: string, hash: string) => ["diff", target, hash],
-  feedback: ["feedback"],
-  sessions: ["sessions"],
+  requests: ["requests"],
 } as const
 
 export function useStatus() {
@@ -32,11 +33,12 @@ export function useDocs() {
   })
 }
 
-export function useDoc(kind: DocKind, id: string) {
+export function useDoc(kind: DocKind, id: string, enabled = true) {
   return useQuery({
     queryKey: keys.doc(kind, id),
     queryFn: async () => (await client.getDoc({ id, kind })).doc!,
     retry: (count, err) => !isNotFound(err) && count < 1,
+    enabled,
   })
 }
 
@@ -47,74 +49,66 @@ export function useSectionDiff(target: string, hash: string) {
   })
 }
 
-export function useFeedback() {
+/** useRequests 取全部请求, 新的在前; 已结束的请求供请求视图展示结论. */
+export function useRequests() {
   return useQuery({
-    queryKey: keys.feedback,
-    queryFn: async () => (await client.listFeedback({})).items,
+    queryKey: keys.requests,
+    queryFn: async () =>
+      (await client.listRequests({ includeClosed: true })).requests.sort((a, b) => Number(b.createdAt - a.createdAt)),
   })
 }
 
-export function useSessions() {
-  return useQuery({
-    queryKey: keys.sessions,
-    queryFn: async () => (await client.listSessions({})).sessions,
-  })
+export function usePending() {
+  const { data } = useRequests()
+  return useMemo(() => data?.filter((r) => r.state === InteractionState.PENDING) ?? [], [data])
 }
 
 const docKeys: QueryKey[] = [["doc"], keys.docs, ["diff"], keys.status]
-const feedbackKeys: QueryKey[] = [keys.feedback, keys.status]
+const requestKeys: QueryKey[] = [keys.requests, keys.status]
 
-/** useAction 包装写操作: 失败时提示服务端原因, 成功后立即失效相关查询, 不等 SSE 事件. */
-function useAction<V, R>(fn: (v: V) => Promise<R>, invalidate: QueryKey[]) {
+/** useAction 包装写操作: 成功后立即失效相关查询, 不等 SSE 事件. toastErrors 为假时由调用方自行展示错误. */
+function useAction<V, R>(fn: (v: V) => Promise<R>, invalidate: QueryKey[], toastErrors = true) {
   const qc = useQueryClient()
   return useMutation({
     mutationFn: fn,
     onSuccess: () => {
       for (const queryKey of invalidate) void qc.invalidateQueries({ queryKey })
     },
-    onError: (err) => toast.error(errorText(err)),
+    onError: (err) => {
+      if (toastErrors) toast.error(errorText(err))
+    },
   })
 }
 
-export const useConfirm = () =>
-  useAction((target: string) => client.confirm({ target }), docKeys)
+export const useConfirm = () => useAction((target: string) => client.confirm({ target }), docKeys)
 
-export const useAckRetracted = () =>
-  useAction(
-    (v: { target: string; assumptionId: string }) => client.ackRetracted(v),
-    docKeys,
-  )
+export const useEdit = () =>
+  useAction((v: { target: string; content: string; base: string }) => client.edit(v), docKeys, false)
 
-export const useStageNote = () =>
-  useAction(
-    (v: { target: string; assumptionId: string; message: string }) => client.stageNote(v),
-    feedbackKeys,
-  )
+export type Respond = MessageInitShape<typeof RespondRequestSchema>
 
-export const useStageDecide = () =>
-  useAction(
-    (v: { decisionId: string; pick: string; note: string }) => client.stageDecide(v),
-    feedbackKeys,
-  )
-
-export const useStageRemove = () =>
-  useAction((id: string) => client.stageRemove({ id }), feedbackKeys)
-
-export const useTrigger = () =>
-  useAction((steer: boolean) => client.trigger({ steer }), feedbackKeys)
+export const useRespond = () => useAction((v: Respond) => client.respond(v), requestKeys)
 
 /** useEvents 订阅常驻进程的 SSE 事件流并使对应查询失效, 返回连接是否正常. */
 export function useEvents(): boolean {
   const qc = useQueryClient()
   const [connected, setConnected] = useState(true)
   useEffect(() => {
-    // 断线后浏览器自动重连并携带 Last-Event-ID, 由服务端补发错过的事件.
+    // 断线后浏览器自动重连并携带 Last-Event-ID, 由服务端补发错过的事件; 重连成功时整体刷新, 补齐断线期间的状态.
     const es = new EventSource("/events")
-    es.onopen = () => setConnected(true)
-    es.onerror = () => setConnected(false)
+    let lost = false
+    es.onopen = () => {
+      if (lost) void qc.invalidateQueries()
+      lost = false
+      setConnected(true)
+    }
+    es.onerror = () => {
+      lost = true
+      setConnected(false)
+    }
     es.onmessage = (e: MessageEvent<string>) => {
       const ev = JSON.parse(e.data) as { type: string; ids?: string[] }
-      invalidateFor(qc, ev.type, (ev.ids ?? []).map((id) => id.split("#")[0]))
+      invalidateFor(qc, ev.type, ev.ids ?? [])
     }
     return () => es.close()
   }, [qc])
@@ -132,18 +126,9 @@ function invalidateFor(qc: QueryClient, type: string, ids: string[]) {
           (k === "doc" && hit(b)) || (k === "diff" && hit((a as string).split("#")[0])),
       })
       return
-    case "stage_changed":
-    case "trigger":
-    case "drained":
-    case "resolved":
-    case "decision_closed":
-      void qc.invalidateQueries({ queryKey: keys.feedback })
+    case "request_changed":
+      void qc.invalidateQueries({ queryKey: keys.requests })
       void qc.invalidateQueries({ queryKey: keys.status })
-      void qc.invalidateQueries({ queryKey: keys.docs })
-      void qc.invalidateQueries({ queryKey: ["doc", DocKind.DECISION] })
-      return
-    case "session_changed":
-      void qc.invalidateQueries({ queryKey: keys.sessions })
       return
     case "branch_changed":
       void qc.invalidateQueries()

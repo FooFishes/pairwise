@@ -1,25 +1,17 @@
-import { useState, type ComponentProps } from "react"
+import { useContext, useState, type ComponentProps } from "react"
 import ReactMarkdown, { type Components, type ExtraProps } from "react-markdown"
 import remarkGfm from "remark-gfm"
-import { motion } from "motion/react"
+import { AnimatePresence, motion } from "motion/react"
+import { CheckIcon, HourglassIcon } from "lucide-react"
 import { cn } from "cn"
 
-import { Compose } from "@/components/compose"
 import { Mermaid } from "@/components/mermaid"
-import { Badge } from "@/components/ui/badge"
-import { Button } from "@/components/ui/button"
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
-import {
-  BlockKind,
-  DocKind,
-  FeedbackKind,
-  FeedbackState,
-  type Block,
-  type LayoutNode,
-} from "@/gen/pair/v1/pair_pb"
-import { kindName, sentLabels } from "@/lib/rpc"
+import { Capsule, Segmented } from "@/components/kit"
+import { BlockKind, type Block, type BlockItem, type LayoutNode } from "@/gen/pair/v1/pair_pb"
+import { ChoiceContext, type Choice } from "@/lib/choice"
+import { kindName } from "@/lib/rpc"
 import { routeHash, useDocCtx, useNav } from "@/lib/nav"
-import { useStageDecide } from "@/lib/queries"
+import { fade } from "@/lib/ui"
 
 type MdNode = { type: string; value?: string; url?: string; children?: MdNode[] }
 
@@ -59,16 +51,17 @@ function MdLink({ node, href = "", children, ...props }: ComponentProps<"a"> & E
   const { resolve, go } = useNav()
   if (!href.startsWith("@")) {
     return (
-      <a href={href} {...props}>
+      <a href={href} target="_blank" rel="noreferrer" {...props}>
         {children}
       </a>
     )
   }
   const route = resolve(href)
-  if (!route) return children
+  if (!route) return <span className="ref ref-missing">{children}</span>
   return (
     <a
       href={routeHash(route)}
+      className="ref"
       onClick={(e) => {
         // 经 go 跳转才会递增 seq, 重复点击同一引用也会再次定位.
         e.preventDefault()
@@ -94,9 +87,9 @@ export function Markdown({ text, className }: { text: string; className?: string
   )
 }
 
-export function Blocks({ blocks }: { blocks: Block[] }) {
+export function Blocks({ blocks, className }: { blocks: Block[]; className?: string }) {
   return (
-    <div className="flex flex-col gap-3">
+    <div className={cn("flex flex-col gap-3", className)}>
       {blocks.map((b, i) => (
         <BlockView key={b.id || i} block={b} />
       ))}
@@ -121,31 +114,31 @@ function BlockView({ block }: { block: Block }) {
   }
 }
 
-/** DocMermaid 把与本文档区块同名的节点连到该区块. */
+/** DocMermaid 把与所属文档区块同名的节点连到该区块. */
 function DocMermaid({ code }: { code: string }) {
-  const { doc } = useDocCtx()
+  const doc = useDocCtx()
   const { go } = useNav()
   return (
     <Mermaid
       code={code}
-      links={doc.sections.map((s) => s.id)}
-      onLink={(sec) => go({ kind: kindName(doc.kind), id: doc.id, sec })}
+      links={doc?.sections.map((s) => s.id) ?? []}
+      onLink={(sec) => doc && go({ view: "doc", kind: kindName(doc.kind), id: doc.id, sec })}
     />
   )
 }
 
-/** Layout 把 pw-layout 缩进树画成统一线框: 直角、单一字号, 子节点嵌在父节点内. */
+/** Layout 把 pw-layout 缩进树画成线框: 容器为描边圆角框, 叶子为填充色块, 子节点嵌在父节点内. */
 function Layout({ nodes }: { nodes: LayoutNode[] }) {
   return (
-    <div className="flex flex-col gap-1.5 text-xs">
+    <div className="flex flex-col gap-1.5 text-[12.5px]">
       {nodes.map((n, i) =>
         n.children.length === 0 ? (
-          <div key={i} className="border border-foreground/20 bg-muted/40 px-2 py-1.5 text-muted-foreground">
+          <div key={i} className="rounded-md bg-fill px-2.5 py-1.5 text-muted-foreground">
             {n.label}
           </div>
         ) : (
-          <div key={i} className="border border-foreground/20 p-1.5">
-            <div className="px-0.5 pb-1.5">{n.label}</div>
+          <div key={i} className="rounded-lg p-1.5 ring-1 ring-border ring-inset">
+            <div className="px-1 pt-0.5 pb-1.5 font-medium">{n.label}</div>
             <Layout nodes={n.children} />
           </div>
         ),
@@ -154,81 +147,98 @@ function Layout({ nodes }: { nodes: LayoutNode[] }) {
   )
 }
 
-/** Compare 并排展示方案; 在问题文档中, 方案即问题选项时可直接选择并暂存. */
+/** Compare 展示方案对比: 窄屏纵向堆叠, 宽屏并排. 决策卡片中的方案对比可直接点选. */
 function Compare({ block }: { block: Block }) {
-  const { doc, feedback } = useDocCtx()
-  const decide = useStageDecide()
-  const decision = doc.kind === DocKind.DECISION ? doc.decision : undefined
-  const choosable = !!decision && block.items.every((i) => decision.options.some((o) => o.id === i.id))
-  const pick = feedback.find((f) => f.kind === FeedbackKind.DECISION && f.id === doc.id)
-
+  const choice = useContext(ChoiceContext)
+  const choosable = !!choice && block.items.every((i) => choice.options.some((o) => o.id === i.id))
   return (
-    <div className="grid grid-cols-[repeat(auto-fit,minmax(15rem,1fr))] gap-3">
-      {block.items.map((item) => {
-        const picked = choosable && pick?.pick === item.id
-        return (
-          <motion.div
-            key={item.id}
-            layout
-            className={cn(
-              "flex flex-col rounded-lg border bg-card transition-[border-color,box-shadow]",
-              picked && "border-primary/60 ring-1 ring-primary/40",
+    <div
+      role={choosable ? "radiogroup" : undefined}
+      className="grid gap-2.5 transition-opacity duration-200 md:grid-cols-[repeat(auto-fit,minmax(15rem,1fr))]"
+    >
+      {block.items.map((item) =>
+        choosable ? (
+          <Option key={item.id} item={item} choice={choice} />
+        ) : (
+          <div key={item.id} className="flex flex-col gap-2 rounded-xl px-3.5 py-3 ring-1 ring-border ring-inset">
+            <div className="text-[14px] font-semibold">{item.title}</div>
+            <Blocks blocks={item.blocks} />
+          </div>
+        ),
+      )}
+    </div>
+  )
+}
+
+function Option({ item, choice }: { item: BlockItem; choice: Choice }) {
+  const picked = choice.picked === item.id
+  const pick = choice.onPick
+  return (
+    <div
+      role="radio"
+      aria-checked={picked}
+      tabIndex={pick ? 0 : -1}
+      onClick={(e) => {
+        // 图表平移与正文链接不算选择.
+        if ((e.target as Element).closest(".mermaid-canvas, a")) return
+        pick?.(item.id)
+      }}
+      onKeyDown={(e) => {
+        if (e.key === " " || e.key === "Enter") {
+          e.preventDefault()
+          pick?.(item.id)
+        }
+      }}
+      className={cn(
+        "flex flex-col gap-2 rounded-xl bg-card px-3.5 py-3 text-left ring-1 ring-border outline-none ring-inset transition-[box-shadow,background-color] duration-200",
+        pick && "cursor-pointer hover:bg-fill focus-visible:ring-[3px] focus-visible:ring-ring/40",
+        picked && "bg-primary/[0.06] ring-2 ring-primary hover:bg-primary/[0.06]",
+      )}
+    >
+      <div className="flex min-h-6 items-center gap-2.5">
+        <span
+          className={cn(
+            "flex size-[22px] shrink-0 items-center justify-center rounded-full transition-[background-color,box-shadow] duration-200",
+            picked ? "bg-primary text-primary-foreground" : "ring-[1.5px] ring-tertiary ring-inset",
+          )}
+        >
+          <AnimatePresence initial={false}>
+            {picked && (
+              <motion.span
+                initial={{ scale: 0.3, opacity: 0 }}
+                animate={{ scale: 1, opacity: 1 }}
+                exit={{ scale: 0.3, opacity: 0 }}
+                transition={{ type: "spring", bounce: 0.45, duration: 0.35 }}
+              >
+                <CheckIcon className="size-3.5" strokeWidth={3} />
+              </motion.span>
             )}
-          >
-            <div className="flex min-h-9 items-center gap-1.5 border-b px-3 py-1.5">
-              <span className="text-[13px] font-medium">{item.title}</span>
-              {decision?.defaultOption === item.id && <Badge variant="secondary">默认</Badge>}
-              {picked && <Badge>{pick.state === FeedbackState.STAGED ? "已选择" : sentLabels[pick.state]}</Badge>}
-            </div>
-            <div className="flex-1 px-3 py-2.5">
-              <Blocks blocks={item.blocks} />
-            </div>
-            {choosable && (
-              <div className="flex items-center gap-2 border-t px-3 py-1.5">
-                <span className="min-w-0 flex-1 truncate text-xs text-muted-foreground">{picked && pick.note}</span>
-                <Compose
-                  quote={item.title}
-                  placeholder="说明 (可选)"
-                  action="选择"
-                  optional
-                  pending={decide.isPending}
-                  onSubmit={(note, done) =>
-                    decide.mutate({ decisionId: doc.id, pick: item.id, note }, { onSuccess: done })
-                  }
-                  trigger={
-                    <Button size="sm" variant={picked ? "outline" : "default"}>
-                      {picked ? "修改说明" : "选择此方案"}
-                    </Button>
-                  }
-                />
-              </div>
-            )}
-          </motion.div>
-        )
-      })}
+          </AnimatePresence>
+        </span>
+        <span className="min-w-0 flex-1 text-[15px] font-semibold">{item.title}</span>
+        {choice.defaultOption === item.id && <Capsule tone="gray">默认</Capsule>}
+      </div>
+      <Blocks blocks={item.blocks} className="pl-[32px]" />
     </div>
   )
 }
 
 function Scenarios({ block }: { block: Block }) {
-  const [tab, setTab] = useState(block.items[0]?.id)
+  const [tab, setTab] = useState(block.items[0]?.id ?? "")
+  const current = block.items.find((i) => i.id === tab)
   return (
-    <Tabs value={tab} onValueChange={setTab} className="gap-3">
-      <TabsList variant="line">
-        {block.items.map((i) => (
-          <TabsTrigger key={i.id} value={i.id}>
-            {i.title}
-          </TabsTrigger>
-        ))}
-      </TabsList>
-      {block.items.map((i) => (
-        <TabsContent key={i.id} value={i.id}>
-          <motion.div initial={{ opacity: 0, y: 3 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.18 }}>
-            <Blocks blocks={i.blocks} />
+    <div className="flex flex-col gap-3">
+      <div className="-mx-1 overflow-x-auto px-1">
+        <Segmented value={tab} onChange={setTab} items={block.items.map((i) => ({ value: i.id, label: i.title }))} />
+      </div>
+      <AnimatePresence mode="wait" initial={false}>
+        {current && (
+          <motion.div key={current.id} {...fade}>
+            <Blocks blocks={current.blocks} />
           </motion.div>
-        </TabsContent>
-      ))}
-    </Tabs>
+        )}
+      </AnimatePresence>
+    </div>
   )
 }
 
@@ -237,16 +247,19 @@ const workaroundLead = /\*\*过渡做法[（(]解除条件[：:][^*]*[）)]\*\*[
 
 function Workaround({ block }: { block: Block }) {
   return (
-    <div className="rounded-lg border bg-unconfirmed/5 px-3 py-2.5">
-      <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs">
-        <Badge variant="unconfirmed">过渡做法</Badge>
-        <span className="text-muted-foreground">解除条件</span>
-        <span className="font-medium">{block.condition}</span>
+    <div className="flex flex-col gap-1.5 rounded-xl bg-fill px-3.5 py-3">
+      <div className="flex items-center gap-1.5 text-[13px]">
+        <HourglassIcon className="size-3.5 shrink-0 text-muted-foreground" strokeWidth={2.2} />
+        <span className="font-semibold">过渡做法</span>
       </div>
       <Markdown
         text={block.markdown.replace(workaroundLead, "")}
-        className="mt-1.5 [&_blockquote]:border-0 [&_blockquote]:p-0 [&_blockquote]:text-foreground"
+        className="[&_blockquote]:border-0 [&_blockquote]:p-0 [&_blockquote]:text-foreground"
       />
+      <dl className="flex items-baseline gap-2 text-[13px]">
+        <dt className="shrink-0 text-muted-foreground">解除条件</dt>
+        <dd>{block.condition}</dd>
+      </dl>
     </div>
   )
 }

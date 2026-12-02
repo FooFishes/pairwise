@@ -1,7 +1,14 @@
 import { Code, ConnectError, createClient } from "@connectrpc/connect"
 import { createConnectTransport } from "@connectrpc/connect-web"
 
-import { DocKind, FeedbackState, PairService, type Block } from "@/gen/pair/v1/pair_pb"
+import {
+  DocKind,
+  InteractionKind,
+  InteractionState,
+  PairService,
+  type Block,
+  type Interaction,
+} from "@/gen/pair/v1/pair_pb"
 
 /** 同源调用常驻进程, 认证由会话 Cookie 完成. */
 export const client = createClient(
@@ -9,16 +16,15 @@ export const client = createClient(
   createConnectTransport({ baseUrl: window.location.origin }),
 )
 
-export type KindName = "module" | "flow" | "decision"
+export type KindName = "module" | "flow"
 
 export const kindNames: Record<KindName, DocKind> = {
   module: DocKind.MODULE,
   flow: DocKind.FLOW,
-  decision: DocKind.DECISION,
 }
 
 export function kindName(kind: DocKind): KindName {
-  return kind === DocKind.DECISION ? "decision" : kind === DocKind.FLOW ? "flow" : "module"
+  return kind === DocKind.FLOW ? "flow" : "module"
 }
 
 /** errorText 取出面向用户的错误文案. */
@@ -28,6 +34,12 @@ export function errorText(err: unknown): string {
 
 export function isNotFound(err: unknown): boolean {
   return ConnectError.from(err).code === Code.NotFound
+}
+
+/** isConflict 判断写入是否因 base 过期或与他人改动冲突被拒绝. */
+export function isConflict(err: unknown): boolean {
+  const code = ConnectError.from(err).code
+  return code === Code.Aborted || code === Code.FailedPrecondition
 }
 
 /** anchorId 是区块与容器在页面中的锚点, 文件内共享命名空间. */
@@ -40,15 +52,35 @@ export function hasBlock(blocks: Block[], kind: Block["kind"]): boolean {
   return blocks.some((b) => b.kind === kind || b.items.some((i) => hasBlock(i.blocks, kind)))
 }
 
-/** progressLabels 是问题 target 闭环进度的文案. */
-export const progressLabels: Record<string, string> = {
-  pending: "待更新",
-  updated: "已更新",
-  no_change: "无需改动",
+/** splitTarget 把 doc#sec 拆成文档 ID 与区块 ID. */
+export function splitTarget(target: string): [string, string] {
+  const [doc, sec = ""] = target.replace(/^@/, "").split("#")
+  return [doc, sec.split("/")[0]]
 }
 
-/** sentLabels 是已发送反馈在 Agent 读取前后的文案. */
-export const sentLabels: Partial<Record<FeedbackState, string>> = {
-  [FeedbackState.TRIGGERED]: "已发送",
-  [FeedbackState.DRAINED]: "已读取",
+export const kindLabels: Record<InteractionKind, string> = {
+  [InteractionKind.UNSPECIFIED]: "",
+  [InteractionKind.ASK]: "拍板",
+  [InteractionKind.REVIEW]: "过目",
+}
+
+/** stateLabel 是已结束请求的结论文案. */
+export function stateLabel(r: Interaction): string {
+  switch (r.state) {
+    case InteractionState.PENDING:
+      return "等待回应"
+    case InteractionState.CANCELLED:
+      return "已取消"
+    case InteractionState.SKIPPED:
+      return r.ask?.defaultOption ? "按默认继续" : "暂不决定"
+  }
+  if (r.kind === InteractionKind.REVIEW) return "已通过"
+  return r.answer?.pick ? "已选择" : "已回复"
+}
+
+export const outcomeLabels: Record<string, string> = {
+  confirmed: "已确认",
+  edited: "已编辑",
+  noted: "附意见",
+  untouched: "未改动",
 }

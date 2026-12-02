@@ -1,5 +1,5 @@
 import { Toaster as Sonner, type ToasterProps } from "sonner"
-import { CircleCheckIcon, InfoIcon, TriangleAlertIcon, OctagonXIcon, Loader2Icon } from "lucide-react"
+import { CircleCheckIcon, InfoIcon, OctagonXIcon, TriangleAlertIcon } from "lucide-react"
 
 const Toaster = ({ ...props }: ToasterProps) => {
   return (
@@ -7,33 +7,20 @@ const Toaster = ({ ...props }: ToasterProps) => {
       theme="system"
       className="toaster group"
       icons={{
-        success: (
-          <CircleCheckIcon className="size-4" />
-        ),
-        info: (
-          <InfoIcon className="size-4" />
-        ),
-        warning: (
-          <TriangleAlertIcon className="size-4" />
-        ),
-        error: (
-          <OctagonXIcon className="size-4" />
-        ),
-        loading: (
-          <Loader2Icon className="size-4 animate-spin" />
-        ),
+        success: <CircleCheckIcon className="size-[18px] text-confirmed" />,
+        info: <InfoIcon className="size-[18px] text-primary" />,
+        warning: <TriangleAlertIcon className="size-[18px] text-pending" />,
+        error: <OctagonXIcon className="size-[18px] text-destructive" />,
       }}
-      style={
-        {
-          "--normal-bg": "var(--popover)",
-          "--normal-text": "var(--popover-foreground)",
-          "--normal-border": "var(--border)",
-          "--border-radius": "var(--radius)",
-        } as React.CSSProperties
-      }
       toastOptions={{
+        unstyled: true,
         classNames: {
-          toast: "cn-toast",
+          toast:
+            "material flex w-[var(--width)] items-center gap-2.5 rounded-2xl px-4 py-3 text-[14px] text-foreground shadow-[0_0_0_0.5px_rgb(0_0_0/0.06),0_8px_30px_rgb(0_0_0/0.14)]",
+          title: "font-semibold",
+          description: "text-[13px] text-muted-foreground",
+          actionButton:
+            "ml-auto shrink-0 rounded-full bg-primary px-3 py-1 text-[13px] font-semibold text-primary-foreground transition-opacity hover:opacity-90",
         },
       }}
       {...props}

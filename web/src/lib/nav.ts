@@ -1,26 +1,43 @@
 import { createContext, useCallback, useContext, useEffect, useState } from "react"
 
-import { DocKind, type Doc, type DocSummary, type Feedback } from "@/gen/pair/v1/pair_pb"
-import { kindName, kindNames, type KindName } from "@/lib/rpc"
+import type { Doc, DocSummary } from "@/gen/pair/v1/pair_pb"
+import { kindName, kindNames, splitTarget, type KindName } from "@/lib/rpc"
 
-/** Route 是当前打开的文档与要定位的区块, 保存在 location.hash 中. */
-export type Route = {
-  kind: KindName
-  id: string
-  sec?: string
+/** Route 是当前视图, 保存在 location.hash 中: #/doc/<kind>/<id>[/<sec>]、#/request/<id> 与 #/waiting. */
+export type Route = (
+  | { view: "doc"; kind: KindName; id: string; sec?: string }
+  | { view: "request"; id: string }
+  | { view: "waiting" }
+) & {
   // seq 在每次主动跳转时递增, 重复点击同一目标也会再次定位.
   seq?: number
 }
 
+export type DocRoute = Extract<Route, { view: "doc" }>
+
 function parseHash(): Route | null {
-  const [kind, id, sec] = location.hash.replace(/^#\/?/, "").split("/").map(decodeURIComponent)
-  if (!Object.hasOwn(kindNames, kind) || !id) return null
-  return { kind: kind as KindName, id, sec: sec || undefined }
+  const [view, a, b, c] = location.hash.replace(/^#\/?/, "").split("/").map(decodeURIComponent)
+  switch (view) {
+    case "doc":
+      return Object.hasOwn(kindNames, a) && b ? { view, kind: a as KindName, id: b, sec: c || undefined } : null
+    case "request":
+      return a ? { view, id: a } : null
+    case "waiting":
+      return { view }
+  }
+  return null
 }
 
 /** routeHash 是路由在 location.hash 中的写法. */
 export function routeHash(r: Route): string {
-  return "#/" + [r.kind, r.id, r.sec].filter(Boolean).map((s) => encodeURIComponent(s!)).join("/")
+  const parts =
+    r.view === "doc" ? [r.view, r.kind, r.id, r.sec] : r.view === "request" ? [r.view, r.id] : [r.view]
+  return "#/" + parts.filter(Boolean).map((s) => encodeURIComponent(s!)).join("/")
+}
+
+/** routeKey 区分视图实例: 同一文档内切换区块不重建视图. */
+export function routeKey(r: Route): string {
+  return r.view === "doc" ? `doc/${r.kind}/${r.id}` : routeHash(r)
 }
 
 let seq = 0
@@ -53,10 +70,10 @@ export function useNav() {
   const nav = useContext(NavContext)!
   /** resolve 把 doc、doc#sec 或 doc#container/item 形式的定位路径解析为路由, 文档不存在时返回 undefined. */
   const resolve = useCallback(
-    (target: string): Route | undefined => {
-      const [id, rest = ""] = target.replace(/^@/, "").split("#")
-      const doc = nav.docs.find((d) => d.id === id && d.kind !== DocKind.DECISION)
-      return doc && { kind: kindName(doc.kind), id, sec: rest.split("/")[0] || undefined }
+    (target: string): DocRoute | undefined => {
+      const [id, sec] = splitTarget(target)
+      const doc = nav.docs.find((d) => d.id === id)
+      return doc && { view: "doc", kind: kindName(doc.kind), id, sec: sec || undefined }
     },
     [nav.docs],
   )
@@ -70,9 +87,7 @@ export function useNav() {
   return { ...nav, resolve, openTarget }
 }
 
-/** DocCtx 是文档视图内各组件共享的当前文档与当前分支的反馈条目. */
-export type DocCtx = { doc: Doc; feedback: Feedback[] }
+/** DocContext 是正文所属的文档, 用于把 Mermaid 节点连到同名区块; 决策卡片正文不属于任何文档. */
+export const DocContext = createContext<Doc | null>(null)
 
-export const DocContext = createContext<DocCtx | null>(null)
-
-export const useDocCtx = () => useContext(DocContext)!
+export const useDocCtx = () => useContext(DocContext)

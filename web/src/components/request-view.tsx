@@ -1,0 +1,238 @@
+import { useState } from "react"
+import { AnimatePresence, motion } from "motion/react"
+import { ArrowUpRightIcon, ChevronRightIcon, MessageSquareTextIcon } from "lucide-react"
+import { cn } from "cn"
+
+import { Blocks } from "@/components/blocks"
+import { Group, KindTile, LargeTitle } from "@/components/kit"
+import { CancelButton, Footer, Meta, StateChip } from "@/components/request-parts"
+import { ReviewView } from "@/components/review-view"
+import { Assumptions } from "@/components/section"
+import { Button } from "@/components/ui/button"
+import { Kbd } from "@/components/ui/kbd"
+import { Skeleton } from "@/components/ui/skeleton"
+import { Textarea } from "@/components/ui/textarea"
+import { DocKind, InteractionKind, InteractionState, type Interaction } from "@/gen/pair/v1/pair_pb"
+import { ChoiceContext } from "@/lib/choice"
+import { DocContext, useNav } from "@/lib/nav"
+import { useDoc, useRequests, useRespond } from "@/lib/queries"
+import { kindLabels, splitTarget } from "@/lib/rpc"
+import { useNow } from "@/lib/time"
+import { isPending, requestMeta, submitOnModEnter } from "@/lib/ui"
+
+/** RequestView 是单个请求: 拍板或过目, 已结束时展示结论. */
+export function RequestView({ id }: { id: string }) {
+  const q = useRequests()
+  const now = useNow()
+  const r = q.data?.find((x) => x.id === id)
+
+  if (q.isPending) {
+    return (
+      <div className="flex flex-col gap-3 pt-1">
+        <Skeleton className="h-5 w-20" />
+        <Skeleton className="h-8 w-64" />
+        <Skeleton className="mt-5 h-52 rounded-2xl" />
+      </div>
+    )
+  }
+  if (!r) return <p className="py-24 text-center text-[15px] text-muted-foreground">请求不存在</p>
+
+  const pending = r.state === InteractionState.PENDING
+  return (
+    <div className="flex flex-1 flex-col">
+      <LargeTitle
+        eyebrow={
+          <div className="flex min-h-7 items-center gap-2">
+            <KindTile kind={r.kind} size={22} />
+            <span className={cn("text-[13px] font-semibold", r.kind === InteractionKind.ASK ? "text-primary" : "text-confirmed")}>
+              {kindLabels[r.kind]}
+            </span>
+            <AnimatePresence initial={false}>
+              {!pending && (
+                <motion.span initial={{ opacity: 0, scale: 0.9 }} animate={{ opacity: 1, scale: 1 }}>
+                  <StateChip request={r} />
+                </motion.span>
+              )}
+            </AnimatePresence>
+            {pending && <CancelButton id={r.id} className="-mr-2 ml-auto" />}
+          </div>
+        }
+        title={r.title}
+        subtitle={<Meta items={[...requestMeta(r, now), ["编号", r.id]]} className="mt-1" />}
+      />
+      {r.kind === InteractionKind.ASK ? <AskView request={r} /> : <ReviewView request={r} />}
+    </div>
+  )
+}
+
+function AskView({ request: r }: { request: Interaction }) {
+  const card = r.ask!
+  const respond = useRespond()
+  const pending = r.state === InteractionState.PENDING
+  const [pick, setPick] = useState("")
+  const [replying, setReplying] = useState(false)
+  const [text, setText] = useState("")
+  const picked = card.options.find((o) => o.id === pick)
+  const ready = replying ? text.trim() !== "" : !!picked
+
+  const submit = () => {
+    if (!ready || respond.isPending) return
+    respond.mutate(replying ? { id: r.id, reply: text.trim() } : { id: r.id, pick, note: text.trim() })
+  }
+
+  return (
+    <>
+      <AnimatePresence initial={false}>{!pending && <AskOutcome request={r} />}</AnimatePresence>
+      <ChoiceContext
+        value={{
+          options: card.options,
+          defaultOption: card.defaultOption,
+          picked: pending ? pick : (r.answer?.pick ?? ""),
+          onPick: pending
+            ? (id) => {
+                setPick(id)
+                setReplying(false)
+              }
+            : undefined,
+        }}
+      >
+        <DocContext value={null}>
+          <Blocks
+            blocks={card.blocks}
+            className={cn(
+              "mt-5 rounded-2xl bg-card px-4 py-4 shadow-card",
+              pending && replying && "[&_[role=radiogroup]]:opacity-45",
+            )}
+          />
+        </DocContext>
+      </ChoiceContext>
+      {card.targets.length > 0 && <Targets targets={card.targets} />}
+      <div className="h-6 shrink-0" />
+      <AnimatePresence initial={false}>
+        {pending && (
+          <Footer>
+            <Textarea
+              value={text}
+              rows={1}
+              placeholder={replying ? "回复内容" : picked ? `关于「${picked.title}」的备注 (可选)` : "备注 (可选)"}
+              className="max-h-40 bg-card shadow-card focus-visible:shadow-none"
+              onChange={(e) => setText(e.target.value)}
+              onKeyDown={submitOnModEnter(submit)}
+            />
+            <div className="mt-2.5 flex items-center gap-1">
+              <Button variant="plain" className="px-2.5" disabled={respond.isPending} onClick={() => respond.mutate({ id: r.id, skip: true })}>
+                {card.defaultOption ? "按默认继续" : "暂不决定"}
+              </Button>
+              <Button
+                variant="plain"
+                aria-pressed={replying}
+                className="px-2.5 aria-pressed:bg-primary/12"
+                onClick={() => {
+                  setReplying((v) => !v)
+                  setPick("")
+                }}
+              >
+                <MessageSquareTextIcon />
+                自定义回复
+              </Button>
+              <Kbd className="ml-auto hidden sm:inline-flex">⌘↩</Kbd>
+              <Button size="lg" className="min-w-0 max-sm:ml-auto max-sm:px-3.5" disabled={!ready || respond.isPending} onClick={submit}>
+                <span className="truncate">{replying ? "回复" : picked ? `选择「${picked.title}」` : "选择"}</span>
+              </Button>
+            </div>
+          </Footer>
+        )}
+      </AnimatePresence>
+    </>
+  )
+}
+
+/** AskOutcome 是已结束的拍板请求的结论. */
+function AskOutcome({ request: r }: { request: Interaction }) {
+  const a = r.answer
+  const card = r.ask!
+  const def = card.options.find((o) => o.id === card.defaultOption)
+  let lines: [string, string][] = []
+  if (r.state === InteractionState.SKIPPED) lines = def ? [["采用默认方案", def.title]] : []
+  else if (a?.pick) lines = [["方案", a.pickTitle || a.pick], ...(a.note ? [["备注", a.note] as [string, string]] : [])]
+  else if (a?.reply) lines = [["回复", a.reply]]
+  if (lines.length === 0) return null
+  return (
+    <motion.dl
+      initial={{ opacity: 0, height: 0 }}
+      animate={{ opacity: 1, height: "auto" }}
+      className="mt-5 grid grid-cols-[auto_minmax(0,1fr)] overflow-hidden rounded-2xl bg-card text-[15px] shadow-card"
+    >
+      {lines.map(([k, v]) => (
+        <div key={k} className="col-span-2 grid grid-cols-subgrid gap-x-4 px-4 py-3 shadow-[inset_0_-0.5px_0_var(--border)] last:shadow-none">
+          <dt className="text-muted-foreground">{k}</dt>
+          <dd className="font-medium whitespace-pre-wrap">{v}</dd>
+        </div>
+      ))}
+    </motion.dl>
+  )
+}
+
+/** Targets 列出决策影响的区块, 展开后以富视觉组件预览其实时内容. */
+function Targets({ targets }: { targets: string[] }) {
+  return (
+    <Group header="关联区块" className="mt-6">
+      {targets.map((t) => (
+        <Target key={t} target={t} />
+      ))}
+    </Group>
+  )
+}
+
+function Target({ target }: { target: string }) {
+  const { docs, openTarget } = useNav()
+  const [docId, secId] = splitTarget(target)
+  const summary = docs.find((d) => d.id === docId)
+  const q = useDoc(summary?.kind ?? DocKind.MODULE, docId, !!summary)
+  const section = q.data?.sections.find((s) => s.id === secId)
+  const [open, setOpen] = useState(false)
+
+  return (
+    <div className="group/row">
+      <div className="flex items-center gap-1 pr-2 shadow-[inset_0_-0.5px_0_var(--border)] group-last/row:shadow-none">
+        <button
+          type="button"
+          aria-expanded={open}
+          disabled={!section}
+          onClick={() => setOpen((v) => !v)}
+          className="flex min-h-12 min-w-0 flex-1 cursor-default items-center gap-2.5 py-2 pl-4 text-left outline-none disabled:cursor-default"
+        >
+          <ChevronRightIcon
+            className={cn("size-4 shrink-0 text-tertiary transition-transform duration-200", open && "rotate-90")}
+            strokeWidth={2.4}
+          />
+          <span className="min-w-0 truncate text-[15px]">{section?.title ?? target}</span>
+          {section && isPending(section) && <span className="size-2 shrink-0 rounded-full bg-pending" />}
+          <span className="ml-auto truncate font-mono text-[12px] text-muted-foreground">{target}</span>
+        </button>
+        {summary && (
+          <Button variant="ghost" size="icon-sm" aria-label="在文档中打开" onClick={() => openTarget(target)}>
+            <ArrowUpRightIcon />
+          </Button>
+        )}
+      </div>
+      <AnimatePresence initial={false}>
+        {open && section && (
+          <motion.div
+            initial={{ height: 0, opacity: 0 }}
+            animate={{ height: "auto", opacity: 1 }}
+            exit={{ height: 0, opacity: 0 }}
+            className="overflow-hidden"
+          >
+            <DocContext value={q.data!}>
+              <div className="hairline-b px-4 pt-1 pb-4">
+                <Blocks blocks={section.blocks} />
+                {section.assumptions.length > 0 && <Assumptions items={section.assumptions.map((a) => a.text)} />}
+              </div>
+            </DocContext>
+          </motion.div>
+        )}
+      </AnimatePresence>
+    </div>
+  )
+}

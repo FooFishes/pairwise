@@ -1,148 +1,141 @@
-import { useEffect, useMemo } from "react"
+import { useEffect } from "react"
 import { AnimatePresence, motion } from "motion/react"
+import { CheckCircle2Icon, TriangleAlertIcon } from "lucide-react"
+import { cn } from "cn"
 
 import { Blocks } from "@/components/blocks"
+import { LargeTitle, Segmented } from "@/components/kit"
 import { SectionView } from "@/components/section"
-import { Badge } from "@/components/ui/badge"
-import { Empty, EmptyHeader, EmptyTitle } from "@/components/ui/empty"
+import { Button } from "@/components/ui/button"
 import { Skeleton } from "@/components/ui/skeleton"
-import {
-  BlockKind,
-  DocKind,
-  FeedbackKind,
-  FeedbackState,
-  SectionStatus,
-  Severity,
-  type Doc,
-  type Feedback,
-  type Section,
-} from "@/gen/pair/v1/pair_pb"
-import { DocContext, useNav, type Route } from "@/lib/nav"
-import { useDoc } from "@/lib/queries"
-import { anchorId, errorText, hasBlock, isNotFound, kindNames, progressLabels, sentLabels } from "@/lib/rpc"
+import { BlockKind, DocKind, Severity, type Doc } from "@/gen/pair/v1/pair_pb"
+import { DocContext, useNav, type DocRoute } from "@/lib/nav"
+import { useConfirm, useDoc } from "@/lib/queries"
+import { errorText, hasBlock, isNotFound, kindNames } from "@/lib/rpc"
+import { fade, isPending, scrollToSection } from "@/lib/ui"
 
-export type Filters = { review: boolean; workaround: boolean }
+export type Filter = "all" | "pending" | "workaround"
 
-const needsReview = (s: Section) =>
-  s.status !== SectionStatus.CONFIRMED || s.assumptions.length > 0 || s.retracted.length > 0
-
-export function DocView({ route, filters, feedback }: { route: Route; filters: Filters; feedback: Feedback[] }) {
+export function DocView({ route, filter, setFilter }: { route: DocRoute; filter: Filter; setFilter: (f: Filter) => void }) {
   const kind = kindNames[route.kind]
   const q = useDoc(kind, route.id)
+  const confirm = useConfirm()
 
   // 文档渲染完成后再定位区块, 重复跳转到同一区块时依靠 seq 再次触发.
   const docId = q.data?.id
   useEffect(() => {
     if (!docId || !route.sec) return
-    const frame = requestAnimationFrame(() => {
-      const el = document.getElementById(anchorId(route.sec!))
-      if (!el) return
-      el.scrollIntoView({ behavior: "smooth", block: "start" })
-      el.animate(
-        [{ backgroundColor: "color-mix(in oklch, var(--primary) 9%, transparent)" }, { backgroundColor: "transparent" }],
-        { duration: 1400, easing: "ease-out" },
-      )
-    })
+    const frame = requestAnimationFrame(() => scrollToSection(route.sec!))
     return () => cancelAnimationFrame(frame)
   }, [docId, route.sec, route.seq])
 
-  const ctx = useMemo(() => q.data && { doc: q.data, feedback }, [q.data, feedback])
-
   if (q.isPending) {
     return (
-      <div className="flex flex-col gap-3 px-8 py-6">
-        <Skeleton className="h-5 w-48" />
-        <Skeleton className="h-4 w-72" />
-        <Skeleton className="mt-4 h-32" />
+      <div className="flex flex-col gap-3 pt-1">
+        <Skeleton className="h-8 w-52" />
+        <Skeleton className="h-4 w-64" />
+        <Skeleton className="mt-6 h-44 rounded-2xl" />
+        <Skeleton className="h-32 rounded-2xl" />
       </div>
     )
   }
   if (q.isError) {
-    const gone = isNotFound(q.error)
-    return (
-      <Empty>
-        <EmptyHeader>
-          <EmptyTitle>
-            {gone ? (kind === DocKind.DECISION ? "该问题已结案" : "文档不存在") : errorText(q.error)}
-          </EmptyTitle>
-        </EmptyHeader>
-      </Empty>
-    )
+    return <p className="py-24 text-center text-[15px] text-muted-foreground">{isNotFound(q.error) ? "文档不存在" : errorText(q.error)}</p>
   }
 
   const doc = q.data
+  const pendingCount = doc.sections.filter(isPending).length
+  const workarounds = doc.sections.filter((s) => hasBlock(s.blocks, BlockKind.WORKAROUND)).length
+  // 文档中没有过渡项时该筛选不显示, 也不再生效.
+  const mode = filter === "workaround" && workarounds === 0 ? "all" : filter
   const visible = doc.sections.filter(
     (s) =>
       s.id === route.sec ||
-      ((!filters.review || needsReview(s)) && (!filters.workaround || hasBlock(s.blocks, BlockKind.WORKAROUND))),
+      mode === "all" ||
+      (mode === "pending" ? isPending(s) : hasBlock(s.blocks, BlockKind.WORKAROUND)),
   )
+  const items: { value: Filter; label: string; count?: number }[] = [
+    { value: "all", label: "全部" },
+    { value: "pending", label: "待核对", count: pendingCount },
+  ]
+  if (workarounds > 0) items.push({ value: "workaround", label: "过渡项", count: workarounds })
 
   return (
-    <DocContext value={ctx!}>
-      <header className="flex h-11 shrink-0 items-center gap-2 border-b px-5">
-        <h1 className="max-w-[70%] shrink-0 truncate text-[13px] font-semibold">{doc.title || doc.id}</h1>
-        <span className="min-w-0 truncate font-mono text-[11px] text-muted-foreground">
-          {doc.id} {doc.path}
-        </span>
-      </header>
-      <div className="min-h-0 flex-1 overflow-y-auto">
-        <motion.div
-          initial={{ opacity: 0, y: 4 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.2, ease: "easeOut" }}
-          className="mx-auto flex max-w-3xl flex-col px-8 pt-5 pb-24"
-        >
-          <DocMeta doc={doc} />
-          {doc.decision && <DecisionSummary doc={doc} feedback={feedback} />}
-          {doc.preambleBlocks.length > 0 && (
-            // 前言区的一级标题即文档标题, 已在顶栏显示.
-            <div className="mt-4 [&_.md>h1]:hidden">
-              <Blocks blocks={doc.preambleBlocks} />
-            </div>
+    <DocContext value={doc}>
+      <DocHeader doc={doc} />
+      <div className="material sticky top-0 z-10 -mx-4 mt-3 flex items-center gap-2 px-4 py-2.5">
+        <Segmented value={mode} onChange={setFilter} items={items} />
+        <AnimatePresence initial={false}>
+          {pendingCount > 0 && (
+            <motion.div {...fade} className="ml-auto">
+              <Button variant="plain" className="px-2" disabled={confirm.isPending} onClick={() => confirm.mutate(doc.id)}>
+                全部确认
+              </Button>
+            </motion.div>
           )}
-          <div className="mt-2 flex flex-col">
-            <AnimatePresence initial={false}>
-              {visible.map((s) => (
-                <SectionView key={s.id} section={s} />
-              ))}
-            </AnimatePresence>
-          </div>
-          {doc.sections.length > 0 && visible.length === 0 && (
-            <p className="py-10 text-center text-xs text-muted-foreground">没有符合筛选的区块</p>
-          )}
-        </motion.div>
+        </AnimatePresence>
       </div>
+      {doc.preambleBlocks.length > 0 && mode === "all" && (
+        // 前言区的一级标题即文档标题, 已在页头显示.
+        <Blocks blocks={doc.preambleBlocks} className="mt-2 px-1 [&_.md>h1]:hidden" />
+      )}
+      <div className="mt-3 flex flex-col gap-3">
+        <AnimatePresence initial={false}>
+          {visible.map((s) => (
+            <SectionView key={s.id} doc={doc} section={s} />
+          ))}
+        </AnimatePresence>
+      </div>
+      <AnimatePresence>
+        {doc.sections.length > 0 && visible.length === 0 && (
+          <motion.div {...fade} className="flex flex-col items-center gap-2 py-20 text-muted-foreground">
+            {mode === "pending" && <CheckCircle2Icon className="size-9 text-confirmed" strokeWidth={1.6} />}
+            <p className="text-[15px]">{mode === "pending" ? "全部区块已确认" : "没有符合筛选的区块"}</p>
+          </motion.div>
+        )}
+      </AnimatePresence>
     </DocContext>
   )
 }
 
-function DocMeta({ doc }: { doc: Doc }) {
+function DocHeader({ doc }: { doc: Doc }) {
   const { openTarget } = useNav()
-  if (doc.scope.length + doc.refs.length + doc.diagnostics.length === 0) return null
   return (
-    <div className="flex flex-col gap-2">
+    <div className="flex flex-col gap-3">
+      <LargeTitle
+        eyebrow={<span className="text-[13px] font-semibold text-primary">{kindLabel[doc.kind]}</span>}
+        title={doc.title || doc.id}
+        subtitle={<span className="font-mono text-[12px]">{doc.path}</span>}
+      />
       {(doc.scope.length > 0 || doc.refs.length > 0) && (
-        <div className="flex flex-wrap items-center gap-1">
+        <div className="flex flex-wrap items-center gap-1.5 px-1">
           {doc.scope.map((g) => (
-            <Badge key={g} variant="outline" className="font-mono">
+            <span key={g} className="rounded-full bg-fill px-2.5 py-0.5 font-mono text-[12px] text-muted-foreground">
               {g}
-            </Badge>
+            </span>
           ))}
           {doc.refs.map((r) => (
-            <Badge key={r} variant="secondary" asChild>
-              <button type="button" onClick={() => openTarget(r)}>
-                @{r}
-              </button>
-            </Badge>
+            <button
+              key={r}
+              type="button"
+              className="rounded-full bg-primary/10 px-2.5 py-0.5 text-[12px] font-medium text-primary transition-colors hover:bg-primary/16"
+              onClick={() => openTarget(r)}
+            >
+              @{r}
+            </button>
           ))}
         </div>
       )}
       {doc.diagnostics.length > 0 && (
-        <ul className="flex flex-col gap-0.5 rounded-md border px-3 py-2 text-xs">
+        <ul className="flex flex-col gap-1.5 rounded-2xl bg-card px-4 py-3 text-[13px] shadow-card">
           {doc.diagnostics.map((d, i) => (
-            <li key={i} className={d.severity === Severity.ERROR ? "text-destructive" : "text-unconfirmed"}>
-              {d.line > 0 && <span className="mr-1.5 font-mono text-muted-foreground">L{d.line}</span>}
-              {d.message}
+            <li key={i} className="flex gap-2">
+              <TriangleAlertIcon
+                className={cn("mt-0.5 size-3.5 shrink-0", d.severity === Severity.ERROR ? "text-destructive" : "text-pending")}
+                strokeWidth={2.4}
+              />
+              {d.line > 0 && <span className="shrink-0 font-mono text-muted-foreground">L{d.line}</span>}
+              <span className="min-w-0">{d.message}</span>
             </li>
           ))}
         </ul>
@@ -151,58 +144,4 @@ function DocMeta({ doc }: { doc: Doc }) {
   )
 }
 
-/** DecisionSummary 汇总问题的受影响目标与闭环进度、默认方案与当前选择. */
-function DecisionSummary({ doc, feedback }: { doc: Doc; feedback: Feedback[] }) {
-  const { openTarget } = useNav()
-  const d = doc.decision!
-  const title = (id: string) => d.options.find((o) => o.id === id)?.title || id
-  const pick = feedback.find((f) => f.kind === FeedbackKind.DECISION && f.id === doc.id)
-  return (
-    <dl className="mt-1 grid grid-cols-[auto_minmax(0,1fr)] items-baseline gap-x-5 gap-y-2 rounded-lg border px-4 py-3 text-xs">
-      <dt className="text-muted-foreground">受影响目标</dt>
-      <dd className="flex flex-col gap-1">
-        {d.targets.map((t) => {
-          const p = d.progress.find((p) => p.target === t)
-          return (
-            <div key={t} className="flex flex-wrap items-baseline gap-x-2">
-              <button type="button" className="font-mono text-primary hover:underline" onClick={() => openTarget(t)}>
-                {t}
-              </button>
-              {p && (
-                <span className={p.status === "pending" ? "text-muted-foreground" : "text-confirmed"}>
-                  {progressLabels[p.status]}
-                </span>
-              )}
-              {p?.reason && <span className="text-muted-foreground">{p.reason}</span>}
-            </div>
-          )
-        })}
-      </dd>
-      <dt className="text-muted-foreground">默认方案</dt>
-      <dd>{title(d.defaultOption)}</dd>
-      <dt className="text-muted-foreground">当前选择</dt>
-      <dd>
-        <AnimatePresence mode="wait" initial={false}>
-          <motion.span
-            key={pick ? `${pick.pick}-${pick.state}` : "none"}
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            transition={{ duration: 0.15 }}
-            className="flex flex-wrap items-baseline gap-x-2"
-          >
-            {pick ? (
-              <>
-                <span className="font-medium">{pick.pickTitle || title(pick.pick)}</span>
-                <span className="text-muted-foreground">{pick.state === FeedbackState.STAGED ? "已暂存" : sentLabels[pick.state]}</span>
-                {pick.note && <span className="text-muted-foreground">{pick.note}</span>}
-              </>
-            ) : (
-              <span className="text-muted-foreground">未选择</span>
-            )}
-          </motion.span>
-        </AnimatePresence>
-      </dd>
-    </dl>
-  )
-}
+const kindLabel: Record<number, string> = { [DocKind.MODULE]: "模块", [DocKind.FLOW]: "流程" }

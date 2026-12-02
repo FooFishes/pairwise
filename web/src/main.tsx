@@ -19,7 +19,7 @@ createRoot(document.getElementById("root")!).render(
       <MotionConfig reducedMotion="user" transition={{ type: "spring", bounce: 0, duration: 0.25 }}>
         <TooltipProvider delayDuration={400}>
           <App />
-          <Toaster position="bottom-right" />
+          <Toaster position="top-center" offset={60} />
         </TooltipProvider>
       </MotionConfig>
     </QueryClientProvider>

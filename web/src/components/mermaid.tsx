@@ -1,22 +1,11 @@
-import { useEffect, useEffectEvent, useRef, useState, useSyncExternalStore } from "react"
+import { useEffect, useEffectEvent, useRef, useState } from "react"
 import type { PanZoom } from "panzoom"
 import { MinusIcon, PlusIcon, ScanIcon } from "lucide-react"
 import { cn } from "cn"
 
 import { Button } from "@/components/ui/button"
 import { Skeleton } from "@/components/ui/skeleton"
-
-const darkQuery = window.matchMedia("(prefers-color-scheme: dark)")
-
-function useDark() {
-  return useSyncExternalStore(
-    (cb) => {
-      darkQuery.addEventListener("change", cb)
-      return () => darkQuery.removeEventListener("change", cb)
-    },
-    () => darkQuery.matches,
-  )
-}
+import { useDark } from "@/lib/theme"
 
 // 流程图与状态图节点的 DOM id 形如 [<前缀>-]flowchart-<节点 ID>-<序号>.
 const nodeDomId = /(?:^|-)(?:flowchart|state)-(.+)-\d+$/
@@ -30,6 +19,49 @@ function nodeTarget(el: Element, ids: string[]): string | undefined {
 }
 
 let renderSeq = 0
+
+// Mermaid 的 base 主题按系统配色覆盖: 白底节点、浅灰描边与次要文字色连线; 关掉 neo 外观默认的渐变描边与灰色投影, 深色下它们像发光.
+const lightVars = {
+  background: "#ffffff",
+  primaryColor: "#ffffff",
+  primaryTextColor: "#1d1d1f",
+  primaryBorderColor: "#c7c7cc",
+  secondaryColor: "#e8f1ff",
+  tertiaryColor: "#f2f2f7",
+  lineColor: "#8e8e93",
+  textColor: "#1d1d1f",
+  clusterBkg: "#fafafc",
+  clusterBorder: "#d1d1d6",
+  edgeLabelBackground: "#f2f2f7",
+  noteBkgColor: "#fff6e5",
+  noteBorderColor: "#ffcc80",
+  actorBkg: "#ffffff",
+  actorBorder: "#c7c7cc",
+  signalColor: "#636366",
+  useGradient: false,
+  dropShadow: "drop-shadow(0 1px 1.5px rgb(0 0 0 / 0.08))",
+}
+const darkVars = {
+  darkMode: true,
+  background: "#1c1c1e",
+  primaryColor: "#2c2c2e",
+  primaryTextColor: "#f5f5f7",
+  primaryBorderColor: "#48484a",
+  secondaryColor: "#1b2b44",
+  tertiaryColor: "#2c2c2e",
+  lineColor: "#8e8e93",
+  textColor: "#f5f5f7",
+  clusterBkg: "#232325",
+  clusterBorder: "#48484a",
+  edgeLabelBackground: "#2c2c2e",
+  noteBkgColor: "#3a2f17",
+  noteBorderColor: "#7a5c1f",
+  actorBkg: "#2c2c2e",
+  actorBorder: "#48484a",
+  signalColor: "#aeaeb2",
+  useGradient: false,
+  dropShadow: "none",
+}
 
 // 缩放下限: Mermaid 标签默认 16px, 适应画布宽度时不缩到约 11px 以下; 更宽的图表左对齐, 平移查看其余部分.
 const MIN_SCALE = 0.7
@@ -106,8 +138,8 @@ export function Mermaid({
       ])
       mermaid.initialize({
         startOnLoad: false,
-        theme: dark ? "dark" : "neutral",
-        fontFamily: getComputedStyle(document.body).fontFamily,
+        theme: "base",
+        themeVariables: { ...(dark ? darkVars : lightVars), fontFamily: getComputedStyle(document.body).fontFamily, fontSize: "14px" },
         suppressErrorRendering: true,
       })
       let svg: string
@@ -180,9 +212,9 @@ export function Mermaid({
   return (
     <>
       {error && (
-        <div className="rounded-lg border px-3 py-2" title={error}>
-          <p className="text-xs text-destructive">图表无法渲染</p>
-          <pre className="mt-1.5 font-mono text-[12px] whitespace-pre-wrap text-muted-foreground">{code}</pre>
+        <div className="rounded-xl bg-fill px-3.5 py-3" title={error}>
+          <p className="text-[13px] font-medium text-destructive">图表无法渲染</p>
+          <pre className="mt-1.5 font-mono text-[12.5px] whitespace-pre-wrap text-muted-foreground">{code}</pre>
         </div>
       )}
       {/* 渲染失败时画布只隐藏不卸载, 图表源码修正后仍可在原处重新渲染. */}
@@ -190,23 +222,23 @@ export function Mermaid({
         ref={canvas}
         hidden={!!error}
         className={cn(
-          "mermaid-canvas group/canvas relative cursor-grab overflow-hidden rounded-lg border bg-muted/30 active:cursor-grabbing",
+          "mermaid-canvas group/canvas relative cursor-grab overflow-hidden rounded-xl bg-fill active:cursor-grabbing",
           !ready && "h-40",
         )}
       >
-        {!ready && <Skeleton className="absolute inset-3" />}
+        {!ready && <Skeleton className="absolute inset-3 rounded-lg" />}
         <div style={{ maskImage: fadeMask(edges.left, edges.right) }}>
           <div ref={stage} className="p-4 [&>svg]:mx-auto" />
         </div>
         {ready && (
-          <div className="absolute right-2 bottom-2 flex gap-0.5 rounded-md border bg-background/90 p-0.5 opacity-0 shadow-xs backdrop-blur transition-opacity group-hover/canvas:opacity-100">
-            <Button variant="ghost" size="icon-xs" aria-label="缩小" onClick={() => zoom(0.8)}>
+          <div className="material absolute right-2 bottom-2 flex gap-0.5 rounded-[10px] p-0.5 opacity-0 shadow-raised transition-opacity duration-200 group-hover/canvas:opacity-100">
+            <Button variant="ghost" size="icon-sm" aria-label="缩小" onClick={() => zoom(0.8)}>
               <MinusIcon />
             </Button>
-            <Button variant="ghost" size="icon-xs" aria-label="放大" onClick={() => zoom(1.25)}>
+            <Button variant="ghost" size="icon-sm" aria-label="放大" onClick={() => zoom(1.25)}>
               <PlusIcon />
             </Button>
-            <Button variant="ghost" size="icon-xs" aria-label="适应画布" onClick={fit}>
+            <Button variant="ghost" size="icon-sm" aria-label="适应画布" onClick={fit}>
               <ScanIcon />
             </Button>
           </div>
