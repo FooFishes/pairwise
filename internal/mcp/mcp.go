@@ -1,10 +1,8 @@
-// Package mcp 是 stdio MCP Server: 把工具调用映射为对常驻进程的 RPC, 文本内容与等价 CLI 子命令的输出一致,
-// structuredContent 为响应 JSON.
+// Package mcp 是 stdio MCP Server: 把工具调用映射为对常驻进程的 RPC, 结果只有文本内容, 与等价 CLI 子命令的输出一致.
 package mcp
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"os"
@@ -13,7 +11,6 @@ import (
 
 	"connectrpc.com/connect/v2"
 	"github.com/modelcontextprotocol/go-sdk/mcp"
-	"google.golang.org/protobuf/encoding/protojson"
 	"google.golang.org/protobuf/proto"
 
 	pairv1 "github.com/FooFishes/pairwise/gen/pair/v1"
@@ -166,7 +163,7 @@ func (s *server) block(ctx context.Context, req *mcp.CallToolRequest,
 	for {
 		res, err := c.Wait(ctx, &pairv1.WaitRequest{Id: r.Id, CancelOnDisconnect: true})
 		if err == nil {
-			return result(res, output.Request(res.Request))
+			return result(output.Request(res.Request))
 		}
 		if connect.CodeOf(err) != connect.CodeUnavailable || ctx.Err() != nil {
 			return nil, nil, toolErr(err)
@@ -210,16 +207,12 @@ func call[Res proto.Message](ctx context.Context, s *server, rpc func(*client.Cl
 	if err != nil {
 		return nil, nil, toolErr(err)
 	}
-	return result(res, text(res))
+	return result(text(res))
 }
 
-// result 以 CLI 文本为内容, 响应 JSON 为 structuredContent.
-func result(res proto.Message, text string) (*mcp.CallToolResult, any, error) {
-	b, err := protojson.Marshal(res)
-	if err != nil {
-		return nil, nil, err
-	}
-	return &mcp.CallToolResult{Content: []mcp.Content{&mcp.TextContent{Text: text}}}, json.RawMessage(b), nil
+// result 以 CLI 文本为唯一内容. 不附 structuredContent: Claude Code 有它时只把 JSON 交给模型, 「下一步」随之丢失.
+func result(text string) (*mcp.CallToolResult, any, error) {
+	return &mcp.CallToolResult{Content: []mcp.Content{&mcp.TextContent{Text: text}}}, nil, nil
 }
 
 // toolErr 返回工具错误的文本. 常驻进程生成的业务错误只取其 Message, 其中已带修复操作;

@@ -145,7 +145,7 @@ pair hook before-tool                               # 宿主 PreToolUse Hook
 pair merge-driver [--virtual --marker-size <n>] <base> <ours> <theirs>
 ```
 
-MCP 工具（服务名 `pair`，宿主按自身规则加前缀；每个工具的文本内容与等价 CLI 子命令的输出一致，另附 `structuredContent` 为响应 JSON）：
+MCP 工具（服务名 `pair`，宿主按自身规则加前缀；每个工具的结果只有文本内容，与等价 CLI 子命令的输出一致；不附 `structuredContent`，因为 Claude Code 有它时只把 JSON 交给模型）：
 
 - `status`、`list {kind?}`、`show {target}`、`lookup {paths}`：读。
 - `update {target, content, base?, kind?, baseline?}`：写。

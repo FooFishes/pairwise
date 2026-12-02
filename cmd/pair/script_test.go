@@ -200,8 +200,8 @@ func cmdSleep(ts *testscript.TestScript, neg bool, args []string) {
 }
 
 // mcpCall 实现程序 `mcpcall TOOL [KEY=VALUE | KEY=@FILE | KEY:=JSON]...`: 以子进程启动 `pair mcp`,
-// 经真实的 stdio MCP 连接调用一次工具. 文本内容写到 stdout, structuredContent 写到 stderr;
-// 工具返回错误时把错误文本写到 stderr 并以 1 退出. TOOL 为 tools/list 时逐行输出工具名.
+// 经真实的 stdio MCP 连接调用一次工具. 文本内容写到 stdout; 工具返回错误时把错误文本写到 stderr 并以 1 退出,
+// 结果附带 structuredContent 时同样以 1 退出 (宿主有它时只把 JSON 交给模型). TOOL 为 tools/list 时逐行输出工具名.
 // 收到 SIGINT 时取消调用, 客户端随之发送 notifications/cancelled. 环境变量 MCPCALL_PAIR 指定启动 pair mcp 的
 // 可执行文件, 默认取 PATH 中的 pair.
 func mcpCall(args []string) int {
@@ -263,11 +263,9 @@ func mcpCall(args []string) int {
 	if res.IsError {
 		return 1
 	}
-	b, err := json.Marshal(res.StructuredContent)
-	if err != nil {
-		fmt.Fprintln(os.Stderr, err)
+	if res.StructuredContent != nil {
+		fmt.Fprintln(os.Stderr, "工具结果不应附带 structuredContent")
 		return 1
 	}
-	fmt.Fprintf(os.Stderr, "%s\n", b)
 	return 0
 }

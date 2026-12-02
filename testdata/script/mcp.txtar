@@ -1,4 +1,4 @@
-# pair mcp 经真实的 stdio 连接提供工具: 文本内容与等价 CLI 子命令的输出一致, structuredContent 为响应 JSON (mcpcall 写到 stderr).
+# pair mcp 经真实的 stdio 连接提供工具: 结果只有文本内容, 与等价 CLI 子命令的输出一致.
 # ask / review 阻塞到开发者回应; 调用被取消或 pair mcp 进程退出时请求标为已取消; 常驻进程重启后重新连接, 续等同一请求.
 
 exec git init -q -b main
@@ -11,10 +11,8 @@ cmp stdout want/tools.txt
 # 读写工具: 输出与 CLI 一致, 业务错误带修复操作.
 mcpcall update target=discover content=@in/discover.md
 stdout '^已新建 discover \(\.pair/modules/discover\.md\)$'
-stderr '"created":true'
 mcpcall show target=discover
 cp stdout mcp-show.txt
-stderr '"base":"[0-9a-f]{12}"'
 pair show discover
 cmp stdout mcp-show.txt
 mcpcall list kind=module
@@ -44,7 +42,6 @@ http -H 'Cookie: '$COOKIE -H 'Content-Type: application/json' POST $RPC/Respond 
 wait ask
 stdout '^开发者选择方案 infinite \(无限滚动\)$'
 stdout '^备注: 先试试$'
-stderr '"state":"INTERACTION_STATE_ANSWERED"'
 
 # 宿主取消调用 (发送 notifications/cancelled 后关闭连接): 请求标为已取消. Windows 不支持向子进程发送 SIGINT.
 [!windows] ! mcpcall review 'targets:=["discover#stage"]' &c1&
