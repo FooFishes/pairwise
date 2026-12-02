@@ -197,17 +197,85 @@
     background: color-mix(in srgb, var(--primary) 22%, transparent) !important;
 }
 
+/* Mermaid 图表外观: 圆角无描边的填充节点, 判断节点用强调色浅底, 细连线与小箭头, 标签用次要文字色. */
+.mermaid-canvas svg {
+    --mermaid-line: #aeaeb2;
+
+    @media (prefers-color-scheme: dark) {
+        --mermaid-line: #636366;
+    }
+    & :is(.node, .stateGroup, .statediagram-state) :is(rect, path, polygon, circle) {
+        stroke-width: 0 !important;
+    }
+    & .node :is(rect.label-container, rect.basic), & .statediagram-state rect {
+        rx: 10px !important;
+        ry: 10px !important;
+    }
+    /* 状态图的起点为实心圆, 终点为细圆环套实心圆. */
+    /* 终点由外圆的填充、外圆的描边与内圆三部分组成. */
+    & :is(.state-start, g.node[id*="_end"] > g > g path) {
+        fill: var(--mermaid-line) !important;
+        stroke: none !important;
+    }
+    & g.node[id*="_end"] > g > path:first-child {
+        fill: var(--card) !important;
+    }
+    & g.node[id*="_end"] > g > path:nth-child(2) {
+        stroke: var(--mermaid-line) !important;
+        stroke-width: 1.5px !important;
+    }
+    /* 菱形用同色粗描边磨圆尖角. */
+    & .node polygon {
+        fill: color-mix(in srgb, var(--primary) 12%, var(--card)) !important;
+        stroke: color-mix(in srgb, var(--primary) 12%, var(--card)) !important;
+        stroke-width: 3px !important;
+        stroke-linejoin: round;
+    }
+    & .nodeLabel, & .label {
+        font-weight: 500;
+    }
+    & :is(.flowchart-link, .transition, .messageLine0, .messageLine1) {
+        stroke-width: 1.5px !important;
+        stroke-linecap: round;
+        stroke-linejoin: round;
+    }
+    & :is(.edgeLabel, .edgeLabel p, .edgeLabel span) {
+        font-size: 12px;
+        color: var(--muted-foreground) !important;
+    }
+    & .cluster rect {
+        rx: 14px;
+        ry: 14px;
+        stroke-width: 1px !important;
+    }
+    & .cluster-label .nodeLabel {
+        font-size: 12px;
+        font-weight: 600;
+        color: var(--muted-foreground);
+    }
+    & rect.actor {
+        rx: 10px;
+        ry: 10px;
+        stroke-width: 0 !important;
+    }
+    & text.actor {
+        font-size: 14px !important;
+        font-weight: 500;
+    }
+    & .messageText {
+        font-size: 13px !important;
+    }
+    & .actor-line {
+        stroke-dasharray: 3 4;
+    }
+}
+
 /* Mermaid 画布中与本文档区块同名、可点击跳转的节点. */
 .mermaid-canvas .pw-link {
     cursor: pointer;
 
     &:hover :is(rect, polygon, circle, ellipse, path) {
-        stroke: var(--primary) !important;
+        fill: color-mix(in srgb, var(--primary) 16%, var(--card)) !important;
     }
 }
 
-/* Mermaid 节点统一圆角. */
-.mermaid-canvas g.node rect.label-container {
-    rx: 8px;
-    ry: 8px;
-}

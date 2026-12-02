@@ -20,54 +20,92 @@ function nodeTarget(el: Element, ids: string[]): string | undefined {
 
 let renderSeq = 0
 
-// Mermaid 的 base 主题按系统配色覆盖: 白底节点、浅灰描边与次要文字色连线; 关掉 neo 外观默认的渐变描边与灰色投影, 深色下它们像发光.
+// Mermaid 的 base 主题按系统配色覆盖: 节点为无描边的浅灰填充块, 连线用浅灰细线, 标签底色同卡片;
+// 关掉 neo 外观默认的渐变描边与投影. 形状的圆角、线宽与箭头大小在 index.css 中统一.
 const lightVars = {
   background: "#ffffff",
-  primaryColor: "#ffffff",
+  primaryColor: "#f2f2f7",
   primaryTextColor: "#1d1d1f",
-  primaryBorderColor: "#c7c7cc",
-  secondaryColor: "#e8f1ff",
-  tertiaryColor: "#f2f2f7",
-  lineColor: "#8e8e93",
+  primaryBorderColor: "#f2f2f7",
+  secondaryColor: "#e5f0ff",
+  tertiaryColor: "#f7f7f9",
+  lineColor: "#aeaeb2",
   textColor: "#1d1d1f",
-  clusterBkg: "#fafafc",
-  clusterBorder: "#d1d1d6",
-  edgeLabelBackground: "#f2f2f7",
-  noteBkgColor: "#fff6e5",
-  noteBorderColor: "#ffcc80",
-  actorBkg: "#ffffff",
-  actorBorder: "#c7c7cc",
-  signalColor: "#636366",
+  clusterBkg: "#f9f9fb",
+  clusterBorder: "#e5e5ea",
+  edgeLabelBackground: "#ffffff",
+  noteBkgColor: "#fff4e0",
+  noteBorderColor: "#fff4e0",
+  noteTextColor: "#1d1d1f",
+  actorBkg: "#f2f2f7",
+  actorBorder: "#f2f2f7",
+  actorTextColor: "#1d1d1f",
+  actorLineColor: "#d1d1d6",
+  signalColor: "#8e8e93",
+  signalTextColor: "#1d1d1f",
+  labelBoxBkgColor: "#f2f2f7",
+  labelBoxBorderColor: "#f2f2f7",
   useGradient: false,
-  dropShadow: "drop-shadow(0 1px 1.5px rgb(0 0 0 / 0.08))",
+  dropShadow: "none",
 }
 const darkVars = {
   darkMode: true,
   background: "#1c1c1e",
   primaryColor: "#2c2c2e",
   primaryTextColor: "#f5f5f7",
-  primaryBorderColor: "#48484a",
-  secondaryColor: "#1b2b44",
-  tertiaryColor: "#2c2c2e",
-  lineColor: "#8e8e93",
+  primaryBorderColor: "#2c2c2e",
+  secondaryColor: "#102a4c",
+  tertiaryColor: "#242426",
+  lineColor: "#636366",
   textColor: "#f5f5f7",
   clusterBkg: "#232325",
-  clusterBorder: "#48484a",
-  edgeLabelBackground: "#2c2c2e",
+  clusterBorder: "#38383a",
+  edgeLabelBackground: "#1c1c1e",
   noteBkgColor: "#3a2f17",
-  noteBorderColor: "#7a5c1f",
+  noteBorderColor: "#3a2f17",
+  noteTextColor: "#f5f5f7",
   actorBkg: "#2c2c2e",
-  actorBorder: "#48484a",
-  signalColor: "#aeaeb2",
+  actorBorder: "#2c2c2e",
+  actorTextColor: "#f5f5f7",
+  actorLineColor: "#48484a",
+  signalColor: "#8e8e93",
+  signalTextColor: "#f5f5f7",
+  labelBoxBkgColor: "#2c2c2e",
+  labelBoxBorderColor: "#2c2c2e",
   useGradient: false,
   dropShadow: "none",
 }
 
-// 缩放下限: Mermaid 标签默认 16px, 适应画布宽度时不缩到约 11px 以下; 更宽的图表左对齐, 平移查看其余部分.
-const MIN_SCALE = 0.7
+// Mermaid 12 默认的 ELK 布局只出直角折线, 改用 dagre 配平滑曲线; 节点内边距与间距收紧, 窄屏下更紧凑.
+const layout = {
+  layout: "dagre",
+  flowchart: { curve: "basis", padding: 12, nodeSpacing: 28, rankSpacing: 36, diagramPadding: 4 },
+  state: { padding: 6 },
+  sequence: {
+    diagramMarginX: 4,
+    diagramMarginY: 4,
+    width: 96,
+    height: 36,
+    actorMargin: 24,
+    boxMargin: 8,
+    noteMargin: 8,
+    messageMargin: 28,
+    mirrorActors: false,
+  },
+} as const
+
+// 缩放下限: 标签 14px, 适应画布宽度时不缩到 12px 以下; 更宽的图表左对齐, 平移查看其余部分.
+const MIN_SCALE = 0.86
 const FADE = "32px"
-// 与画布内边距 p-4 一致.
+// 与画布的水平内边距 px-4 一致, 平移与渐隐按它计算.
 const INSET = 16
+
+// 流程图的判断节点 id{文字} 按对角线容纳文字, 菱形比同级节点大一圈; 渲染时改为同样表示判断的六边形 id{{文字}}.
+const decision = /(?<=[A-Za-z0-9_-])\{(?!\{)([^{}\n]+)\}(?!\})/g
+
+function compactDecisions(code: string) {
+  return /^\s*(?:flowchart|graph)\b/m.test(code) ? code.replace(decision, "{{$1}}") : code
+}
 
 /** fadeMask 在还有内容未显示的一侧渐隐, 提示可以平移. */
 function fadeMask(left: boolean, right: boolean) {
@@ -139,12 +177,14 @@ export function Mermaid({
       mermaid.initialize({
         startOnLoad: false,
         theme: "base",
+        look: "classic",
+        ...layout,
         themeVariables: { ...(dark ? darkVars : lightVars), fontFamily: getComputedStyle(document.body).fontFamily, fontSize: "14px" },
         suppressErrorRendering: true,
       })
       let svg: string
       try {
-        ;({ svg } = await mermaid.render(id, code))
+        ;({ svg } = await mermaid.render(id, compactDecisions(code)))
       } catch (err) {
         if (alive) setError(err instanceof Error ? err.message : String(err))
         return
@@ -224,13 +264,13 @@ export function Mermaid({
         ref={canvas}
         hidden={!!error}
         className={cn(
-          "mermaid-canvas group/canvas relative cursor-grab overflow-hidden rounded-xl bg-fill active:cursor-grabbing",
+          "mermaid-canvas group/canvas relative cursor-grab overflow-hidden rounded-xl active:cursor-grabbing",
           !ready && "h-40",
         )}
       >
         {!ready && <Skeleton className="absolute inset-3 rounded-lg" />}
         <div style={{ maskImage: fadeMask(edges.left, edges.right) }}>
-          <div ref={stage} className="p-4 [&>svg]:mx-auto" />
+          <div ref={stage} className="px-4 py-2 [&>svg]:mx-auto" />
         </div>
         {ready && (
           <div className="material absolute right-2 bottom-2 flex gap-0.5 rounded-[10px] p-0.5 opacity-0 shadow-raised transition-opacity duration-200 group-hover/canvas:opacity-100">
