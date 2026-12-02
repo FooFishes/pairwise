@@ -1,6 +1,6 @@
 import { useState } from "react"
 import { AnimatePresence, motion } from "motion/react"
-import { ArrowUpRightIcon, ChevronRightIcon, MessageSquareTextIcon } from "lucide-react"
+import { ArrowUpRightIcon, ChevronRightIcon } from "lucide-react"
 import { cn } from "cn"
 
 import { Blocks } from "@/components/blocks"
@@ -54,7 +54,7 @@ export function RequestView({ id }: { id: string }) {
                 </motion.span>
               )}
             </AnimatePresence>
-            {pending && <CancelButton id={r.id} className="-mr-2 ml-auto" />}
+            {pending && <CancelButton id={r.id} className="ml-auto" />}
           </div>
         }
         title={r.title}
@@ -120,7 +120,7 @@ function AskView({ request: r }: { request: Interaction }) {
               onKeyDown={submitOnModEnter(submit)}
             />
             <div className="mt-2.5 flex items-center gap-1">
-              <Button variant="plain" className="px-2.5" disabled={respond.isPending} onClick={() => respond.mutate({ id: r.id, skip: true })}>
+              <Button variant="plain" className="-ml-2.5 px-2.5" disabled={respond.isPending} onClick={() => respond.mutate({ id: r.id, skip: true })}>
                 {card.defaultOption ? "按默认继续" : "暂不决定"}
               </Button>
               <Button
@@ -132,7 +132,6 @@ function AskView({ request: r }: { request: Interaction }) {
                   setPick("")
                 }}
               >
-                <MessageSquareTextIcon />
                 自定义回复
               </Button>
               <Kbd className="ml-auto hidden sm:inline-flex">⌘↩</Kbd>
@@ -192,30 +191,25 @@ function Target({ target }: { target: string }) {
   const section = q.data?.sections.find((s) => s.id === secId)
   const [open, setOpen] = useState(false)
 
+  // 行与行之间的发丝线画在整行 (含展开的预览) 底部, 最后一行不画.
   return (
-    <div className="group/row">
-      <div className="flex items-center gap-1 pr-2 shadow-[inset_0_-0.5px_0_var(--border)] group-last/row:shadow-none">
-        <button
-          type="button"
-          aria-expanded={open}
-          disabled={!section}
-          onClick={() => setOpen((v) => !v)}
-          className="flex min-h-12 min-w-0 flex-1 cursor-default items-center gap-2.5 py-2 pl-4 text-left outline-none disabled:cursor-default"
-        >
-          <ChevronRightIcon
-            className={cn("size-4 shrink-0 text-tertiary transition-transform duration-200", open && "rotate-90")}
-            strokeWidth={2.4}
-          />
-          <span className="min-w-0 truncate text-[15px]">{section?.title ?? target}</span>
-          {section && isPending(section) && <span className="size-2 shrink-0 rounded-full bg-pending" />}
-          <span className="ml-auto truncate font-mono text-[12px] text-muted-foreground">{target}</span>
-        </button>
-        {summary && (
-          <Button variant="ghost" size="icon-sm" aria-label="在文档中打开" onClick={() => openTarget(target)}>
-            <ArrowUpRightIcon />
-          </Button>
-        )}
-      </div>
+    <div className="group/row shadow-[inset_0_-0.5px_0_var(--border)] last:shadow-none">
+      <button
+        type="button"
+        aria-expanded={open}
+        disabled={!section}
+        onClick={() => setOpen((v) => !v)}
+        className="flex min-h-12 w-full cursor-default items-center gap-2 py-2 pr-2.5 pl-4 text-left outline-none focus-visible:bg-fill"
+      >
+        <span className="min-w-0 truncate text-[15px]">{section?.title ?? target}</span>
+        {section && isPending(section) && <span className="size-2 shrink-0 rounded-full bg-pending" />}
+        <span className="ml-auto min-w-0 truncate pl-2 font-mono text-[12px] text-muted-foreground">{target}</span>
+        {/* chevron 笔画在图标盒内右侧留有 6px, pr-2.5 让笔画右缘落在 16px 内边距上. */}
+        <ChevronRightIcon
+          className={cn("size-4 shrink-0 text-tertiary transition-transform duration-200", open && "rotate-90", !section && "invisible")}
+          strokeWidth={2.4}
+        />
+      </button>
       <AnimatePresence initial={false}>
         {open && section && (
           <motion.div
@@ -225,9 +219,13 @@ function Target({ target }: { target: string }) {
             className="overflow-hidden"
           >
             <DocContext value={q.data!}>
-              <div className="hairline-b px-4 pt-1 pb-4">
+              <div className="flex flex-col px-4 pb-4">
                 <Blocks blocks={section.blocks} />
                 {section.assumptions.length > 0 && <Assumptions items={section.assumptions.map((a) => a.text)} />}
+                <Button variant="plain" size="sm" className="-mb-1.5 -ml-2.5 mt-2 w-fit" onClick={() => openTarget(target)}>
+                  在文档中打开
+                  <ArrowUpRightIcon strokeWidth={2.4} />
+                </Button>
               </div>
             </DocContext>
           </motion.div>

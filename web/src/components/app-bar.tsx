@@ -25,18 +25,17 @@ export function AppBar({ connected }: { connected: boolean }) {
 
   return (
     <header className="material hairline-b z-20 shrink-0">
-      <div className="mx-auto flex h-[52px] w-full max-w-[44rem] items-center gap-2 px-3">
+      <div className="mx-auto flex h-[52px] w-full max-w-[44rem] items-center gap-2 px-4">
         <DocSwitcher />
         <button
           type="button"
           aria-pressed={active}
           onClick={() => go({ view: "waiting" })}
           className={cn(
-            "ml-auto inline-flex h-8 items-center gap-1.5 rounded-full px-3 text-[14px] font-medium transition-colors duration-200 outline-none focus-visible:ring-[3px] focus-visible:ring-ring/40",
+            "ml-auto inline-flex h-8 items-center gap-1.5 rounded-full pr-3 pl-[10.5px] text-[14px] font-medium transition-colors duration-200 outline-none focus-visible:ring-[3px] focus-visible:ring-ring/40",
             pending.length > 0
               ? "bg-primary/12 pr-1.5 text-primary hover:bg-primary/18"
-              : "text-muted-foreground hover:bg-fill hover:text-foreground",
-            active && pending.length === 0 && "bg-fill text-foreground",
+              : cn("bg-fill hover:bg-muted", active ? "text-foreground" : "text-muted-foreground hover:text-foreground"),
           )}
         >
           <InboxIcon className="size-[17px]" />
@@ -116,7 +115,7 @@ function DocSwitcher() {
       <Dialog.Trigger asChild>
         <button
           type="button"
-          className="-ml-1 inline-flex h-8 min-w-0 items-center gap-1 rounded-lg px-2 text-[15px] font-semibold transition-colors outline-none hover:bg-fill focus-visible:ring-[3px] focus-visible:ring-ring/40"
+          className="-ml-2 inline-flex h-8 min-w-0 items-center gap-1 rounded-lg px-2 text-[15px] font-semibold transition-colors outline-none hover:bg-fill focus-visible:ring-[3px] focus-visible:ring-ring/40"
         >
           <span className={cn("truncate", !current && "text-muted-foreground")}>{current ? current.title || current.id : "文档"}</span>
           <ChevronDownIcon className="size-4 shrink-0 text-muted-foreground" strokeWidth={2.4} />
@@ -126,6 +125,8 @@ function DocSwitcher() {
         <Dialog.Overlay className="fixed inset-0 z-50 bg-black/20 data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:animate-in data-[state=open]:fade-in-0 dark:bg-black/50" />
         <Dialog.Content
           aria-describedby={undefined}
+          // 选中后视图已切换, 焦点不回到切换器按钮, 免得留下焦点环.
+          onCloseAutoFocus={(e) => e.preventDefault()}
           className="fixed top-[12vh] left-1/2 z-50 w-[min(36rem,calc(100%-1.5rem))] -translate-x-1/2 overflow-hidden rounded-2xl bg-popover/80 shadow-[0_0_0_0.5px_rgb(0_0_0/0.12),0_24px_60px_rgb(0_0_0/0.22)] backdrop-blur-2xl backdrop-saturate-200 outline-none data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=closed]:zoom-out-[0.98] data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=open]:zoom-in-[0.98] dark:shadow-[0_0_0_0.5px_rgb(255_255_255/0.12),0_24px_60px_rgb(0_0_0/0.6)]"
         >
           <Dialog.Title className="sr-only">切换文档</Dialog.Title>

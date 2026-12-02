@@ -52,7 +52,7 @@ export function ReviewView({ request: r }: { request: Interaction }) {
   return (
     <>
       {spec.message && (
-        <div className="mt-5 rounded-2xl bg-confirmed/[0.08] px-4 py-3.5">
+        <div className="mt-5 rounded-2xl bg-confirmed/[0.08] p-4">
           <Markdown text={spec.message} />
         </div>
       )}
@@ -118,23 +118,20 @@ function Item({ snapshot, note, setNote }: { snapshot: ReviewSection; note: stri
   const section = q.data?.sections.find((s) => s.id === secId)
   const [noting, setNoting] = useState(note !== "")
 
-  const heading = (title: string) => (
-    <div className="flex min-w-0 flex-col">
-      <button
-        type="button"
-        className="inline-flex w-fit items-center gap-0.5 text-[12px] font-medium text-primary transition-opacity hover:opacity-75"
-        onClick={() => openTarget(snapshot.target)}
-      >
-        {summary?.title || docId}
-        <ArrowUpRightIcon className="size-3" strokeWidth={2.4} />
-      </button>
-      <h2 className="truncate text-[17px] font-semibold tracking-[-0.01em]">{title}</h2>
-    </div>
+  const eyebrow = (
+    <button
+      type="button"
+      className="mb-1 flex h-4 w-fit items-center gap-0.5 text-[12px] font-medium text-primary transition-opacity hover:opacity-75"
+      onClick={() => openTarget(snapshot.target)}
+    >
+      {summary?.title || docId}
+      <ArrowUpRightIcon className="size-3" strokeWidth={2.4} />
+    </button>
   )
 
   // 意见输入框一经打开就保持展开, 避免失焦时收起丢失位置.
   const noteField = (
-    <div className="mt-3">
+    <div className="mt-3 flex flex-col">
       {noting ? (
         <motion.div initial={{ opacity: 0, y: -2 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.15 }}>
           <Textarea
@@ -146,7 +143,7 @@ function Item({ snapshot, note, setNote }: { snapshot: ReviewSection; note: stri
           />
         </motion.div>
       ) : (
-        <Button variant="plain" size="sm" className="-ml-2.5" onClick={() => setNoting(true)}>
+        <Button variant="plain" size="sm" className="-mb-1.5 -ml-2.5 w-fit" onClick={() => setNoting(true)}>
           <MessageSquarePlusIcon />
           附意见
         </Button>
@@ -157,12 +154,13 @@ function Item({ snapshot, note, setNote }: { snapshot: ReviewSection; note: stri
   if (q.isPending && summary) return <Skeleton className="h-36 rounded-2xl" />
   if (!section || !q.data) {
     return (
-      <motion.section layout="position" className="rounded-2xl bg-card px-4 pt-3 pb-4 shadow-card">
-        <div className="flex items-center gap-2">
-          {heading(snapshot.target)}
+      <motion.section layout="position" className="rounded-2xl bg-card p-4 shadow-card">
+        {eyebrow}
+        <div className="flex h-6 items-center gap-2">
+          <h2 className="min-w-0 truncate text-[17px] leading-6 font-semibold tracking-[-0.01em]">{snapshot.target}</h2>
           <Capsule tone="gray">已删除</Capsule>
         </div>
-        <pre className="mt-2 rounded-xl bg-fill px-3.5 py-3 font-mono text-[12.5px] whitespace-pre-wrap text-muted-foreground">{snapshot.content}</pre>
+        <pre className="mt-2 rounded-xl bg-fill p-3.5 font-mono text-[12.5px] whitespace-pre-wrap text-muted-foreground">{snapshot.content}</pre>
         {snapshot.assumptions.length > 0 && <Assumptions items={snapshot.assumptions.map((a) => a.text)} />}
         {noteField}
       </motion.section>
@@ -170,7 +168,7 @@ function Item({ snapshot, note, setNote }: { snapshot: ReviewSection; note: stri
   }
   return (
     <DocContext value={q.data}>
-      <SectionView doc={q.data} section={section} heading={heading(section.title)}>
+      <SectionView doc={q.data} section={section} eyebrow={eyebrow}>
         {noteField}
       </SectionView>
     </DocContext>
@@ -222,7 +220,7 @@ function Outcome({ outcome: o }: { outcome: ReviewOutcome }) {
                 exit={{ height: 0, opacity: 0 }}
                 className="overflow-x-auto rounded-xl bg-fill font-mono text-[12px] leading-relaxed"
               >
-                <div className="px-3.5 py-2.5">
+                <div className="px-3.5 py-3">
                   {o.diff.split("\n").map((line, i) => (
                     <div
                       key={i}

@@ -41,10 +41,10 @@ export function CancelButton({ id, className }: { id: string; className?: string
   }, [armed])
   return (
     <Button
-      variant={armed ? "destructive" : "ghost"}
+      variant={armed ? "destructive" : "gray"}
       size="sm"
       disabled={respond.isPending}
-      className={cn("rounded-full transition-[color,background-color,opacity]", className, armed && "opacity-100!")}
+      className={cn("rounded-full px-3 transition-[color,background-color,opacity]", !armed && "text-muted-foreground", className, armed && "opacity-100!")}
       onClick={(e) => {
         e.stopPropagation()
         if (armed) respond.mutate({ id, cancel: true })

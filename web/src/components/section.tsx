@@ -21,13 +21,13 @@ const SectionEditor = lazy(() => import("@/components/section-editor").then((m) 
 export function SectionView({
   doc,
   section: s,
-  heading,
+  eyebrow,
   children,
 }: {
   doc: Doc
   section: Section
-  // heading 替换默认的区块标题, 如过目视图中带文档名的标题.
-  heading?: ReactNode
+  // eyebrow 显示在标题上方, 如过目视图中的所属文档.
+  eyebrow?: ReactNode
   children?: ReactNode
 }) {
   const confirm = useConfirm()
@@ -44,24 +44,24 @@ export function SectionView({
       layout="position"
       {...fade}
       className={cn(
-        "relative scroll-mt-20 rounded-2xl bg-card px-4 pt-3 pb-4 shadow-card transition-shadow duration-300 ring-inset",
+        "relative scroll-mt-20 rounded-2xl bg-card p-4 shadow-card transition-shadow duration-300 ring-inset",
         s.status === SectionStatus.PENDING && !editing && "ring-1 ring-pending/35",
-        editing && "ring-2 ring-primary/50",
       )}
     >
-      <header className="flex min-h-8 items-end gap-2 pb-0.5">
-        <div className="flex min-w-0 flex-1 items-end gap-2">
-          {heading ?? <h2 className="truncate text-[17px] font-semibold tracking-[-0.01em]">{s.title}</h2>}
-          <AnimatePresence initial={false}>
-            {s.status === SectionStatus.PENDING && !editing && (
-              <motion.span {...fade} className="mb-[3px]">
-                <Capsule tone="pending">待核对</Capsule>
-              </motion.span>
-            )}
-          </AnimatePresence>
-        </div>
+      {eyebrow}
+      {/* 标题行高度等于标题行高, 按钮上下等量溢出, 不撑高卡片的上内边距. */}
+      <header className="flex h-6 items-center gap-2">
+        <h2 className="min-w-0 truncate text-[17px] leading-6 font-semibold tracking-[-0.01em]">{s.title}</h2>
+        <AnimatePresence initial={false}>
+          {s.status === SectionStatus.PENDING && !editing && (
+            <motion.span {...fade} className="flex">
+              <Capsule tone="pending">待核对</Capsule>
+            </motion.span>
+          )}
+        </AnimatePresence>
         {!editing && (
-          <div className="-mr-1.5 flex shrink-0 items-center gap-0.5">
+          // 最右侧是图标时按图标笔画对齐卡片内边距, 是「确认」胶囊时按胶囊外缘对齐.
+          <div className={cn("-my-1 ml-auto flex shrink-0 items-center gap-0.5", !pending && "-mr-2")}>
             {diffable && (
               <Tooltip>
                 <TooltipTrigger asChild>
@@ -88,7 +88,7 @@ export function SectionView({
               <TooltipContent>编辑</TooltipContent>
             </Tooltip>
             {pending && (
-              <Button variant="tinted" size="sm" className="ml-1 rounded-full px-3" disabled={confirm.isPending} onClick={() => confirm.mutate(target)}>
+              <Button variant="tinted" size="sm" className="ml-1.5 h-6 rounded-full pr-3 pl-2.5" disabled={confirm.isPending} onClick={() => confirm.mutate(target)}>
                 <CheckIcon strokeWidth={2.6} />
                 确认
               </Button>
@@ -99,13 +99,13 @@ export function SectionView({
 
       <AnimatePresence mode="wait" initial={false}>
         {editing ? (
-          <motion.div key="edit" {...fade} className="mt-2.5">
+          <motion.div key="edit" {...fade} className="mt-3">
             <Suspense fallback={<Skeleton className="h-32 rounded-xl" />}>
               <SectionEditor doc={doc} section={s} onDone={() => setEditing(false)} />
             </Suspense>
           </motion.div>
         ) : (
-          <motion.div key={diffing ? "diff" : "body"} {...fade} className="mt-1.5">
+          <motion.div key={diffing ? "diff" : "body"} {...fade} className="mt-2">
             {diffing ? <SectionDiff target={target} hash={s.hash} /> : <Blocks blocks={s.blocks} />}
             {s.assumptions.length > 0 && <Assumptions items={s.assumptions.map((a) => a.text)} />}
           </motion.div>
@@ -119,9 +119,9 @@ export function SectionView({
 /** Assumptions 列出 Agent 自行补充、待开发者确认的细节. */
 export function Assumptions({ items }: { items: string[] }) {
   return (
-    <div className="mt-3 flex flex-col gap-1.5 rounded-xl bg-pending/[0.08] px-3.5 py-2.5">
+    <div className="mt-3 flex flex-col gap-1.5 rounded-xl bg-pending/[0.08] px-3.5 py-3">
       <div className="flex items-center gap-1.5 text-[13px] font-semibold text-pending">
-        <LightbulbIcon className="size-3.5" strokeWidth={2.4} />
+        <LightbulbIcon className="-ml-[3.5px] size-3.5" strokeWidth={2.4} />
         假设
       </div>
       <ul className="flex flex-col gap-1">
@@ -151,7 +151,7 @@ function SectionDiff({ target, hash }: { target: string; hash: string }) {
   if (q.isError) return <p className="text-[13px] text-destructive">{errorText(q.error)}</p>
   if (!parts) return <p className="text-[13px] text-muted-foreground">确认原文未入库</p>
   return (
-    <div className="rounded-xl bg-fill px-3.5 py-3 text-[14px] leading-relaxed break-words whitespace-pre-wrap">
+    <div className="trim rounded-xl bg-fill p-3.5 text-[14px] leading-6 break-words whitespace-pre-wrap">
       {parts.map((p, i) =>
         p.added ? (
           <ins key={i} className="rounded-[3px] bg-inserted no-underline">

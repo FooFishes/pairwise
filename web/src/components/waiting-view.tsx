@@ -85,7 +85,7 @@ export function WaitingView() {
             type="button"
             aria-expanded={showClosed}
             onClick={() => setShowClosed((v) => !v)}
-            className="flex w-fit items-center gap-1 px-4 text-[13px] text-muted-foreground transition-colors hover:text-foreground"
+            className="flex w-fit items-center gap-0.5 px-4 text-[13px] text-muted-foreground transition-colors hover:text-foreground"
           >
             最近结束
             <ChevronRightIcon className={cn("size-3.5 transition-transform duration-200", showClosed && "rotate-90")} strokeWidth={2.4} />
@@ -133,10 +133,10 @@ function Row({ request: r, trailing, closed }: { request: Interaction; trailing:
         className="flex cursor-default items-center gap-3 pl-4 outline-none transition-colors duration-150 hover:bg-fill focus-visible:bg-fill active:bg-muted"
       >
         <KindTile kind={r.kind} className={cn(closed && "opacity-55")} />
-        <div className="flex min-h-[58px] min-w-0 flex-1 items-center gap-2 py-2 pr-3 shadow-[inset_0_-0.5px_0_var(--border)] group-last/row:shadow-none">
+        <div className="flex min-h-[58px] min-w-0 flex-1 items-center gap-2 py-2 pr-2.5 shadow-[inset_0_-0.5px_0_var(--border)] group-last/row:shadow-none">
           <div className="flex min-w-0 flex-1 flex-col">
-            <span className={cn("truncate text-[15px]", closed && "text-muted-foreground")}>{r.title}</span>
-            <span className="text-[13px] text-muted-foreground">{kindLabels[r.kind]}</span>
+            <span className={cn("truncate text-[15px] leading-5", closed && "text-muted-foreground")}>{r.title}</span>
+            <span className="text-[13px] leading-[18px] text-muted-foreground">{kindLabels[r.kind]}</span>
           </div>
           {closed ? (
             <StateChip request={r} />

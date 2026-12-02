@@ -1,6 +1,8 @@
 import { useState } from "react"
 import CodeMirror, { EditorView, Prec } from "@uiw/react-codemirror"
 import { markdown } from "@codemirror/lang-markdown"
+import { HighlightStyle, syntaxHighlighting } from "@codemirror/language"
+import { tags as t } from "@lezer/highlight"
 import { AnimatePresence, motion } from "motion/react"
 import { CopyIcon, PlusIcon, RotateCcwIcon, XIcon } from "lucide-react"
 import { useQueryClient } from "@tanstack/react-query"
@@ -16,9 +18,9 @@ import { useDark } from "@/lib/theme"
 
 type Draft = { id: string; text: string }
 
-/** source 是区块的可编辑原文: 带锚点的标题行加正文, 去掉末尾空行. */
+/** source 是区块的可编辑原文: 带锚点的标题行加正文, 去掉末尾空行; 保存时由 input 补回末尾换行. */
 function source(s: Section): string {
-  return `## ${s.title} <!-- #${s.id} -->\n${s.markdown.trimEnd()}\n`
+  return `## ${s.title} <!-- #${s.id} -->\n${s.markdown.trimEnd()}`
 }
 
 /** sameAssumptions 判断编辑后的假设列表 (忽略空行) 与原列表是否一致. */
@@ -32,6 +34,7 @@ function sameAssumptions(drafts: Draft[], original: Section): boolean {
 
 /** input 按 Edit 的区块输入格式组装: 假设有改动或非空时以只含 assumptions 的 Frontmatter 开头, 整体替换假设列表. */
 function input(text: string, drafts: Draft[], original: Section): string {
+  text = `${text.trimEnd()}\n`
   const list = drafts.filter((a) => a.text.trim() !== "")
   if (list.length === 0 && sameAssumptions(drafts, original)) return text
   // JSON 字符串即 YAML 双引号标量, 任意文本都能原样表达.
@@ -46,7 +49,16 @@ function nextId(drafts: Draft[]): string {
   }
 }
 
-const extensions = [markdown(), EditorView.lineWrapping]
+// 克制的语法高亮: 标题与强调只加粗, 注释与引用用次要文字色, 链接用强调色, 不加下划线与彩色.
+const highlight = HighlightStyle.define([
+  { tag: [t.heading, t.strong], fontWeight: "600" },
+  { tag: t.emphasis, fontStyle: "italic" },
+  { tag: [t.comment, t.processingInstruction, t.meta, t.quote, t.contentSeparator], color: "var(--muted-foreground)" },
+  { tag: [t.link, t.url], color: "var(--primary)" },
+  { tag: t.monospace, color: "var(--foreground)" },
+])
+
+const extensions = [markdown(), EditorView.lineWrapping, syntaxHighlighting(highlight)]
 
 // 覆盖内置明暗主题的背景与字体, 与界面一致.
 const editorTheme = Prec.highest(EditorView.theme({
@@ -133,16 +145,18 @@ export function SectionEditor({ doc, section, onDone }: { doc: Doc; section: Sec
             foldGutter: false,
             highlightActiveLine: false,
             highlightActiveLineGutter: false,
+            syntaxHighlighting: false,
           }}
         />
       </div>
 
       <div className="flex flex-col gap-1.5">
         <div className="flex items-center justify-between">
-          <span className="px-1 text-[13px] text-muted-foreground">假设</span>
+          <span className="text-[13px] text-muted-foreground">假设</span>
           <Button
             variant="plain"
             size="sm"
+            className="-mr-2.5"
             onClick={() => setDrafts((d) => [...d, { id: nextId(d), text: "" }])}
           >
             <PlusIcon />
@@ -158,20 +172,20 @@ export function SectionEditor({ doc, section, onDone }: { doc: Doc; section: Sec
               exit={{ opacity: 0, height: 0 }}
               className="overflow-hidden"
             >
-              <div className="flex items-start gap-1.5 pb-1.5">
+              <div className="flex items-start gap-2 pb-2">
                 <Textarea
                   value={a.text}
                   rows={1}
                   autoFocus={a.text === ""}
                   placeholder="假设内容"
-                  className="min-h-9 flex-1 py-2 text-[14px]"
+                  className="min-h-9 flex-1 py-2 text-[14px] leading-5"
                   onChange={(e) => setDrafts((d) => d.map((x, j) => (j === i ? { ...x, text: e.target.value } : x)))}
                 />
                 <Button
                   variant="ghost"
-                  size="icon"
+                  size="icon-sm"
                   aria-label="删除假设"
-                  className="mt-0.5"
+                  className="-mr-1.5 mt-1"
                   onClick={() => setDrafts((d) => d.filter((_, j) => j !== i))}
                 >
                   <XIcon />
@@ -190,7 +204,7 @@ export function SectionEditor({ doc, section, onDone }: { doc: Doc; section: Sec
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0 }}
             role="alert"
-            className="flex flex-col gap-1.5 rounded-xl bg-destructive/[0.08] px-3.5 py-3"
+            className="flex flex-col gap-1.5 rounded-xl bg-destructive/[0.08] p-3.5"
           >
             <p className="text-[14px] font-semibold text-destructive">
               {error.conflict ? "与最新内容冲突" : "保存失败"}

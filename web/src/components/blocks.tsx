@@ -127,7 +127,7 @@ function DocMermaid({ code }: { code: string }) {
   )
 }
 
-/** Layout 把 pw-layout 缩进树画成线框: 容器为描边圆角框, 叶子为填充色块, 子节点嵌在父节点内. */
+/** Layout 把 pw-layout 缩进树画成线框: 容器为描边圆角框, 叶子为填充色块, 子节点嵌在父节点内, 间距处处一致. */
 function Layout({ nodes }: { nodes: LayoutNode[] }) {
   return (
     <div className="flex flex-col gap-1.5 text-[12.5px]">
@@ -137,8 +137,9 @@ function Layout({ nodes }: { nodes: LayoutNode[] }) {
             {n.label}
           </div>
         ) : (
-          <div key={i} className="rounded-lg p-1.5 ring-1 ring-border ring-inset">
-            <div className="px-1 pt-0.5 pb-1.5 font-medium">{n.label}</div>
+          // 容器标签与叶子文字共用内边距, 标签即没有底色的叶子.
+          <div key={i} className="flex flex-col gap-1.5 rounded-lg p-1.5 ring-1 ring-border ring-inset">
+            <div className="-mb-1.5 px-2.5 py-1.5 font-medium">{n.label}</div>
             <Layout nodes={n.children} />
           </div>
         ),
@@ -160,8 +161,8 @@ function Compare({ block }: { block: Block }) {
         choosable ? (
           <Option key={item.id} item={item} choice={choice} />
         ) : (
-          <div key={item.id} className="flex flex-col gap-2 rounded-xl px-3.5 py-3 ring-1 ring-border ring-inset">
-            <div className="text-[14px] font-semibold">{item.title}</div>
+          <div key={item.id} className="flex flex-col gap-2.5 rounded-xl p-3.5 ring-1 ring-border ring-inset">
+            <div className="trim text-[15px] leading-6 font-semibold">{item.title}</div>
             <Blocks blocks={item.blocks} />
           </div>
         ),
@@ -190,12 +191,12 @@ function Option({ item, choice }: { item: BlockItem; choice: Choice }) {
         }
       }}
       className={cn(
-        "flex flex-col gap-2 rounded-xl bg-card px-3.5 py-3 text-left ring-1 ring-border outline-none ring-inset transition-[box-shadow,background-color] duration-200",
+        "flex flex-col gap-2 rounded-xl bg-card p-3.5 text-left ring-1 ring-border outline-none ring-inset transition-[box-shadow,background-color] duration-200",
         pick && "cursor-pointer hover:bg-fill focus-visible:ring-[3px] focus-visible:ring-ring/40",
         picked && "bg-primary/[0.06] ring-2 ring-primary hover:bg-primary/[0.06]",
       )}
     >
-      <div className="flex min-h-6 items-center gap-2.5">
+      <div className="flex min-h-[22px] items-center gap-2.5">
         <span
           className={cn(
             "flex size-[22px] shrink-0 items-center justify-center rounded-full transition-[background-color,box-shadow] duration-200",
@@ -215,7 +216,7 @@ function Option({ item, choice }: { item: BlockItem; choice: Choice }) {
             )}
           </AnimatePresence>
         </span>
-        <span className="min-w-0 flex-1 text-[15px] font-semibold">{item.title}</span>
+        <span className="min-w-0 flex-1 text-[15px] leading-[22px] font-semibold">{item.title}</span>
         {choice.defaultOption === item.id && <Capsule tone="gray">默认</Capsule>}
       </div>
       <Blocks blocks={item.blocks} className="pl-[32px]" />
@@ -248,8 +249,8 @@ const workaroundLead = /\*\*过渡做法[（(]解除条件[：:][^*]*[）)]\*\*[
 function Workaround({ block }: { block: Block }) {
   return (
     <div className="flex flex-col gap-1.5 rounded-xl bg-fill px-3.5 py-3">
-      <div className="flex items-center gap-1.5 text-[13px]">
-        <HourglassIcon className="size-3.5 shrink-0 text-muted-foreground" strokeWidth={2.2} />
+      <div className="flex h-5 items-center gap-1.5 text-[13px]">
+        <HourglassIcon className="-ml-[3px] size-3.5 shrink-0 text-muted-foreground" strokeWidth={2.2} />
         <span className="font-semibold">过渡做法</span>
       </div>
       <Markdown

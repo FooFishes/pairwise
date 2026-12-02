@@ -53,7 +53,7 @@ export function Segmented<T extends string>({
 /** LargeTitle 是视图顶部的大标题与副标题. */
 export function LargeTitle({ title, subtitle, eyebrow }: { title: ReactNode; subtitle?: ReactNode; eyebrow?: ReactNode }) {
   return (
-    <header className="flex flex-col gap-1 px-1">
+    <header className="flex flex-col gap-1">
       {eyebrow}
       <h1 className="text-[28px] leading-tight font-bold tracking-[-0.022em]">{title}</h1>
       {subtitle && <div className="text-[13px] text-muted-foreground">{subtitle}</div>}
@@ -90,14 +90,13 @@ export function KindTile({ kind, size = 30, className }: { kind: InteractionKind
 }
 
 /** Capsule 是状态胶囊. */
-export function Capsule({ tone, children }: { tone: "pending" | "confirmed" | "gray" | "primary"; children: ReactNode }) {
+export function Capsule({ tone, children }: { tone: "pending" | "confirmed" | "gray"; children: ReactNode }) {
   return (
     <span
       className={cn(
         "inline-flex h-5 shrink-0 items-center rounded-full px-2 text-[12px] font-semibold",
         tone === "pending" && "bg-pending/14 text-pending",
         tone === "confirmed" && "bg-confirmed/14 text-confirmed",
-        tone === "primary" && "bg-primary/12 text-primary",
         tone === "gray" && "bg-fill text-muted-foreground",
       )}
     >

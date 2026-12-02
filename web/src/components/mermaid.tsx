@@ -158,7 +158,9 @@ export function Mermaid({
       svgEl.removeAttribute("height")
       svgEl.setAttribute("width", "100%")
       svgEl.style.maxWidth = `${width}px`
-      svgEl.style.minWidth = `${width * MIN_SCALE}px`
+      // 按下限只比画布宽出不到两个内边距时继续缩小以完整放下, 免得只露出一小截而左右不对称.
+      const min = width * MIN_SCALE
+      svgEl.style.minWidth = `max(min(100%, ${min}px), ${min - 2 * INSET}px)`
       for (const g of svgEl.querySelectorAll("g.node, g.cluster")) {
         if (linkOf(g)) g.classList.add("pw-link")
       }

@@ -68,7 +68,7 @@ export function DocView({ route, filter, setFilter }: { route: DocRoute; filter:
         <AnimatePresence initial={false}>
           {pendingCount > 0 && (
             <motion.div {...fade} className="ml-auto">
-              <Button variant="plain" className="px-2" disabled={confirm.isPending} onClick={() => confirm.mutate(doc.id)}>
+              <Button variant="plain" className="-mr-2 px-2" disabled={confirm.isPending} onClick={() => confirm.mutate(doc.id)}>
                 全部确认
               </Button>
             </motion.div>
@@ -77,7 +77,7 @@ export function DocView({ route, filter, setFilter }: { route: DocRoute; filter:
       </div>
       {doc.preambleBlocks.length > 0 && mode === "all" && (
         // 前言区的一级标题即文档标题, 已在页头显示.
-        <Blocks blocks={doc.preambleBlocks} className="mt-2 px-1 [&_.md>h1]:hidden" />
+        <Blocks blocks={doc.preambleBlocks} className="mt-2 [&_.md>h1]:hidden" />
       )}
       <div className="mt-3 flex flex-col gap-3">
         <AnimatePresence initial={false}>
@@ -108,7 +108,7 @@ function DocHeader({ doc }: { doc: Doc }) {
         subtitle={<span className="font-mono text-[12px]">{doc.path}</span>}
       />
       {(doc.scope.length > 0 || doc.refs.length > 0) && (
-        <div className="flex flex-wrap items-center gap-1.5 px-1">
+        <div className="flex flex-wrap items-center gap-1.5">
           {doc.scope.map((g) => (
             <span key={g} className="rounded-full bg-fill px-2.5 py-0.5 font-mono text-[12px] text-muted-foreground">
               {g}
@@ -127,7 +127,7 @@ function DocHeader({ doc }: { doc: Doc }) {
         </div>
       )}
       {doc.diagnostics.length > 0 && (
-        <ul className="flex flex-col gap-1.5 rounded-2xl bg-card px-4 py-3 text-[13px] shadow-card">
+        <ul className="flex flex-col gap-1.5 rounded-2xl bg-card p-4 text-[13px] shadow-card">
           {doc.diagnostics.map((d, i) => (
             <li key={i} className="flex gap-2">
               <TriangleAlertIcon

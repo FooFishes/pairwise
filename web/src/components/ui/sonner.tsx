@@ -16,7 +16,7 @@ const Toaster = ({ ...props }: ToasterProps) => {
         unstyled: true,
         classNames: {
           toast:
-            "material flex w-[var(--width)] items-center gap-2.5 rounded-2xl px-4 py-3 text-[14px] text-foreground shadow-[0_0_0_0.5px_rgb(0_0_0/0.06),0_8px_30px_rgb(0_0_0/0.14)]",
+            "material flex w-[var(--width)] items-center gap-3 rounded-2xl px-4 py-3 text-[14px] text-foreground shadow-[0_0_0_0.5px_rgb(0_0_0/0.06),0_8px_30px_rgb(0_0_0/0.14)]",
           title: "font-semibold",
           description: "text-[13px] text-muted-foreground",
           actionButton:
