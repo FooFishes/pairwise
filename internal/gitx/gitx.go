@@ -42,7 +42,7 @@ func (r *Repo) Run(ctx context.Context, args ...string) ([]byte, error) {
 }
 
 // run 在 dir 中执行 git. 固定选项屏蔽用户的分页、颜色、路径转义与签名展示配置, 保证输出可解析;
-// 环境变量原样继承, 因为提交钩子中 git 通过 GIT_INDEX_FILE 指向本次提交实际使用的暂存区.
+// 环境变量原样继承, 因为开发者在自己的 pre-commit 中执行 `check --diff` 时, git 通过 GIT_INDEX_FILE 指向本次提交实际使用的暂存区.
 func run(ctx context.Context, dir string, args ...string) ([]byte, error) {
 	full := append([]string{"-C", dir, "--no-pager",
 		"-c", "core.quotepath=off", "-c", "color.ui=false", "-c", "log.showSignature=false"}, args...)

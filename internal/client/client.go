@@ -43,7 +43,7 @@ const (
 	maxBackoff  = 5 * time.Second
 )
 
-// repoLocalEnv 是 `git rev-parse --local-env-vars` 列出的仓库局部变量. 从 Git 钩子中拉起常驻进程时
+// repoLocalEnv 是 `git rev-parse --local-env-vars` 列出的仓库局部变量. 从开发者的 Git 钩子等由 git 调起的进程中拉起常驻进程时
 // 会继承它们, 而 GIT_INDEX_FILE 等只对本次提交有效, 常驻进程必须按工作目录重新定位仓库.
 var repoLocalEnv = []string{
 	"GIT_ALTERNATE_OBJECT_DIRECTORIES", "GIT_CONFIG", "GIT_CONFIG_PARAMETERS", "GIT_CONFIG_COUNT",

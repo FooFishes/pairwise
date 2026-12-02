@@ -1,4 +1,4 @@
-# pair init 创建 .pair/ 目录与配置、注册合并驱动并输出轻迁移指引, 不安装 Git 钩子; 重复执行幂等.
+# pair init 创建 .pair/ 目录与配置、注册合并驱动并输出轻迁移指引; 重复执行幂等.
 
 exec git init -q -b main
 
