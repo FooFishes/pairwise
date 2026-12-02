@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "pair": {
+      "command": "pair",
+      "args": ["mcp"]
+    }
+  }
+}
