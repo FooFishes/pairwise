@@ -107,15 +107,29 @@ func (c *Client) ping(ctx context.Context) (*pairv1.PingResponse, error) {
 // 构建指纹与当前可执行文件不一致时请求旧进程退出、等它释放文件锁后再拉起.
 // 多个 CLI 并发执行时各自循环到连上同一个指纹一致的实例为止.
 func Dial(ctx context.Context, dir string) (*Client, error) {
+	return dial(ctx, dir, true)
+}
+
+// DialAny 与 Dial 相同, 但连上任意版本的实例都接受, 不请求它退出. 供与宿主会话同生命周期的
+// pair mcp 使用: 它可能比常驻进程旧, 按指纹重启会与新版 CLI 来回重启常驻进程.
+func DialAny(ctx context.Context, dir string) (*Client, error) {
+	return dial(ctx, dir, false)
+}
+
+// dial 实现 Dial 与 DialAny, exact 为真时只接受指纹一致的实例.
+func dial(ctx context.Context, dir string, exact bool) (*Client, error) {
 	c, err := open(ctx, dir)
 	if err != nil {
 		return nil, err
+	}
+	accept := func(res *pairv1.PingResponse, err error) bool {
+		return err == nil && (!exact || res.Fingerprint == daemon.Fingerprint())
 	}
 	var dialErr error
 	ok := waitUntil(ctx, func() bool {
 		res, err := c.ping(ctx)
 		switch {
-		case err == nil && res.Fingerprint == daemon.Fingerprint():
+		case accept(res, err):
 			return true
 		case err == nil:
 			// 旧版本实例; 它可能已在响应其他 CLI 的请求而退出, 传输错误不必处理.
@@ -125,8 +139,7 @@ func Dial(ctx context.Context, dir string) (*Client, error) {
 				return true
 			}
 			// 连上的也可能是其他 CLI 拉起的实例, 仍要核对指纹; spawn 可能已用掉大部分等待时间, 这里立即核对.
-			res, err := c.ping(ctx)
-			return err == nil && res.Fingerprint == daemon.Fingerprint()
+			return accept(c.ping(ctx))
 		}
 		return false
 	})

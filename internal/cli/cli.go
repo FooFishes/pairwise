@@ -104,7 +104,7 @@ func newRoot(newService daemon.NewService) *cobra.Command {
 		a.initCmd(), a.checkCmd(), a.mergeDriverCmd(),
 		a.serveCmd(), a.statusCmd(), a.listCmd(), a.showCmd(), a.lookupCmd(),
 		a.updateCmd(), a.confirmCmd(), a.askCmd(), a.reviewCmd(), a.waitCmd(),
-		a.watchCmd(), a.hookCmd(), a.daemonCmd(),
+		a.mcpCmd(), a.watchCmd(), a.hookCmd(), a.daemonCmd(),
 	)
 	wrapRun(root)
 	return root

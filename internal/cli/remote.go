@@ -16,6 +16,7 @@ import (
 	"github.com/FooFishes/pairwise/internal/doc"
 	"github.com/FooFishes/pairwise/internal/gitx"
 	"github.com/FooFishes/pairwise/internal/hook"
+	"github.com/FooFishes/pairwise/internal/mcp"
 	"github.com/FooFishes/pairwise/internal/output"
 	"github.com/FooFishes/pairwise/internal/repo"
 )
@@ -317,6 +318,17 @@ func (a *app) wait(cmd *cobra.Command, c *client.Client, id string, timeout int3
 func (a *app) sessionRef() *pairv1.SessionRef {
 	cwd, _ := os.Getwd()
 	return &pairv1.SessionRef{Id: a.session, Client: "cli", Cwd: cwd}
+}
+
+func (a *app) mcpCmd() *cobra.Command {
+	return &cobra.Command{
+		Use:   "mcp",
+		Short: "运行 stdio MCP Server, 供宿主启动",
+		Args:  cobra.NoArgs,
+		RunE: func(cmd *cobra.Command, _ []string) error {
+			return mcp.Serve(cmd.Context())
+		},
+	}
 }
 
 func (a *app) watchCmd() *cobra.Command {

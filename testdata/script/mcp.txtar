@@ -1,0 +1,112 @@
+# pair mcp 经真实的 stdio 连接提供工具: 文本内容与等价 CLI 子命令的输出一致, structuredContent 为响应 JSON (mcpcall 写到 stderr).
+# ask / review 阻塞到开发者回应; 调用被取消或 pair mcp 进程退出时请求标为已取消; 常驻进程重启后重新连接, 续等同一请求.
+
+exec git init -q -b main
+pair init
+env CLAUDE_CODE_SESSION_ID=s-mcp
+
+mcpcall tools/list
+cmp stdout want/tools.txt
+
+# 读写工具: 输出与 CLI 一致, 业务错误带修复操作.
+mcpcall update target=discover content=@in/discover.md
+stdout '^已新建 discover \(\.pair/modules/discover\.md\)$'
+stderr '"created":true'
+mcpcall show target=discover
+cp stdout mcp-show.txt
+stderr '"base":"[0-9a-f]{12}"'
+pair show discover
+cmp stdout mcp-show.txt
+mcpcall list kind=module
+stdout '^- discover 发现页 \(\.pair/modules/discover\.md\): 区块 2, 待核对 2$'
+# 相对路径按 pair mcp 的工作目录解析.
+mcpcall lookup 'paths:=["src/discover/page.go"]'
+stdout '^- discover 发现页'
+! mcpcall update target=discover content=x
+stderr '^修复操作: 请先执行 `pair show discover`'
+! mcpcall list kind=bad
+stderr '^修复操作: 传 kind=module 或 kind=flow'
+
+pair serve
+grab PORT 'http://127\.0\.0\.1:([0-9]+)/' stdout
+grab TOKEN '\?token=([A-Z0-9]+)' stdout
+env UI=http://127.0.0.1:$PORT
+env RPC=$UI/pair.v1.PairService
+http GET $UI/?token=$TOKEN
+grab COOKIE 'Set-Cookie: ([^;]+);' stdout
+
+# ask 阻塞到开发者拍板; 请求记录宿主注入的会话 ID 与 initialize 中的客户端名.
+mcpcall ask title=是否分页 body=@in/card.md 'targets:=["discover#tabs"]' default_option=paged &ask&
+poll '等待开发者回应的请求: 1' pair status
+http -H 'Cookie: '$COOKIE -H 'Content-Type: application/json' POST $RPC/ListRequests '{}'
+stdout '"session":\{"id":"s-mcp", "client":"pairtest", "cwd":"'
+http -H 'Cookie: '$COOKIE -H 'Content-Type: application/json' POST $RPC/Respond '{"id":"r-1","pick":"infinite","note":"先试试"}'
+wait ask
+stdout '^开发者选择方案 infinite \(无限滚动\)$'
+stdout '^备注: 先试试$'
+stderr '"state":"INTERACTION_STATE_ANSWERED"'
+
+# 宿主取消调用 (notifications/cancelled): 请求标为已取消.
+! mcpcall review 'targets:=["discover#stage"]' &c1&
+poll '等待开发者回应的请求: 1' pair status
+kill -INT c1
+wait c1
+poll '^请求 r-2「过目 discover#stage」已取消' pair wait r-2 --timeout 1
+
+# 宿主结束 pair mcp 进程: 同样标为已取消.
+! mcpcall review 'targets:=["discover"]' &c2&
+poll '等待开发者回应的请求: 1' pair status
+kill -KILL c2
+wait c2
+poll '^请求 r-3「过目 discover」已取消' pair wait r-3 --timeout 1
+
+# 常驻进程重启不算取消: pair mcp 重新连接后续等, 新实例上的回应送回原调用.
+mcpcall ask title=重启 body=@in/card.md default_option=paged &a2&
+poll '等待开发者回应的请求: 1' pair status
+pair serve --stop
+pair serve
+grab PORT 'http://127\.0\.0\.1:([0-9]+)/' stdout
+grab TOKEN '\?token=([A-Z0-9]+)' stdout
+env UI=http://127.0.0.1:$PORT
+env RPC=$UI/pair.v1.PairService
+http GET $UI/?token=$TOKEN
+grab COOKIE 'Set-Cookie: ([^;]+);' stdout
+http -H 'Cookie: '$COOKIE -H 'Content-Type: application/json' POST $RPC/Respond '{"id":"r-4","skip":true}'
+wait a2
+stdout '^开发者选择按默认方案 paged \(分页\)$'
+
+-- .gitignore --
+.tmp/
+-- src/discover/page.go --
+package discover
+-- in/discover.md --
+---
+id: discover
+scope:
+  - "src/discover/**"
+---
+
+# 发现页
+
+## 舞台 <!-- #stage -->
+
+舞台正文.
+
+## 分类栏 <!-- #tabs -->
+
+分类正文.
+-- want/tools.txt --
+ask
+list
+lookup
+review
+show
+status
+update
+-- in/card.md --
+<!-- pw:compare id="options" -->
+#### 分页 <!-- #paged -->
+每页 20 条.
+#### 无限滚动 <!-- #infinite -->
+滚到底加载.
+<!-- /pw:compare -->

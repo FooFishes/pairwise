@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -8,6 +9,7 @@ import (
 	"net/http"
 	"os"
 	"os/exec"
+	"os/signal"
 	"path/filepath"
 	"regexp"
 	"strconv"
@@ -15,6 +17,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/modelcontextprotocol/go-sdk/mcp"
 	"github.com/rogpeppe/go-internal/testscript"
 
 	"github.com/FooFishes/pairwise/internal/cli"
@@ -23,7 +26,8 @@ import (
 
 func TestMain(m *testing.M) {
 	testscript.Main(m, map[string]func(){
-		"pair": func() { os.Exit(cli.Execute(core.New)) },
+		"pair":    func() { os.Exit(cli.Execute(core.New)) },
+		"mcpcall": func() { os.Exit(mcpCall(os.Args[1:])) },
 	})
 }
 
@@ -186,4 +190,76 @@ func cmdSleep(ts *testscript.TestScript, neg bool, args []string) {
 	d, err := time.ParseDuration(args[0])
 	ts.Check(err)
 	time.Sleep(d)
+}
+
+// mcpCall 实现程序 `mcpcall TOOL [KEY=VALUE | KEY=@FILE | KEY:=JSON]...`: 以子进程启动 `pair mcp`,
+// 经真实的 stdio MCP 连接调用一次工具. 文本内容写到 stdout, structuredContent 写到 stderr;
+// 工具返回错误时把错误文本写到 stderr 并以 1 退出. TOOL 为 tools/list 时逐行输出工具名.
+// 收到 SIGINT 时取消调用, 客户端随之发送 notifications/cancelled.
+func mcpCall(args []string) int {
+	if len(args) == 0 {
+		fmt.Fprintln(os.Stderr, "usage: mcpcall TOOL [KEY=VALUE | KEY=@FILE | KEY:=JSON]...")
+		return 2
+	}
+	params := map[string]any{}
+	for _, kv := range args[1:] {
+		if k, v, ok := strings.Cut(kv, ":="); ok {
+			params[k] = json.RawMessage(v)
+			continue
+		}
+		k, v, _ := strings.Cut(kv, "=")
+		if f, ok := strings.CutPrefix(v, "@"); ok {
+			b, err := os.ReadFile(f)
+			if err != nil {
+				fmt.Fprintln(os.Stderr, err)
+				return 2
+			}
+			v = string(b)
+		}
+		params[k] = v
+	}
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt)
+	defer stop()
+	c := mcp.NewClient(&mcp.Implementation{Name: "pairtest", Version: "0"}, nil)
+	cs, err := c.Connect(context.Background(), &mcp.CommandTransport{Command: exec.Command("pair", "mcp")}, nil)
+	if err != nil {
+		fmt.Fprintln(os.Stderr, err)
+		return 1
+	}
+	defer cs.Close()
+	if args[0] == "tools/list" {
+		res, err := cs.ListTools(ctx, nil)
+		if err != nil {
+			fmt.Fprintln(os.Stderr, err)
+			return 1
+		}
+		for _, t := range res.Tools {
+			fmt.Println(t.Name)
+		}
+		return 0
+	}
+	res, err := cs.CallTool(ctx, &mcp.CallToolParams{Name: args[0], Arguments: params})
+	if err != nil {
+		fmt.Fprintln(os.Stderr, err)
+		return 1
+	}
+	for _, ct := range res.Content {
+		if t, ok := ct.(*mcp.TextContent); ok {
+			if res.IsError {
+				fmt.Fprintln(os.Stderr, t.Text)
+			} else {
+				fmt.Print(t.Text)
+			}
+		}
+	}
+	if res.IsError {
+		return 1
+	}
+	b, err := json.Marshal(res.StructuredContent)
+	if err != nil {
+		fmt.Fprintln(os.Stderr, err)
+		return 1
+	}
+	fmt.Fprintf(os.Stderr, "%s\n", b)
+	return 0
 }
