@@ -23,14 +23,14 @@ import (
 const Dir = ".pair"
 
 // ErrNotInitialized 表示工作树中还没有 .pair/ 目录.
-var ErrNotInitialized = errors.New("当前工作树尚未初始化 Pairwise, 请先执行 `pair init`")
+var ErrNotInitialized = errors.New("当前工作树尚未初始化 Pairwise，请先执行 `pair init`")
 
 // Config 是 .pair/config.toml. comment 标签是 pair init 写入默认配置时的字段注释.
 type Config struct {
 	// IgnoreGlobs 是 check --diff 忽略的源码路径, 相对工作树根目录.
-	IgnoreGlobs []string `toml:"ignore_globs" comment:"check --diff 忽略的源码路径, 相对工作树根目录, 使用 doublestar Glob 语法, 如 \"vendor/**\""`
+	IgnoreGlobs []string `toml:"ignore_globs" comment:"check --diff 忽略的源码路径（相对工作树根目录），采用 doublestar Glob 语法，例如 \"vendor/**\""`
 	// AskWaitTimeoutSecs 是 CLI ask / review / wait 单次阻塞等待的默认秒数.
-	AskWaitTimeoutSecs int `toml:"ask_wait_timeout_secs" comment:"CLI ask / review / wait 单次阻塞等待的默认秒数, 应低于宿主单次命令的超时上限"`
+	AskWaitTimeoutSecs int `toml:"ask_wait_timeout_secs" comment:"CLI ask / review / wait 单次阻塞等待的默认秒数，建议低于宿主单次命令的超时上限"`
 }
 
 // DefaultConfig 返回内置默认配置.
@@ -59,14 +59,14 @@ func LoadConfig(path string) (Config, error) {
 		return c, err
 	}
 	if err := toml.Unmarshal(b, &c); err != nil {
-		return c, fmt.Errorf("%s 格式不正确: %w", path, err)
+		return c, fmt.Errorf("%s 格式无效：%w", path, err)
 	}
 	if c.AskWaitTimeoutSecs <= 0 {
-		return c, fmt.Errorf("%s: ask_wait_timeout_secs 必须是正整数", path)
+		return c, fmt.Errorf("%s：ask_wait_timeout_secs 必须为正整数", path)
 	}
 	for _, g := range c.IgnoreGlobs {
 		if !doublestar.ValidatePattern(g) {
-			return c, fmt.Errorf("%s: ignore_globs 中的 %q 不是合法的 Glob", path, g)
+			return c, fmt.Errorf("%s：ignore_globs 中的 %q 不是有效的 Glob 表达式", path, g)
 		}
 	}
 	return c, nil

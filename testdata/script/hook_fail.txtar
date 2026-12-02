@@ -20,10 +20,10 @@ pair init
 stdin hook/garbage.txt
 exitcode 1 pair hook before-tool
 ! stdout .
-stderr '^pair hook: 宿主 Hook 输入不是合法的 JSON: '
+stderr '^pair hook: 宿主 Hook 输入不是有效的 JSON：'
 stdin hook/write.json
 exitcode 1 pair hook bogus
-stderr '^pair hook: 需要恰好一个事件参数: before-tool$'
+stderr '^pair hook: 需要恰好一个事件参数：before-tool$'
 exitcode 1 pair hook before-tool --json
 stderr '^pair hook: 需要恰好一个事件参数'
 
@@ -40,8 +40,8 @@ env PAIR_RUNTIME_DIR=$WORK/runtime-ddddddddddddddddddddddddddddddddddddddddddddd
 stdin hook/write.json
 exitcode 1 pair hook before-tool
 ! stdout .
-stderr '^pair hook: socket 路径 .* 长 [0-9]+ 字节, 加上结尾空字符超出系统上限 [0-9]+ 字节\.$'
-stderr '^修复操作: 执行 `export PAIR_RUNTIME_DIR=/tmp` 改用更短的运行目录后重试$'
+stderr '^pair hook: Socket 路径 .* 长 [0-9]+ 字节，含结尾空字符后超出系统上限 [0-9]+ 字节。$'
+stderr '^修复操作：执行 `export PAIR_RUNTIME_DIR=/tmp` 改用更短的运行目录后重试$'
 ! exists .git/pair/daemon.json
 
 -- .gitignore --

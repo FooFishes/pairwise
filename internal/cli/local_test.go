@@ -104,7 +104,7 @@ func TestInitIdempotent(t *testing.T) {
 	if code, out, errOut = pair(t, "init"); code != 0 {
 		t.Fatalf("再次 init 退出码 %d: %s", code, errOut)
 	}
-	if !strings.Contains(out, "保留已有的 .pair/config.toml") {
+	if !strings.Contains(out, "已保留现有 .pair/config.toml") {
 		t.Errorf("再次 init 输出:\n%s", out)
 	}
 	if got := readFile(t, cfg); got != "ask_wait_timeout_secs = 30\n" {
@@ -224,7 +224,7 @@ func TestHookWorktree(t *testing.T) {
 		t.Errorf("未初始化: 退出码 %d\n%s%s", code, out, errOut)
 	}
 	writeFiles(t, root, map[string]string{".pair/config.toml": ""})
-	if code, _, errOut := pair(t, "hook", "before-tool"); code != 1 || !strings.Contains(errOut, "宿主 Hook 输入不是合法的 JSON") {
+	if code, _, errOut := pair(t, "hook", "before-tool"); code != 1 || !strings.Contains(errOut, "宿主 Hook 输入不是有效的 JSON") {
 		t.Errorf("无法解析的输入: 退出码 %d\n%s", code, errOut)
 	}
 }

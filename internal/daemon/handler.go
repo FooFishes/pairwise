@@ -64,7 +64,7 @@ func keepErrorMessage(next connect.ServerFunc) connect.ServerFunc {
 			return err
 		}
 		slog.Error("处理请求失败", "procedure", spec.Procedure, "err", err)
-		return connect.NewError(connect.CodeInternal, "常驻进程内部错误: "+err.Error()).WithCause(err)
+		return connect.NewError(connect.CodeInternal, "常驻进程内部错误："+err.Error()).WithCause(err)
 	}
 }
 
@@ -87,11 +87,11 @@ func (g *guard) wrap(next http.Handler) http.Handler {
 			return
 		}
 		if !g.local(r.Host) {
-			http.Error(w, "拒绝访问: Host 不是本机地址", http.StatusForbidden)
+			http.Error(w, "拒绝访问：Host 不是本机地址", http.StatusForbidden)
 			return
 		}
 		if origin := r.Header.Get("Origin"); origin != "" && !g.local(strings.TrimPrefix(origin, "http://")) {
-			http.Error(w, "拒绝访问: 跨站请求", http.StatusForbidden)
+			http.Error(w, "拒绝访问：不允许跨站请求", http.StatusForbidden)
 			return
 		}
 		if r.URL.Path == TokenPath {
@@ -103,7 +103,7 @@ func (g *guard) wrap(next http.Handler) http.Handler {
 			return
 		}
 		if !g.authorized(r) {
-			http.Error(w, "未授权: 请打开 `pair serve` 输出的地址", http.StatusUnauthorized)
+			http.Error(w, "未授权：请打开 `pair serve` 输出的工作台地址", http.StatusUnauthorized)
 			return
 		}
 		next.ServeHTTP(w, r)
@@ -174,7 +174,7 @@ func events(svc Service) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		last, err := strconv.ParseInt(cmp.Or(r.Header.Get("Last-Event-ID"), r.URL.Query().Get("since"), "0"), 10, 64)
 		if err != nil {
-			http.Error(w, "事件起点必须是整数序号", http.StatusBadRequest)
+			http.Error(w, "事件起点必须为整数序号", http.StatusBadRequest)
 			return
 		}
 		live, cancel := svc.Subscribe()

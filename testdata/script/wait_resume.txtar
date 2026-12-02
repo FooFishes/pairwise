@@ -16,7 +16,7 @@ grab COOKIE 'Set-Cookie: ([^;]+);' stdout
 stdin in/card.md
 pair ask
 stdout '^请求 r-1「是否分页」仍在等待开发者回应$'
-stdout '^下一步: 执行 `pair wait r-1` 继续等待; 开发者执行 `pair serve --open` 在工作台回应$'
+stdout '^下一步：执行 `pair wait r-1` 继续等待；开发者可执行 `pair serve --open` 在工作台回应$'
 pair wait r-1 --timeout 1
 stdout '仍在等待开发者回应'
 pair wait r-1 --json
@@ -28,20 +28,20 @@ sleep 500ms
 kill w
 wait w
 pair status
-stdout '等待开发者回应的请求: 1'
+stdout '等待开发者回应的请求：1'
 
 # 开发者回应后, 下一次 wait 立即取回; 再次 wait 仍返回同一结论.
 http -H 'Cookie: '$COOKIE -H 'Content-Type: application/json' POST $RPC/Respond '{"id":"r-1","skip":true}'
 pair wait r-1 --timeout 30
-stdout '^开发者选择按默认方案 paged \(分页\)$'
-stdout '^下一步: 按默认方案 paged 继续执行$'
+stdout '^开发者选择使用默认方案 paged（分页）$'
+stdout '^下一步：按默认方案 paged 继续执行$'
 pair wait r-1
-stdout '^开发者选择按默认方案 paged'
+stdout '^开发者选择使用默认方案 paged'
 
 # 请求不存在.
 ! pair wait r-9
-stderr '^请求「r-9」不存在\.$'
-stderr '^修复操作: 核对请求 ID \(形如 r-12\) 后重试$'
+stderr '^未找到请求「r-9」。$'
+stderr '^修复操作：核对请求 ID（形如 r-12）后重试$'
 
 -- .gitignore --
 .tmp/

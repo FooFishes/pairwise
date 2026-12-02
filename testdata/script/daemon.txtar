@@ -11,28 +11,28 @@ pair serve &b&
 pair serve &c&
 pair status &d&
 wait a
-stdout '^常驻进程运行中: pid [0-9]+, 版本 dev, 工作树 .* \(分支 main\)$'
-stdout '^界面地址: http://127\.0\.0\.1:[0-9]+/\?token=[A-Z0-9]+$'
-stdout '^下一步: 在浏览器中打开该地址'
-grab PID 'pid ([0-9]+),' stdout
+stdout '^常驻进程运行中：PID [0-9]+，版本 dev，工作树 .*（分支 main）$'
+stdout '^工作台地址：http://127\.0\.0\.1:[0-9]+/\?token=[A-Z0-9]+$'
+stdout '^下一步：在浏览器中打开该地址'
+grab PID 'PID ([0-9]+)，' stdout
 wait b
-stdout 'pid '$PID','
+stdout 'PID '$PID'，'
 wait c
-stdout 'pid '$PID','
+stdout 'PID '$PID'，'
 wait d
-stdout '^工作树 .*, 分支 main$'
+stdout '^工作树：.*，分支：main$'
 grep '"pid":'$PID',' .git/pair/daemon.json
 pair serve
-stdout 'pid '$PID','
+stdout 'PID '$PID'，'
 
 # 停止后再次停止: 提示未在运行; 任意命令自动重新拉起新进程.
 pair serve --stop
 stdout '^已停止常驻进程$'
 ! exists .git/pair/daemon.json
 pair serve --stop
-stdout '^常驻进程未在运行$'
+stdout '^常驻进程未运行$'
 pair status
-stdout '^文档: 无$'
+stdout '^文档：无$'
 exists .git/pair/daemon.json
 ! grep '"pid":'$PID',' .git/pair/daemon.json
 

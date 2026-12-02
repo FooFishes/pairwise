@@ -158,7 +158,7 @@ func (w *Workspace) reload() (*repo.Index, error) {
 	if cfg, err := repo.LoadConfig(filepath.Join(w.repo.PairDir, "config.toml")); err == nil {
 		w.cfg = cfg
 	} else {
-		slog.Warn("读取配置失败, 沿用上一份配置", "err", err)
+		slog.Warn("读取配置失败，沿用上一份配置", "err", err)
 	}
 	old := fingerprints(w.ix)
 	var ids []string

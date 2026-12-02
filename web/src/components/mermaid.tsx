@@ -255,7 +255,7 @@ export function Mermaid({
     <>
       {error && (
         <div className="rounded-xl bg-fill px-3.5 py-3" title={error}>
-          <p className="text-[13px] font-medium text-destructive">图表无法渲染</p>
+          <p className="text-[13px] font-medium text-destructive">无法渲染图表</p>
           <pre className="mt-1.5 font-mono text-[12.5px] whitespace-pre-wrap text-muted-foreground">{code}</pre>
         </div>
       )}
@@ -274,13 +274,13 @@ export function Mermaid({
         </div>
         {ready && (
           <div className="material absolute right-2 bottom-2 flex gap-0.5 rounded-[10px] p-0.5 opacity-0 shadow-raised transition-opacity duration-200 group-hover/canvas:opacity-100">
-            <Button variant="ghost" size="icon-sm" aria-label="缩小" onClick={() => zoom(0.8)}>
+            <Button variant="ghost" size="icon-sm" aria-label="缩小" title="缩小" onClick={() => zoom(0.8)}>
               <MinusIcon />
             </Button>
-            <Button variant="ghost" size="icon-sm" aria-label="放大" onClick={() => zoom(1.25)}>
+            <Button variant="ghost" size="icon-sm" aria-label="放大" title="放大" onClick={() => zoom(1.25)}>
               <PlusIcon />
             </Button>
-            <Button variant="ghost" size="icon-sm" aria-label="适应画布" onClick={fit}>
+            <Button variant="ghost" size="icon-sm" aria-label="适应画布" title="适应画布" onClick={fit}>
               <ScanIcon />
             </Button>
           </div>

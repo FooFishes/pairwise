@@ -1,49 +1,49 @@
 # Pairwise 开发计划
 
-> 本文是 [产品与架构设计](pair_product_design.md) 与 [技术选型](tech_stack.md) 的落地计划，记录交付范围、分阶段顺序、包结构、设计文档未写明之处的补充约定与验收标准。补充约定即现行规则，实现改变规则时同步回写本文。
+> 本文是 [产品与架构设计](pair_product_design.md) 与 [技术选型](tech_stack.md) 的落地计划，记录交付范围、分阶段顺序、包结构、设计文档未写明之处的补充约定与验收标准。补充约定即现行规则，实现变更规则时需同步更新本文。
 
 ---
 
 ## 1. 交付范围
 
-- 本轮交付：Go 单二进制 `pair`（全功能 CLI + 工作树常驻进程 + stdio MCP Server `pair mcp`）、内嵌的窄屏本地 Web 工作台、Git 合并驱动、Claude Code 插件（MCP 注册 + `.pair/` 写保护 Hook + `SKILL.md`）、CI 与 GoReleaser 配置。
-- 后续阶段（本轮不做）：Desktop 桌面端、IDE 内嵌面板、OpenCode 插件。
-- 支持 macOS、Linux 与 Windows，CI 在三个平台上运行全部检查与测试；仓库以 `.gitattributes` 固定 LF 检出，测试数据不受 `core.autocrlf` 影响。
-- CI 与 GoReleaser / Homebrew tap 只提供配置文件，本地无法验证实际发布。
+- **本轮交付**：Go 单二进制 `pair`（全功能 CLI + 工作树常驻进程 + stdio MCP 服务 `pair mcp`）、内嵌窄屏本地 Web 工作台、Git 合并驱动、Claude Code 插件（MCP 注册 + `.pair/` 写保护 Hook + `SKILL.md`）、CI 与 GoReleaser 配置。
+- **后续阶段（本轮不做）**：Desktop 桌面端、IDE 内嵌面板、OpenCode 插件。
+- **跨平台支持**：支持 macOS、Linux 与 Windows，CI 在三个平台上运行全部检查与测试；仓库通过 `.gitattributes` 固定 LF 检出，确保测试数据不受 `core.autocrlf` 影响。
+- **发布配置**：CI 与 GoReleaser / Homebrew tap 仅提供配置文件，本地无法验证实际发布。
 
 ## 2. 阶段
 
-每个阶段都是最终形态的纵向切片，不做过渡性 MVP，也不为旧形态保留兼容层：旧命令、旧 RPC、旧表与旧界面在对应步骤中直接删除。
+每个阶段均为最终形态的纵向切片，不做过渡性 MVP，也不为旧形态保留兼容层：旧命令、旧 RPC、旧表与旧页面在对应步骤中直接移除。
 
 - **已完成 · 重构前形态**：阶段 0 脚手架、A 文档引擎、B CLI 与常驻进程、C Web 工作台、D 会话与宿主接入。
-- **已完成 · 文档重构**：三份文档落定新闭环、契约与验收标准。
+- **已完成 · 文档重构**：三份文档落定新闭环、接口契约与验收标准。
 - **已完成 · DX 重构实现**，按以下顺序落地，每步完成后全部测试通过再进入下一步：
-  1. **文档模型与存储**：两层状态、合并引擎只处理模块与流程、第 3 条 SQLite 迁移、只加载 `modules/` 与 `flows/`。
-  2. **核心与 CLI**：新 proto 契约；`update --baseline`、`confirm`、`ask`、`review`、`wait`；旧版的反馈队列、会话与 Git 钩子相关命令与 RPC 全部删除；`check` 只保留语法、引用与 `--diff` 规则；`init` 轻迁移。
-  3. **MCP 与通知**：`internal/mcp` 与 `pair mcp`、桌面通知。
-  4. **Web 工作台**：窄屏伴随布局、等待列表、决策卡片、文档过目、就地编辑、按需字词差异。
-  5. **宿主接入与周边**：插件改为 `.mcp.json` + `.pair/` 写保护 Hook、重写 `SKILL.md`、`scripts/accept-claude.sh`、`testdata/script/*.txtar`、README 与 AGENTS.md。验收时用真实的 `claude -p --plugin-dir plugin/claude-code` 会话跑通 MCP 阻塞调用。
+  1. **文档模型与存储**：两层状态、合并引擎仅处理模块与流程、第 3 条 SQLite 迁移、仅加载 `modules/` 与 `flows/`。
+  2. **核心与 CLI**：新 proto 契约；`update --baseline`、`confirm`、`ask`、`review`、`wait`；移除旧版反馈队列、会话与 Git 钩子相关命令及 RPC；`check` 仅保留语法、引用与 `--diff` 规则；`init` 轻迁移。
+  3. **MCP 与通知**：`internal/mcp`、`pair mcp` 与系统桌面通知。
+  4. **Web 工作台**：窄屏伴随布局、等待列表、决策卡片、文档审阅、就地编辑与按需字词差异。
+  5. **宿主接入与周边**：插件改为 `.mcp.json` + `.pair/` 写保护 Hook，重写 `SKILL.md`、`scripts/accept-claude.sh`、`testdata/script/*.txtar`、`README.md` 与 `AGENTS.md`。验收时使用真实的 `claude -p --plugin-dir plugin/claude-code` 会话跑通 MCP 阻塞调用。
 
-每个阶段的完成标准：`go build ./...`、`go vet ./...` 与全部测试通过，并在临时 Git 仓库中用真实二进制跑通该阶段功能。
+每个阶段的完成标准：`go build ./...`、`go vet ./...` 与全部测试通过，并在临时 Git 仓库中使用真实二进制跑通该阶段功能。
 
 ## 3. 包结构
 
 ```text
-cmd/pair/            入口，只调用 internal/cli
-proto/pair/v1/       ConnectRPC 契约（唯一的接口事实源）
-gen/pair/v1/         buf 生成的 Go 代码（只重新生成，不手改）
+cmd/pair/            入口，仅调用 internal/cli
+proto/pair/v1/       ConnectRPC 契约（唯一接口事实源）
+gen/pair/v1/         buf 生成的 Go 代码（仅重新生成，不手改）
 internal/doc/        Markdown 解析：Frontmatter、扁平区块、预设组件、引用、归一化与哈希、写回
 internal/merge/      文档级三路合并（Frontmatter 按键 + 正文按区块），供 update、工作台编辑与 merge-driver 共用
 internal/gitx/       对系统 git 命令的薄封装
 internal/repo/       定位工作树与 $GIT_DIR、读取 config.toml、加载 .pair/ 全部文档、scope 匹配
 internal/store/      $GIT_DIR/pair/ 运行态：SQLite（阻塞请求、事件）与 bases/、confirmed/ 快照
 internal/check/      语法与引用校验、check --diff，可脱离常驻进程运行
-internal/core/       业务操作，直接实现生成的 PairServiceHandler 接口；阻塞请求的等待者
+internal/core/       业务操作，直接实现生成的 PairServiceHandler 接口；管理阻塞请求的等待者
 internal/daemon/     常驻进程：文件锁、UDS + 127.0.0.1 监听、访问令牌与 Host/Origin 校验、SSE、文件监听、桌面通知
 internal/client/     CLI 与 MCP 侧：发现或拉起常驻进程、Connect 客户端、SSE 订阅
-internal/output/     面向模型的文本渲染（下一步与修复操作），CLI 与 MCP 共用
-internal/mcp/        stdio MCP Server：工具定义与参数映射
-internal/cli/        cobra 命令
+internal/output/     面向模型的文本渲染（「下一步」与「修复操作」），CLI 与 MCP 共用
+internal/mcp/        stdio MCP 服务：工具定义与参数映射
+internal/cli/        cobra 命令行
 internal/hook/       宿主 Hook 输入输出适配（Claude Code JSON）
 web/                 React + Vite 工作台；web/embed.go 通过 embed 打包 web/dist
 plugin/claude-code/  Claude Code 插件：.mcp.json、hooks/hooks.json 与 SKILL.md
@@ -51,87 +51,87 @@ scripts/             需要真实宿主的手动验收脚本
 testdata/script/     testscript 端到端用例
 ```
 
-依赖方向：`cli → {client, output, mcp}`；`mcp → {client, output}`；`client → gen`；`daemon → core → {doc, merge, repo, store, check, gitx}`；`check → {doc, repo, gitx}`；`merge → doc`。`cli` 与 `mcp` 都不依赖 `core`，只有 `init`、`check`、`merge-driver` 这类必须脱离常驻进程运行的命令直接调用 `check / merge / repo`。`core → hook`、`cli → hook`：`internal/hook` 只做宿主 JSON 的解析与渲染，不含业务判断；`cli` 只用它取事件名与输入中的工作目录。
+依赖方向：`cli → {client, output, mcp}`；`mcp → {client, output}`；`client → gen`；`daemon → core → {doc, merge, repo, store, check, gitx}`；`check → {doc, repo, gitx}`；`merge → doc`。`cli` 与 `mcp` 均不依赖 `core`，只有 `init`、`check`、`merge-driver` 这类必须脱离常驻进程运行的命令直接调用 `check`、`merge` 与 `repo`。`core → hook`、`cli → hook`：`internal/hook` 仅负责宿主 JSON 的解析与渲染，不含业务判断；`cli` 仅使用它读取事件名与输入中的工作目录。
 
 ## 4. 补充约定
 
-设计文档未写明、实现时按最直接的读法补齐的规则。
+以下记录设计文档未写明、实现阶段确定的具体规则。
 
 ### 4.1 进程与通信
 
-- **哪些命令不经常驻进程**：`init`、`check`、`merge-driver` 在进程内直接执行（CI 与 `git merge` 期间不应拉起后台进程）；其余命令与 `pair mcp` 的全部工具一律经 Unix Socket 调用常驻进程，未运行时自动拉起。
-- **常驻进程入口**：隐藏子命令 `pair daemon` 以前台方式运行常驻进程，自动拉起时以脱离终端的子进程执行它（Windows 上给它独立的隐藏控制台而不是无控制台进程，否则它调用的每条 git 都要新建控制台）；`pair serve` 确保常驻进程运行并输出界面地址，`pair serve --stop` 停止当前工作树的常驻进程，等到它释放文件锁，或文件锁已由另一个 pid 持有时返回（正在等待的 `pair mcp` 会立即拉起新实例）。
-- **Socket 路径**：运行目录取 `$PAIR_RUNTIME_DIR`，未设置时依次取 `$XDG_RUNTIME_DIR` 与系统临时目录；其下的每用户私有目录 `pair-<uid>`（权限 `0700`，属主必须是当前用户，否则报错）中的 `<工作树根路径 SHA-256 前 16 位>.sock`；Windows 上私有目录名为 `pair`，访问控制交给 ACL，不检查属主与权限位。路径连同结尾的 NUL 放不进系统上限（macOS 104 字节、Linux 108 字节）时报错，并给出设置更短 `PAIR_RUNTIME_DIR` 的修复命令。
-- **运行信息**：`$GIT_DIR/pair/daemon.json` 记录 pid、socket 路径、HTTP 端口与构建指纹；客户端每次建立连接时按其中记录的 socket 连接（没有记录时按上一条推算），因此运行目录环境变量与常驻进程不同也能连上；文件锁被占用却连不上时报错并给出 `kill <pid>`。CLI 发现构建指纹与自身不一致（升级或重新编译）时请求旧进程退出，等它释放文件锁后再拉起，并发的多个 CLI 最终连上同一个新实例。构建指纹取可执行文件的大小与修改时间。工作树未初始化时不拉起常驻进程。
-- **`pair mcp` 不按指纹重启**：它与宿主会话同生命周期，可能比常驻进程旧。它连接时不因指纹不一致请求常驻进程退出（否则旧会话会与新 CLI 来回重启常驻进程），常驻进程未运行时按磁盘上的当前可执行文件拉起；调用因契约不兼容失败时工具返回错误，修复操作是重启宿主会话；`pair mcp` 比常驻进程新时重启会话无效，需先执行 `pair serve --stop`。
-- **长时 RPC**：`Wait` 是普通的一元 RPC，常驻进程的 HTTP 服务因此不设读写超时，等待时长由客户端上下文控制。
-- **事件推送**：RPC 走 Connect，事件流是独立的标准 SSE 端点 `GET /events`，用 `id:` 字段携带递增序号，支持 `Last-Event-ID` 请求头与 `?since=` 参数补发；浏览器直接用 `EventSource`，`pair watch --jsonl` 经 Unix Socket 读同一端点。事件类型为 `doc_changed`、`branch_changed`、`request_changed`，`ids` 分别携带文档 ID 与请求 ID。
-- **状态校准与配置**：每个请求开始时按当时的 HEAD 与磁盘内容校准分支与文档索引，紧随 `git checkout` 或外部编辑的命令不依赖文件监听的去抖；文件监听只负责推送事件。`.pair/config.toml` 随索引一起重新读取，内容无效时沿用上一份有效配置。配置项：`ignore_globs`（`check --diff` 忽略的源码路径）、`ask_wait_timeout_secs`（CLI `ask` / `review` / `wait` 单次阻塞等待的默认秒数，内置默认 `90`）。
-- **退出码**：成功 0，业务错误与检查未通过 1，用法错误 2；常驻进程判定的参数或输入不合法（`InvalidArgument`）同样为 2。CLI 等待超时、请求被跳过或取消都不是错误，退出码 0。
-- **界面访问令牌**：`pair serve` 每次输出的地址带一次性 `?token=`，首个请求用它换取 `HttpOnly; SameSite=Strict` 的会话 Cookie 后令牌作废；`Host` 只接受 `127.0.0.1:<port>` 与 `localhost:<port>`，带 `Origin` 的请求必须同源。Unix Socket 入口不校验令牌，由文件权限隔离。
-- **桌面通知**：常驻进程在新建阻塞请求时调用系统通知，标题为请求类型（「待拍板」或「待过目」），正文为请求标题；平台不支持或调用失败时静默忽略，只写日志；环境变量 `PAIR_NO_NOTIFY` 非空时不发通知，供测试使用。
+- **不经常驻进程的命令**：`init`、`check`、`merge-driver` 在进程内直接执行（CI 与 `git merge` 期间不应拉起后台进程）；其余命令与 `pair mcp` 的全部工具一律经 Unix Socket 调用常驻进程，未运行时自动拉起。
+- **常驻进程入口**：隐藏子命令 `pair daemon` 以前台方式运行常驻进程，自动拉起时以脱离终端的子进程执行（Windows 上分配独立隐藏控制台而非无控制台进程，避免每次调用 git 时弹出新控制台）。`pair serve` 确保常驻进程运行并输出工作台地址；`pair serve --stop` 停止当前工作树的常驻进程，等待其释放文件锁，或当文件锁已由另一 PID 持有时返回（正在等待的 `pair mcp` 会立即拉起新实例）。
+- **Socket 路径**：运行目录依次取 `$PAIR_RUNTIME_DIR`、`$XDG_RUNTIME_DIR` 与系统临时目录；其下的用户私有目录 `pair-<uid>`（权限 `0700`，属主必须为当前用户，否则报错）中存放 `<工作树根路径 SHA-256 前 16 位>.sock`；Windows 上私有目录名为 `pair`，访问控制交由 ACL，不校验属主与权限位。当路径连同结尾 NUL 超出系统上限（macOS 104 字节、Linux 108 字节）时报错，并给出设置更短 `PAIR_RUNTIME_DIR` 的修复命令。
+- **运行信息**：`$GIT_DIR/pair/daemon.json` 记录 PID、Socket 路径、HTTP 端口与构建指纹。客户端每次建立连接时按该记录中的 Socket 连接（无记录时按规则推算），因此运行目录环境变量与常驻进程不同也可正常连接；文件锁被占用却无法连接时报错并给出 `kill <pid>` 修复命令。CLI 检测到构建指纹与自身不一致（升级或重新编译）时请求旧进程退出，待其释放文件锁后再拉起，并发的多个 CLI 最终连接至同一个新实例。构建指纹取可执行文件的大小与修改时间。工作树未初始化时不拉起常驻进程。
+- **`pair mcp` 不按指纹重启**：`pair mcp` 与宿主会话同生命周期，版本可能旧于常驻进程。连接时不因指纹不一致请求常驻进程退出（避免旧会话与新 CLI 反复重启常驻进程），常驻进程未运行时按磁盘上的当前可执行文件拉起；调用因契约不兼容失败时返回错误，修复操作为重启宿主会话；当 `pair mcp` 新于常驻进程时重启会话无效，需先执行 `pair serve --stop`。
+- **长时 RPC**：`Wait` 为普通一元 RPC，常驻进程的 HTTP 服务不设读写超时，等待时长由客户端上下文控制。
+- **事件推送**：RPC 走 Connect，事件流采用独立的标准 SSE 端点 `GET /events`，通过 `id:` 字段携带递增序号，支持 `Last-Event-ID` 请求头与 `?since=` 参数补发；浏览器直接使用 `EventSource`，`pair watch --jsonl` 经 Unix Socket 读取同一端点。事件类型为 `doc_changed`、`branch_changed`、`request_changed`，`ids` 分别携带文档 ID 与请求 ID。
+- **状态校准与配置**：每次请求开始时按当时的 HEAD 与磁盘内容校准分支与文档索引，紧随 `git checkout` 或外部编辑的命令不依赖文件监听的去抖延迟；文件监听仅负责推送事件。`.pair/config.toml` 随索引一同重新读取，内容无效时沿用上一份有效配置。配置项包括 `ignore_globs`（`check --diff` 忽略的源码路径）与 `ask_wait_timeout_secs`（CLI `ask` / `review` / `wait` 单次阻塞等待的默认秒数，内置默认 `90`）。
+- **退出码**：成功为 0，业务错误与检查未通过为 1，用法错误为 2；常驻进程判定的参数或输入无效（`InvalidArgument`）同样为 2。CLI 等待超时、请求跳过或取消均不属于错误，退出码为 0。
+- **工作台访问令牌**：`pair serve` 每次输出的工作台地址附带一次性 `?token=`，首个请求换取 `HttpOnly; SameSite=Strict` 会话 Cookie 后令牌即作废；`Host` 仅接受 `127.0.0.1:<port>` 与 `localhost:<port>`，携带 `Origin` 的请求必须同源。Unix Socket 入口不校验令牌，由文件权限隔离。
+- **桌面通知**：常驻进程在创建阻塞请求时发送系统桌面通知，标题为请求类型（「待决策」或「待审阅」），正文为请求标题；平台不支持或发送失败时静默忽略，仅记录日志；环境变量 `PAIR_NO_NOTIFY` 非空时不发送通知，供测试使用。
 
 ### 4.2 文档模型
 
-- **文档 ID**：`modules/` 与 `flows/` 中的文档 ID 全局唯一，必须与文件名一致。`.pair/` 下其他目录与文件不加载、不校验。
+- **文档 ID**：`modules/` 与 `flows/` 中的文档 ID 全局唯一，且必须与文件名一致。`.pair/` 下其他目录与文件不加载、不校验。
 - **前言区**：首个 `##` 之前的内容（如 `# 标题` 与导语）作为不受管的前言区参与合并，但不进入 `sections` 表，也不计算确认状态。
-- **骨架文档**：模块文档可以只有 Frontmatter 与前言区、没有任何 `##` 区块，`check` 不报错，供轻迁移先建骨架。
-- **区块哈希**：从 `##` 标题行起至区块末尾，按设计文档的归一化规则（统一换行、去行尾空白、去首尾空行、保留缩进）计算 SHA-256 前 12 位；标题文字属于区块内容，改标题也算改动。
-- **两层状态**：区块的 `confirmed_hash` 等于当前哈希为「已确认」（`confirmed`），否则为「待核对」（`pending`）：包括没有 `confirmed_hash` 的新区块，以及确认后又被改动的区块（保留原 `confirmed_hash`，供按需对比确认原文）。`assumptions` 中的每一条都是待核对细节。
-- **对模型的呈现**：`show` 与 MCP `show` 原样输出原文（可直接作为 `update` 的输入底稿），其后按区块顺序逐个标注状态，待核对区块与假设附一句固定提示「待核对：不是硬规则，与实测或新意图冲突时可推翻或发起 ask」。
-- **scope 反查**：`lookup` 的参数是目录时按其中已跟踪与未跟踪的文件（不含被 `.gitignore` 与 `ignore_globs` 忽略的）反查，结果取并集；展开不出文件且未被 `.gitignore` 忽略的目录（如刚新建的空目录）与其余路径（含尚不存在的）一样直接按 Glob 匹配；其中文件全被 `ignore_globs` 忽略的目录报告为已忽略。
-- **确认原文**：每次写入 `confirmed_hash` 时把区块归一化原文存入 `$GIT_DIR/pair/confirmed/<hash>`；查不到时沿 `git log -- <path>` 回溯并缓存，仍找不到则显示「确认原文未入库」。
-- **整文件基准**：`--base` 是文件原始字节的 SHA-256 前 12 位，每次对外输出时全文存入 `$GIT_DIR/pair/bases/<hash>`；缓存未命中时沿该文件的 Git 历史逐版本计算哈希回退查找。
+- **骨架文档**：模块文档可仅包含 Frontmatter 与前言区、不含任何 `##` 区块，`check` 不报错，便于轻迁移阶段先建立骨架。
+- **区块哈希**：从 `##` 标题行起至区块末尾，按设计文档的归一化规则（统一换行、去除行尾空白、去除首尾空行、保留行首缩进）计算 SHA-256 前 12 位；标题文字属于区块内容，修改标题同样计为改动。
+- **两层状态**：区块的 `confirmed_hash` 等于当前哈希时为「已确认」（`confirmed`），否则为「待核对」（`pending`），包括尚无 `confirmed_hash` 的新区块以及确认后又被改动的区块（保留原 `confirmed_hash` 供按需对比确认原文）。`assumptions` 中的每一条均为待核对细节。
+- **对模型的呈现**：`show` 与 MCP `show` 原样输出文档原文（可直接作为 `update` 的输入底稿），其后按区块顺序逐个标注状态，待核对区块与假设附固定提示：「待核对：非强制规则，与实测结果或新需求冲突时可修订，必要时发起 ask 决策」。
+- **scope 反查**：当 `lookup` 参数为目录时，按其中已跟踪与未跟踪的文件（排除 `.gitignore` 与 `ignore_globs` 忽略项）反查并取并集；无法展开文件且未被 `.gitignore` 忽略的目录（例如新建空目录）与其余路径（含尚不存在的路径）一样直接按 Glob 匹配；文件全部被 `ignore_globs` 忽略的目录报告为已忽略。
+- **确认原文**：每次写入 `confirmed_hash` 时将区块归一化原文存入 `$GIT_DIR/pair/confirmed/<hash>`；未命中时沿 `git log -- <path>` 回溯并缓存，仍未找到时显示「未找到确认原文」。
+- **整文件基准哈希**：`--base` 为文件原始字节的 SHA-256 前 12 位，每次对外输出时将全文存入 `$GIT_DIR/pair/bases/<hash>`；缓存未命中时沿该文件的 Git 历史逐版本计算哈希回退查找。
 
 ### 4.3 更新与合并
 
-- **`update <id>`**：输入是完整文档（含 Frontmatter）。**`update <id#sec>`**：输入是该区块，首行为 `## 标题 <!-- #sec -->` 时整体替换区块，否则保留原标题只替换正文（沿用原区块标题后与末尾的空行）；输入可以以只含 `assumptions:` 的 Frontmatter 开头，用来整体设置该区块的假设列表，省略则假设不变，此时正文为空表示保留原正文。输入为空或只有空白时按缺少输入拒绝；区块输入使其余区块的切分发生变化（未闭合的代码块或 HTML 注释吞掉其后的区块、夹带其他 `##` 标题）时拒绝写入。
-- **`--base` 必填**：更新已存在的文档必须传 `--base`，漏传直接拒绝并输出设计文档 7.1 节格式的修复指令；只有新建文档免传。
-- **合并方式**：以基准快照为 base、磁盘当前文件为 ours、按输入构造的新文档为 theirs 做三路合并。正文按区块 ID 合并（前言区视为一个区块），Frontmatter 按键合并，`assumptions` 按条目 ID 合并；某侧是否改动按归一化后的内容判断，但保留行尾两个以上空格的 Markdown 硬换行（只差换行符、空行或行尾零星空白不算改动），两侧都改且只差空白不算冲突；同一区块或同一键两侧都改且结果不同即冲突，冲突时拒绝写入并输出统一格式差异。正文区块顺序与按 id 合并的序列顺序三路合并：只有一侧调整顺序时采用该侧，两侧以不同方式调整时记为冲突（`order`）；YAML 映射的键序不计入语义比较，只调整键序不算改动。未改动区块的字节与其来源版本一致，只在合并后新出现的相邻处按该区块的换行符补空行；Frontmatter 无改动时原样保留字节，有改动时只重新编码值有变化的顶层键，其余顶层键（含其前的注释）沿用 ours 或 theirs 的原文字节，单独编码的部分展开 YAML 别名；`sections` 中任一区块的元数据变化时整个 `sections` 键重新编码。
-- **无法按区块合并的已有文档**：含未解决的合并冲突（与 git 一致，行首 `<<<<<<<` 至 `>>>>>>>`；围栏代码块内的开始标记是示例，不算，冲突开始后的结束标记不受围栏影响）或 Frontmatter 不是合法 YAML 的文档视为无法解析，区块 ID 重复的文档无法按区块对齐。两者都只接受整文档输入，且 `--base` 必须等于磁盘当前文件的整文件哈希，此时不做合并、直接覆盖；`confirmed_hash` 取自当前文件仍可读的 Frontmatter（Frontmatter 内的冲突取 ours 一侧），不可读时清空；可读时拒绝缺少 Frontmatter 的输入，原样提交的 Frontmatter 字节不变。`show` 与 `check` 对无法解析的文档给出这条修复命令，区块 ID 重复的文档在按区块更新被拒绝时给出；无法解析的模块按可读的 Frontmatter 继续参与 scope 反查，冲突解决之前 `lookup` 仍能定位它。
-- **合并驱动**：同一区块或同一键两侧都改时写入冲突标记并以非零退出，stderr 给出 `pair show` 与整文档覆盖的修复命令。Frontmatter 冲突时标记两侧都是合并结果，只在冲突的键上分别取 ours 与 theirs，键序相同；键序或按 id 合并的序列顺序冲突（`(order)`）时两侧分别采用 ours 与 theirs 的顺序。只有区块顺序冲突时不写标记，按 ours 的顺序写入，stderr 列出两侧的顺序与整文档覆盖命令。任一版本无法解析（如已提交的冲突标记）或合并基带任意长度的冲突标记时退回 `git merge-file` 按行合并并以非零退出，不留下只有 ours 的文件；stderr 指明原因，按行合并的结果仍无法解析或有冲突（冲突落在围栏代码块内时注明）时给出整文档覆盖命令，没有冲突标记但仍无法解析时说明原因并给出整文档覆盖命令，能解析且没有冲突时只要求核对后 `git add`。
-- **交叉合并**：`init` 另注册 `merge.pair-virtual`（`pair merge-driver --virtual --marker-size %L`）并设为 `merge.pair.recursive`。git 合并多个合并基得到虚拟 base 时，它能干净合并就照常按区块合并，只有区块顺序冲突时也按区块合并并以 base 的顺序为骨架（按行合并移动过的区块可能把它复制一份，外层合并随之删掉它）；有冲突、任一版本无法解析或带任意长度的冲突标记时按行合并且以零退出，标记长度取 git 给的 `%L`（比外层长），与 git 文本合并得到的虚拟 base 一致。冲突处的标记不等于任何一侧，外层合并见到带标记的 base 就退回按行合并并报冲突，不会把与虚拟 base 相同的一侧当作未改动而静默采用另一侧；`diff3` 风格下外层冲突中嵌着的内层标记更长，与外层标记区分开，Frontmatter 仍按 ours 一侧可读。已初始化的仓库重新执行 `pair init` 生效。
-- **已知限制**：未执行 `pair init` 的克隆没有注册合并驱动，git 退回按行合并；冲突落在围栏代码块内时与示例无法区分，检测不到。交叉合并中合并基之间只有区块顺序冲突、且一侧把顺序解决回原样时，外层合并采用另一侧的顺序（不丢内容）。
-- **内容输入**：`update` 与 `ask` 从 `--file` 或 stdin 读取，MCP 工具从参数读取；面向模型的提示先给 heredoc（`<<'EOF'`）写法，宿主拒绝写临时文件时仍可直接提交；整文档与决策卡片的提示另注明 `--file` 备选，区块输入较短，只给 heredoc。
-- **受控字段**：`update` 一律忽略输入中的 `confirmed_hash`，结果中的值取自磁盘当前文件；Agent 只能经 `--baseline` 写入它。
-- **`--baseline`**：本次 `update` 新增的区块（新建文档时即全部区块，向骨架或已有文档追加时即新出现的区块 ID）写入 `confirmed_hash`，用于把首次从已有代码抽出的文档以基线确认态入库；本次改动的既有区块照常为待核对。
-- **新建文档**：文件不存在时免传 `--base`，只接受整文档输入，`--kind module|flow` 决定目录（默认 `module`）。
-- **成功输出**：写入采用临时文件加重命名；成功后输出新的整文件 base，供连续更新使用。
+- **`update <id>`**：输入为完整文档（含 Frontmatter）。**`update <id#sec>`**：输入为单个区块，首行为 `## 标题 <!-- #sec -->` 时整体替换区块，否则保留原标题仅替换正文（沿用原区块标题后与末尾空行）；输入可以仅含 `assumptions:` 的 Frontmatter 开头，用于整体设置该区块的假设列表，省略则保持不变，此时正文为空表示保留原正文。输入为空或仅含空白时按缺少输入拒绝；区块输入导致其余区块切分变化（未闭合的代码块或 HTML 注释吞掉后续区块，或夹带其他 `##` 标题）时拒绝写入。
+- **`--base` 必填**：更新已有文档必须提供 `--base`，漏传时直接拒绝并按设计文档 7.1 节格式输出修复命令；仅新建文档时免传。
+- **合并方式**：以基准快照为 base、磁盘当前文件为 ours、按输入构造的新文档为 theirs 执行三路合并。正文按区块 ID 合并（前言区视为一个区块），Frontmatter 按键合并，`assumptions` 按条目 ID 合并；某侧是否改动按归一化内容判断，但保留行尾两个及以上空格的 Markdown 硬换行（仅差换行符、空行或行尾零星空白不计为改动），两侧均改动且仅差空白不判为冲突；同一区块或同一键两侧均改动且结果不同即判为冲突，拒绝写入并输出统一格式差异。正文区块顺序与按 id 合并的序列顺序执行三路合并：仅一侧调整顺序时采用该侧，两侧以不同方式调整时记为冲突（`order`）；YAML 映射键序不参与语义比较，仅调整键序不算改动。未改动区块的字节与其来源版本完全一致，仅在合并后新出现的相邻处按该区块换行符补充空行；Frontmatter 无改动时原样保留字节，有改动时仅重新编码值变化的顶层键，其余顶层键（含其前注释）沿用 ours 或 theirs 的原文字节，单独编码的部分展开 YAML 别名；`sections` 中任一区块元数据变化时整个 `sections` 键重新编码。
+- **无法按区块合并的已有文档**：包含未解决合并冲突（与 Git 一致，行首 `<<<<<<<` 至 `>>>>>>>`；围栏代码块内的开始标记视为示例，不计为冲突；冲突开始后的结束标记不受围栏影响）或 Frontmatter 非有效 YAML 的文档视为无法解析，区块 ID 重复的文档无法按区块对齐。两类情况均只接受整文档输入，且 `--base` 必须等于磁盘当前文件的整文件基准哈希，此时不做合并、直接覆盖；`confirmed_hash` 取自当前文件仍可读的 Frontmatter（Frontmatter 内的冲突取 ours 一侧），不可读时清空；可读时拒绝缺少 Frontmatter 的输入，原样提交的 Frontmatter 字节保持不变。`show` 与 `check` 对无法解析的文档输出该修复命令，区块 ID 重复的文档在按区块更新被拒绝时输出；无法解析的模块按可读 Frontmatter 继续参与 scope 反查，冲突解决前 `lookup` 仍可定位它。
+- **合并驱动**：同一区块或同一键两侧均改动时写入冲突标记并以非零状态码退出，stderr 输出 `pair show` 与整文档覆盖的修复命令。Frontmatter 冲突时标记两侧均为合并结果，仅在冲突键上分别取 ours 与 theirs，键序相同；键序或按 id 合并的序列顺序冲突（`(order)`）时两侧分别采用 ours 与 theirs 的顺序。仅区块顺序冲突时不写标记，按 ours 顺序写入，stderr 列出两侧顺序与整文档覆盖命令。任一版本无法解析（例如已提交冲突标记）或合并基包含任意长度冲突标记时回退 `git merge-file` 按行合并并以非零状态码退出，避免仅保留 ours 一侧；stderr 说明原因，按行合并结果仍无法解析或存在冲突（冲突落在围栏代码块内时特别注明）时输出整文档覆盖命令，无冲突标记但仍无法解析时说明原因并输出整文档覆盖命令，可解析且无冲突时仅提示核对后执行 `git add`。
+- **交叉合并**：`init` 另注册 `merge.pair-virtual`（`pair merge-driver --virtual --marker-size %L`）并设为 `merge.pair.recursive`。Git 合并多个合并基生成虚拟 base 时，可干净合并则照常按区块合并，仅区块顺序冲突时也按区块合并并以 base 的顺序为骨架（避免按行合并复制移动过的区块导致外层合并删除）；存在冲突、任一版本无法解析或含任意长度冲突标记时按行合并并以 0 退出，标记长度采用 Git 传入的 `%L`（长于外层），与 Git 文本合并生成的虚拟 base 一致。冲突处标记不等于任何一侧，外层合并检测到含标记的 base 即回退按行合并并报冲突，不会将与虚拟 base 相同的一侧误判为未改动而静默采用另一侧；`diff3` 风格下外层冲突中嵌套的内层标记更长，与外层标记区分，Frontmatter 仍按 ours 一侧可读。已初始化的仓库重新执行 `pair init` 即可生效。
+- **已知限制**：未执行 `pair init` 的克隆未注册合并驱动，Git 将回退按行合并；围栏代码块内的冲突无法与示例区分，不会触发检测。交叉合并中，若合并基之间仅有区块顺序冲突且一侧将顺序还原为原样，外层合并将采用另一侧顺序（不丢失内容）。
+- **内容输入**：`update` 与 `ask` 支持从 `--file` 或 stdin 读取，MCP 工具直接从参数读取；面向模型的提示优先提供 heredoc（`<<'EOF'`）写法，宿主禁止创建临时文件时仍可直接提交；整文档与决策卡片提示另注明 `--file` 备选，区块输入较短仅提供 heredoc。
+- **受控字段**：`update` 一律忽略输入中的 `confirmed_hash`，结果中的值取自磁盘当前文件；Agent 仅能通过 `--baseline` 写入。
+- **`--baseline`**：本次 `update` 新增的区块（新建文档时为全部区块，向骨架或已有文档追加时为新出现的区块 ID）写入 `confirmed_hash`，用于将首次从已有代码抽取的文档以基线确认态入库；本次改动的既有区块仍保持待核对。
+- **新建文档**：文件不存在时免传 `--base`，仅接受整文档输入，通过 `--kind module|flow` 指定目录（默认 `module`）。
+- **成功输出**：写入采用临时文件加原子重命名；成功后输出新的整文件基准哈希（`base`），供连续更新使用。
 
 ### 4.4 确认与人工编辑
 
-写入 `confirmed_hash` 的途径，都是写回文件的同步操作，不进入任何队列：
+写入 `confirmed_hash` 的途径均为直接写回文件的同步操作，不进入任何队列：
 
-- **确认**（`pair confirm <id[#sec]>` 与工作台「确认」）：区块 `confirmed_hash` 设为当前哈希并清空其 `assumptions`；省略 `#sec` 时确认文档的全部区块。成功后输出新 base。
-- **工作台就地编辑**（RPC `Edit`，界面上的「保存并确认」）：输入格式与 `update` 相同，带读取时的 `base`，走同一套三路合并；编辑的目标区块（`id#sec`，即使正文未变）以及正文或 `assumptions` 有变化的区块写入新的 `confirmed_hash` 并缓存确认原文，假设按输入设置。同区块冲突时拒绝，工作台提示并重新载入，不覆盖他人写入。
-- **`update --baseline`**：见 4.3。
-- **外部编辑器直接改 `.pair/*.md`**：文件监听无法区分是人还是 Agent，改动区块一律为待核对，可在工作台确认或执行 `pair confirm`。文件监听回调中从不写 `.pair/*.md`。
+- **确认**（`pair confirm <id[#sec]>` 与工作台「确认」）：将区块的 `confirmed_hash` 设为当前哈希并清空其 `assumptions`；省略 `#sec` 时确认文档的全部区块。成功后输出新 `base`。
+- **工作台就地编辑**（RPC `Edit`，工作台「保存并确认」）：输入格式与 `update` 相同，携带读取时的 `base` 并走同一套三路合并；编辑的目标区块（`id#sec`，即使正文未变化）以及正文或 `assumptions` 发生变化的区块均写入新的 `confirmed_hash` 并缓存确认原文，假设列表按输入更新。同区块冲突时拒绝写入，工作台给出冲突提示并支持复制当前内容后载入最新版本，不覆盖他人写入。
+- **`update --baseline`**：见 4.3 节。
+- **外部编辑器直接修改 `.pair/*.md`**：文件监听无法区分人工修改与 Agent 写入，外部改动区块一律标记为待核对，可在工作台确认或执行 `pair confirm`。文件监听回调中绝不写入 `.pair/*.md`。
 
 ### 4.5 阻塞交互
 
-`ask` 与 `review` 是会话级阻塞请求，存于运行态 SQLite，不写入工作区。多个会话同时等待时各自按请求 ID 独立等待，互不影响。
+`ask` 与 `review` 为会话级阻塞请求，存储于运行态 SQLite，不写入工作区。多个会话同时等待时各自按请求 ID 独立阻塞，互不干扰。
 
-- **请求 ID 与会话**：请求 ID 为 `r-<n>`（SQLite 自增序号）。每个请求记录发起会话：`pair mcp` 取宿主注入的 `CLAUDE_CODE_SESSION_ID`，没有时取 `mcp-<pid>`，宿主名取 MCP `initialize` 中的 `clientInfo.name`；CLI 取 `--session`，未传时取 `PAIR_SESSION_ID`，宿主名记为 `cli`。会话只是请求上的标签，不单独建表，也不需要注册或绑定；等待列表按会话 ID 分组。
-- **状态**：`pending` → `answered`（开发者选了方案、写了自定义回复，或过目点了「通过 / 继续」）| `skipped`（仅 `ask`：按默认 / 暂不决定）| `cancelled`（取消）。终态请求留在库中，界面只列出 `pending`；每次状态变化推送 `request_changed`。
-- **取消**：MCP 侧的等待被宿主取消（如 Esc）或 `pair mcp` 与常驻进程的连接断开时，对应 `pending` 请求标为 `cancelled`；CLI 因 `--timeout` 返回时请求保持 `pending`，供 `pair wait` 续等。开发者可在工作台通过 `Respond` 取消任意 `pending` 请求（含 `review`），避免异常残留。
-- **创建与等待**：`Ask` / `Review` RPC 校验并创建请求后立即返回请求 ID，阻塞发生在 `Wait`。MCP 的 `ask` / `review` 工具在内部先创建再等待，直到开发者回应才返回。
-- **CLI 等待**：`pair ask` / `pair review` 同样先创建再等待，单次等待默认 `ask_wait_timeout_secs`，可用 `--timeout` 覆盖。超时以退出码 0 返回「仍在等待」与续等命令 `pair wait <request-id>`，请求保持 `pending`；开发者在此期间的回应由下一次 `wait` 立即取回。
-- **`ask` 校验**：标题非空；正文按文档引擎解析，必须含 `pw:compare` 容器，可含 Mermaid、`pw-layout`、`pw:scenarios`；正文中的 `@module#sec` 引用必须可解析；`targets`（不带 `@` 的 `module#sec`）与 `default_option` 都可省略，兼容还没有模块文档的早期阶段，非空时 `targets` 必须可解析、`default_option` 必须是 `pw:compare` 中的方案 ID。CLI 输入是带 Frontmatter 的 Markdown（`title`、`targets`、`default_option`），MCP 输入是同名参数加 `body`。
-- **`ask` 回应**：开发者三选一——点选方案（可附一句备注）、写自定义回复、点「按默认 / 暂不决定」。返回给 Agent 的结果包含状态、方案 ID 与标题、备注、自定义回复、`default_option` 与 `targets`；下一步：已回应时按结论继续执行，跳过时按 `default_option` 继续执行；没有 `default_option` 时跳过代表「暂不决定」，Agent 不就此取舍做选择继续执行；被取消时如实告知未得到回应。
-- **`review` 范围**：`targets` 至少一个，可写文档 ID 或 `id#sec`，文档 ID 表示整篇。创建时记录各文档的整文件 base 与各目标区块原文作为过目起点。
-- **`review` 回应**：过目视图聚焦展示目标中的改动区块（待核对区块）并高亮假设。开发者对每个区块可以确认（走确认）、就地编辑（走 `Edit`）或附意见，另可写一条总体意见，最后点「通过 / 继续」；「通过 / 继续」本身不改动文档。服务端为每个目标区块给出判定：`noted`（附了意见，若同时被编辑也带回差异）、`edited`（过目期间被编辑，带回相对过目起点的统一格式差异）、`confirmed`（过目期间被确认）、`untouched`（其余）。返回结果包含每个区块的判定、意见、差异、总体意见与各文档的最新 base；下一步：有意见时按意见修改并以新 base 调用 `update`。
-- **请求不随分支隔离**：请求记录发起时的分支名供界面展示；切换分支不影响等待。
+- **请求 ID 与会话**：请求 ID 格式为 `r-<n>`（SQLite 自增序号）。每个请求记录发起会话：`pair mcp` 读取宿主注入的 `CLAUDE_CODE_SESSION_ID`，未设置时取 `mcp-<pid>`，宿主名取 MCP `initialize` 中的 `clientInfo.name`；CLI 读取 `--session`，未传入时取 `PAIR_SESSION_ID`，宿主名记为 `cli`。会话仅作为请求标签，不单独建表，也无需注册或绑定；等待列表按会话分组。
+- **状态流转**：`pending` → `answered`（开发者选择方案、发送自定义回复或完成审阅）| `skipped`（仅 `ask`：使用默认方案或暂不决定）| `cancelled`（取消）。终态请求保留于数据库中，等待列表默认展示 `pending` 并可展开近期已结束记录；每次状态变化均推送 `request_changed`。
+- **取消机制**：MCP 侧等待被宿主取消（例如按 Esc）或 `pair mcp` 与常驻进程连接断开时，对应的 `pending` 请求标为 `cancelled`；CLI 因 `--timeout` 返回时请求保持 `pending`，供 `pair wait` 续等。开发者可在工作台通过 `Respond` 取消任意 `pending` 请求（含 `review`），避免异常残留。
+- **创建与等待**：`Ask` 与 `Review` RPC 校验并创建请求后立即返回请求 ID，阻塞发生在 `Wait`。MCP 的 `ask` 与 `review` 工具在内部先创建再等待，直到开发者回应后返回。
+- **CLI 等待**：`pair ask` 与 `pair review` 同样先创建再等待，单次等待默认取 `ask_wait_timeout_secs`，可通过 `--timeout` 覆盖。超时后以退出码 0 返回「仍在等待开发者回应」及续等命令 `pair wait <request-id>`，请求保持 `pending`；开发者在此期间提交的回应由下一次 `wait` 立即取回。
+- **`ask` 校验**：标题非空；正文按文档引擎解析，必须包含 `pw:compare` 容器，可包含 Mermaid、`pw-layout`、`pw:scenarios`；正文中的 `@module#sec` 引用必须可解析；`targets`（不带 `@` 的 `module#sec`）与 `default_option` 均可省略，以兼容尚无模块文档的早期阶段，非空时 `targets` 必须可解析且 `default_option` 必须为 `pw:compare` 中的方案 ID。CLI 输入为带 Frontmatter 的 Markdown（`title`、`targets`、`default_option`），MCP 输入为同名参数加 `body`。
+- **`ask` 回应**：开发者可在三种方式中任选其一——选择方案（可附备注）、发送自定义回复、选择「使用默认方案」或「暂不决定」。返回给 Agent 的结果包含状态、方案 ID 与标题、备注、自定义回复、`default_option` 与 `targets`；「下一步」：已回应时按开发者结论继续执行；选择使用默认方案时按 `default_option` 继续执行；无默认方案时跳过表示「暂不决定」，Agent 暂不就此取舍做决定并继续推进无关工作；被取消时如实告知开发者未收到回应。
+- **`review` 范围**：`targets` 至少包含一项，可为文档 ID 或 `id#sec`，文档 ID 表示整篇文档。创建时记录各文档的整文件基准哈希与各目标区块原文作为审阅起点。
+- **`review` 回应**：审阅视图聚焦展示目标中的改动区块（待核对区块）并高亮假设。开发者对每个区块可执行确认、就地编辑或添加意见，另可填写总体意见，最后点击「通过审阅」（无意见时）或「提交意见」（已填写意见时）；提交本身不改动文档。服务端为每个目标区块计算判定结果：`noted`（已附意见，若同时被编辑则一并返回差异）、`edited`（审阅期间被编辑，返回相对审阅起点的统一格式差异）、`confirmed`（审阅期间被确认）、`untouched`（未改动）。返回结果包含各区块的判定、意见、差异、总体意见与各文档的最新 `base`；「下一步」：存在意见时按意见修改并以最新 `base` 调用 `update`。
+- **请求不随分支隔离**：请求记录发起时的分支名供工作台展示；切换分支不影响等待中的请求。
 
 ### 4.6 CLI 与 MCP 工具清单
 
-CLI（面向 Agent 的命令输出遵循设计文档 7.1 节：成功附下一步，失败附修复操作；`--json` 输出响应 JSON）：
+CLI（面向 Agent 的命令输出遵循设计文档 7.1 节：成功附带「下一步」，失败附带「修复操作」；`--json` 输出结构化 JSON）：
 
 ```text
-pair init                                           # 创建 .pair/、config.toml、.gitattributes，注册合并驱动，输出轻迁移指引
-pair serve [--open] [--stop]                        # 确保常驻进程运行并输出界面地址 / 停止
+pair init                                           # 初始化 .pair/、config.toml、.gitattributes，注册合并驱动并输出轻迁移指引
+pair serve [--open] [--stop]                        # 确保常驻进程运行并输出工作台地址 / 停止常驻进程
 pair status                                         # 文档概况、待核对计数与等待中的请求
 pair list [modules|flows]
-pair show <id[#sec]>                                # 原文 + 区块状态标注 + 整文件 base
+pair show <id[#sec]>                                # 原文 + 区块状态标注 + 整文件基准哈希
 pair lookup <path...>
 pair check [--strict] [--diff [<base-ref>]]
 pair update <id[#sec]> [--file <f>] [--base <h>] [--kind module|flow] [--baseline]
@@ -139,46 +139,46 @@ pair ask [--file <f>] [--session <id>] [--timeout <s>]
 pair review <id[#sec]>... [--title <t>] [--message <m>] [--session <id>] [--timeout <s>]
 pair wait <request-id> [--timeout <s>]
 pair confirm <id[#sec]>
-pair mcp                                            # stdio MCP Server，供宿主启动
-pair watch --jsonl                                  # 事件流
+pair mcp                                            # stdio MCP 服务，供宿主启动
+pair watch --jsonl                                  # 实时事件流
 pair hook before-tool                               # 宿主 PreToolUse Hook
 pair merge-driver [--virtual --marker-size <n>] <base> <ours> <theirs>
 ```
 
-MCP 工具（服务名 `pair`，宿主按自身规则加前缀；每个工具的结果只有文本内容，与等价 CLI 子命令的输出一致；不附 `structuredContent`，因为 Claude Code 有它时只把 JSON 交给模型）：
+MCP 工具（服务名 `pair`，宿主按自身规则加前缀；每个工具仅返回文本内容，与等价 CLI 子命令输出一致；不附 `structuredContent`，因为 Claude Code 存在该字段时仅将 JSON 传给模型）：
 
-- `status`、`list {kind?}`、`show {target}`、`lookup {paths}`：读。
-- `update {target, content, base?, kind?, baseline?}`：写。
-- `ask {title, body, targets, default_option}`：阻塞拍板，见 4.5。
-- `review {targets, title?, message?}`：阻塞过目，见 4.5。
+- `status`、`list {kind?}`、`show {target}`、`lookup {paths}`：读取。
+- `update {target, content, base?, kind?, baseline?}`：写入。
+- `ask {title, body, targets, default_option}`：阻塞决策，见 4.5 节。
+- `review {targets, title?, message?}`：阻塞审阅，见 4.5 节。
 
 ### 4.7 RPC 契约
 
 `proto/pair/v1/pair.proto` 中的 `PairService` 包含以下 RPC：
 
-- 工作区与文档：`Ping`、`Status`、`ListDocs`、`GetDoc`、`Show`、`Lookup`、`Check`、`SectionDiff`（确认原文与当前原文，供界面按需切换字词差异）。
-- 写入：`Update`（Agent）、`Edit`（工作台）、`Confirm`。
-- 阻塞交互：`Ask`、`Review`、`Wait`、`Respond`（工作台回应）、`ListRequests`。
-- 宿主与进程：`Hook`（只剩 `before-tool`）、`Shutdown`。
+- **工作区与文档**：`Ping`、`Status`、`ListDocs`、`GetDoc`、`Show`、`Lookup`、`Check`、`SectionDiff`（返回确认原文与当前原文，供工作台按需切换字词差异）。
+- **写入**：`Update`（Agent）、`Edit`（工作台）、`Confirm`。
+- **阻塞交互**：`Ask`、`Review`、`Wait`、`Respond`（工作台回应）、`ListRequests`。
+- **宿主与进程**：`Hook`（仅 `before-tool`）、`Shutdown`。
 
-主要消息：
+主要消息结构：
 
-- `DocKind` 只有 `MODULE`、`FLOW`；`SectionStatus` 只有 `CONFIRMED`、`PENDING`；`DocSummary` 的计数为 `section_count`、`pending_count`、`assumption_count`、`workaround_count`。
+- `DocKind` 仅含 `MODULE`、`FLOW`；`SectionStatus` 仅含 `CONFIRMED`、`PENDING`；`DocSummary` 计数包括 `section_count`、`pending_count`、`assumption_count`、`workaround_count`。
 - `UpdateRequest {target, content, base, kind, baseline}` → `UpdateResponse {doc_id, path, base, created, changed, diff}`。
 - `EditRequest {target, content, base}` → `EditResponse {doc_id, base}`；`ConfirmRequest {target}` → `ConfirmResponse {doc_id, sections, base}`。
-- `StatusResponse {root, branch, docs, pending_count, assumption_count, waiting, error_count, warning_count, ui_url}`，`waiting` 为等待中的请求数。
+- `StatusResponse {root, branch, docs, pending_count, assumption_count, waiting, error_count, warning_count, ui_url}`，其中 `waiting` 为等待中的请求数。
 - `SessionRef {id, client, cwd}`。
 - `Interaction {id, kind, state, session, branch, title, created_at, closed_at, ask, review, answer}`：`kind` 为 `ASK | REVIEW`，`state` 为 `PENDING | ANSWERED | SKIPPED | CANCELLED`。
-- `AskCard {body, blocks, targets, options, default_option}`，`options` 为 `pw:compare` 的方案（复用 `BlockItem`）；`ReviewSpec {message, targets, sections}`，`sections` 为过目起点的区块快照（`target`、原文、状态、假设）。
+- `AskCard {body, blocks, targets, options, default_option}`，`options` 为 `pw:compare` 的方案列表（复用 `BlockItem`）；`ReviewSpec {message, targets, sections}`，`sections` 为审阅起点的区块快照（`target`、原文、状态、假设）。
 - `Answer {pick, pick_title, note, reply, comment, sections, bases}`：`sections` 为 `ReviewOutcome {target, outcome, note, diff}`，`outcome` 为 `confirmed | edited | noted | untouched`；`bases` 为 `DocBase {doc_id, base}` 列表。
-- `AskRequest {session, title, body, targets, default_option}` → `AskResponse {request}`；`ReviewRequest {session, title, message, targets}` → `ReviewResponse {request}`；`WaitRequest {id, timeout_secs, cancel_on_disconnect}`（`timeout_secs` 为 0 表示不限；`cancel_on_disconnect` 为真时调用方断开即取消请求，供 `pair mcp` 使用）→ `WaitResponse {request}`；`RespondRequest {id, pick, note, reply, skip, cancel, comment, section_notes}` → `RespondResponse {request}`，`cancel` 为开发者取消；`ListRequestsRequest {include_closed}` → `ListRequestsResponse {requests}`。
-- `HookRequest {event, payload}`，`event` 只接受 `before-tool`；`HookResponse {output}`。
-- `Event {seq, type, at, branch, ids}`，`type` 见 4.1。
+- `AskRequest {session, title, body, targets, default_option}` → `AskResponse {request}`；`ReviewRequest {session, title, message, targets}` → `ReviewResponse {request}`；`WaitRequest {id, timeout_secs, cancel_on_disconnect}`（`timeout_secs` 为 0 表示不限时；`cancel_on_disconnect` 为真时调用方断开即取消请求，供 `pair mcp` 使用）→ `WaitResponse {request}`；`RespondRequest {id, pick, note, reply, skip, cancel, comment, section_notes}` → `RespondResponse {request}`，`cancel` 用于开发者取消请求；`ListRequestsRequest {include_closed}` → `ListRequestsResponse {requests}`。
+- `HookRequest {event, payload}`，`event` 仅接受 `before-tool`；`HookResponse {output}`。
+- `Event {seq, type, at, branch, ids}`，`type` 见 4.1 节。
 
 ### 4.8 运行态存储与迁移
 
-- `$GIT_DIR/pair/` 下：`pair.db`（SQLite，WAL）、`bases/`、`confirmed/`、`daemon.json`、`daemon.log`。
-- 已有两条迁移不改，追加第 3 条：
+- `$GIT_DIR/pair/` 下存放：`pair.db`（SQLite，WAL 模式）、`bases/`、`confirmed/`、`daemon.json`、`daemon.log`。
+- 已有两条迁移保持不变，追加第 3 条：
 
   ```sql
   -- 先删除旧版运行态表并清空 events; AUTOINCREMENT 保证序号继续递增, Last-Event-ID 补发不会回退.
@@ -199,70 +199,70 @@ MCP 工具（服务名 `pair`，宿主按自身规则加前缀；每个工具的
   CREATE INDEX requests_open ON requests (state) WHERE state = 'pending';
   ```
 
-- 旧版运行态表整表删除而不是删列（SQLite 的 `DROP COLUMN` 不允许删除带 `UNIQUE` 约束的列），旧数据全部丢弃。
-- 等待者只在常驻进程内存中，不落库。
+- 旧版运行态表整表删除而非删列（SQLite 的 `DROP COLUMN` 不允许删除带 `UNIQUE` 约束的列），旧数据全部丢弃。
+- 等待者仅存于常驻进程内存中，不落库。
 
 ### 4.9 Web 工作台
 
-- **形态**：窄屏伴随视图，设计宽度 400–520px，与终端或 IDE 并排常驻；不设最小宽度。单栏布局，没有右侧整栏。
-- **顶栏**：文档切换器（⌘K，按模块与流程分组，有待核对内容的文档带提示点）与等待列表入口，入口显示等待中的请求数。连接断开时顶栏下方展开一行提示，附可一键复制的 `pair serve --open`。
-- **等待列表**：一等入口，按会话分组列出等待回应的请求，每行显示宿主名、会话、请求类型、标题与已等待时长；点选进入请求视图。
-- **决策卡片视图（`ask`）**：标题、富渲染的上下文正文（Mermaid、`pw-layout`、`pw:scenarios`、`@module#sec` 引用）、方案卡片（窄屏纵向堆叠），默认方案带标记；底部为备注输入、「选择」、「自定义回复」与「按默认 / 暂不决定」。
-- **文档过目视图（`review`）**：Agent 的说明置顶，聚焦展示改动区块，假设高亮；每个区块可确认、就地编辑、附意见；底部为总体意见与「通过 / 继续」。
-- **文档视图**：区块始终以富视觉组件渲染（Mermaid 画布、`pw-layout` 线框、`pw:compare` 对比卡、`pw:scenarios` 标签栏、`pw:workaround` 状态卡）；待核对区块与假设轻高亮；顶部吸附的分段控件「全部 / 待核对 / 过渡项」切换筛选，文档没有过渡项时不显示该项；字词差异只在区块待核对且有确认原文时可切换查看。
-- **就地编辑**：区块进入编辑态后显示 Markdown 源码编辑器与假设列表编辑，「保存并确认」调用 `Edit`（带进入编辑时读取的 base，确认规则见 4.4），冲突时在编辑器内提示，保留本次编辑并提供复制与载入最新内容。
-- **路由**：`#/waiting`（等待列表）、`#/doc/<kind>/<id>[/<sec>]` 与 `#/request/<id>`；首次打开时恰有一个等待中的请求则直达该请求，否则进入等待列表。
+- **形态**：窄屏伴随视图，设计宽度 400–520px，与终端或 IDE 并排常驻；不设最小宽度。单栏布局，不设右侧整栏。
+- **顶栏**：文档切换器（⌘K，按「模块」与「流程」分组，包含待核对内容的文档带提示点）与「待回应」入口（展示等待中的请求数）。连接断开时顶栏下方展开一行状态提示，附带可一键复制的 `pair serve --open`。
+- **等待列表**：一等入口，按会话分组列出等待回应的请求，每行展示宿主、会话、请求类型（「决策」或「审阅」）、标题与已等待时长；点选即可进入对应请求视图，底部可展开查看「最近结束」。
+- **决策视图（`ask`）**：展示标题、富渲染的上下文正文（Mermaid、`pw-layout`、`pw:scenarios`、`@module#sec` 引用）与方案卡片（窄屏纵向堆叠），默认方案带「默认」标记；底部提供备注输入、「确认选择」/「选择「方案」」/「发送回复」、「自定义回复」以及「使用默认方案」/「暂不决定」。
+- **审阅视图（`review`）**：Agent 的说明置顶，聚焦展示改动区块并高亮假设；每个区块支持确认、就地编辑与「添加意见」；底部提供总体意见输入，以及根据是否填写意见动态呈现的「通过审阅」或「提交意见」。
+- **文档视图**：区块始终以富视觉组件渲染（Mermaid 画布、`pw-layout` 线框、`pw:compare` 对比卡、`pw:scenarios` 标签栏、`pw:workaround` 状态卡）；待核对区块与假设轻高亮；顶部吸附的分段控件在「全部」「待核对」「过渡项」间切换筛选，文档无过渡项时不显示该项；字词差异仅在区块待核对且存在确认原文时可切换查看。
+- **就地编辑**：区块进入编辑态后显示 Markdown 源码编辑器与假设列表编辑器，「保存并确认」调用 `Edit`（携带进入编辑时读取的 `base`，确认规则见 4.4 节）；发生冲突时在编辑器内提示，保留当前编辑并提供「复制当前内容」与「载入最新版本」。
+- **路由**：`#/waiting`（等待列表）、`#/doc/<kind>/<id>[/<sec>]` 与 `#/request/<id>`；首次打开且恰有一条等待中的请求时直达该请求，多条时进入等待列表，否则打开第一篇文档。
 
 ### 4.10 校验
 
-- **`check`**：Frontmatter 字段、ID 与文件名一致、每个 `##` 都带锚点、文件级命名空间唯一、容器成对闭合、容器内子项唯一、`@module#sec` 引用可解析；`sections` 中指向不存在区块的元数据报警告。
-- **`--strict`**：警告视为错误。
-- **`--diff`**：由 CI / PR 检查或开发者显式执行。不带参数检查暂存区（`--cached`），带 `<base-ref>` 检查 `<base-ref>...HEAD`；改动源码命中模块 `scope`（排除 `ignore_globs`）而对应模块文档未改动时报错，列出漏更新模块与修复命令。
+- **`check`**：校验 Frontmatter 字段、ID 与文件名一致、每个 `##` 均带锚点、文件级命名空间唯一、容器成对闭合、容器内子项唯一以及 `@module#sec` 引用可解析；`sections` 中指向不存在区块的元数据报警告。
+- **`--strict`**：将警告视为错误。
+- **`--diff`**：由 CI / PR 检查或开发者显式执行。不带参数时检查暂存区（`--cached`），带 `<base-ref>` 时检查 `<base-ref>...HEAD`；改动源码命中模块 `scope`（排除 `ignore_globs`）而对应模块文档未更新时报错，列出漏更新模块与修复命令。
 
 ### 4.11 宿主接入
 
-本轮只接入 Claude Code。插件内容：
+本轮仅接入 Claude Code。插件包含以下内容：
 
-- **`.mcp.json`**：注册 stdio 服务 `pair`，命令为 `pair mcp`。
-- **`hooks/hooks.json`**：只保留 `PreToolUse` → `pair hook before-tool`，只做一件事：拒绝 `Edit / Write / MultiEdit / NotebookEdit` 写入 `.pair/**`，原因中给出 MCP `update` 工具与等价的 `pair update` 命令；其余情况不输出，交给宿主默认的权限流程。
-- **`skills/pair/SKILL.md`**：规定读写文档、记录假设、何时 `ask`、何时 `review`，以及两层状态的约束力（已确认规则必须遵守，待核对细节不当死规矩）。
-- **失败处理**：拦截只通过 JSON 输出表达，`pair hook` 永远不以退出码 2 结束。不在已初始化的工作树中时静默放行；其他失败以退出码 1 结束并把原因写到 stderr，宿主显示为非阻塞错误。
-- **实测结论**（Claude Code 2.1.334，`claude -p` 挂载记录全部消息的探针 stdio 服务）：
-  - **进度令牌**：`tools/call` 的 `_meta` 总带 `progressToken`，`-p` 模式也带。
-  - **自动转后台**：默认不转；设置 `CLAUDE_AUTO_BACKGROUND_TASKS=1` 后超过 120 秒的调用转为后台任务，调用本身继续运行，结果以任务通知送达；`CLAUDE_CODE_MCP_AUTO_BACKGROUND_MS=0` 关闭转后台。
-  - **空闲超时**：超过 `CLAUDE_CODE_MCP_TOOL_IDLE_TIMEOUT` 无响应也无进度时宿主放弃调用并返回错误，不向服务发送 `notifications/cancelled`；每 10 秒一次进度通知时 60 秒的调用正常完成，进度通知会重置空闲计时。
-  - **中断**：中断 `claude -p` 时工具结果为「用户不想继续」，服务没有收到 `notifications/cancelled`，宿主随即结束服务进程。
-- **据此的等待与取消实现**：
-  - **心跳**：`pair mcp` 的 `ask` / `review` 等待期间，请求带进度令牌时每 15 秒发送一次进度通知，避免空闲超时。
-  - **取消**：`pair mcp` 以 `WaitRequest.cancel_on_disconnect` 等待。工具调用的上下文被取消（宿主发送 `notifications/cancelled`）或 `pair mcp` 进程退出时，`Wait` 连接断开，常驻进程把仍为 `pending` 的请求标为 `cancelled`。宿主既不发取消也不结束进程时请求保持 `pending`，由开发者在工作台取消。
-  - **常驻进程退出**：常驻进程自身关闭导致的断开不算取消；`pair mcp` 重新连接（必要时拉起常驻进程）后继续等待同一请求。
-  - **转后台**：不做处理，调用在后台继续等待，回应仍送回原会话。
+- **`.mcp.json`**：注册 stdio MCP 服务 `pair`，启动命令为 `pair mcp`。
+- **`hooks/hooks.json`**：仅保留 `PreToolUse` → `pair hook before-tool`，专用于禁止 `Edit` / `Write` / `MultiEdit` / `NotebookEdit` 直接写入 `.pair/**`，拒绝原因中给出 MCP `update` 工具与等价的 `pair update` 命令；其余情况不输出，交由宿主默认权限流程处理。
+- **`skills/pair/SKILL.md`**：规范文档读写、记录假设、何时发起 `ask` 与 `review`，以及两层状态的约束力（已确认规则必须遵守，待核对细节非强制规则）。
+- **失败处理**：拦截仅通过 JSON 输出表达，`pair hook` 永不以退出码 2 结束。不在已初始化工作树中时静默放行；其他失败以退出码 1 结束并将原因写入 stderr，宿主显示为非阻塞错误。
+- **实测结论**（Claude Code 2.1.334，通过 `claude -p` 挂载记录全部消息的探针 stdio 服务）：
+  - **进度令牌**：`tools/call` 的 `_meta` 始终携带 `progressToken`，`-p` 模式同样携带。
+  - **自动转后台**：默认不转后台；设置 `CLAUDE_AUTO_BACKGROUND_TASKS=1` 后，超过 120 秒的调用会转为后台任务并继续运行，结果以任务通知送达；`CLAUDE_CODE_MCP_AUTO_BACKGROUND_MS=0` 可关闭自动转后台。
+  - **空闲超时**：超过 `CLAUDE_CODE_MCP_TOOL_IDLE_TIMEOUT` 无响应且无进度通知时，宿主放弃调用并返回错误，不向服务发送 `notifications/cancelled`；每 10 秒发送一次进度通知时，60 秒调用可正常完成，说明进度通知会重置空闲计时。
+  - **中断**：中断 `claude -p` 时工具结果为「用户不想继续」，服务不会收到 `notifications/cancelled`，宿主随即终止服务进程。
+- **等待与取消实现**：
+  - **心跳**：`pair mcp` 在 `ask` / `review` 阻塞等待期间，若请求携带进度令牌，每 15 秒发送一次进度通知以重置空闲超时。
+  - **取消**：`pair mcp` 以 `WaitRequest.cancel_on_disconnect` 等待。工具调用上下文被取消（宿主发送 `notifications/cancelled`）或 `pair mcp` 进程退出时，`Wait` 连接断开，常驻进程将仍处于 `pending` 状态的请求标为 `cancelled`。若宿主既不发送取消也不结束进程，请求保持 `pending`，可由开发者在工作台手动取消。
+  - **常驻进程退出**：常驻进程自身关闭导致的连接断开不视为取消；`pair mcp` 重新连接（必要时重新拉起常驻进程）后继续等待同一请求。
+  - **转后台**：无需额外处理，调用在后台继续等待，回应仍送回原会话。
 
 ## 5. 验收标准
 
-各阶段审查按此逐条核对。
+各阶段审查按以下清单逐条核对：
 
-- `update` 与工作台编辑后未改动区块与 Frontmatter 的字节完全一致，Git Diff 只出现真正修改的行。
+- `update` 与工作台编辑后，未改动区块与 Frontmatter 的字节完全一致，Git Diff 仅包含真正修改的行。
 - 代码块与 HTML 注释中的 `##` 不会被识别为区块边界。
-- `update` 忽略输入中的 `confirmed_hash`；已确认区块被 `update` 改动后保留原 `confirmed_hash`，状态为待核对，界面可按需查看相对确认原文的字词差异。
-- `update --baseline` 新增的区块为已确认。
-- 已存在文档漏传 `--base` 时拒绝写入，并输出设计文档 7.1 节格式的修复指令。
-- 工作台编辑落盘后改动区块为已确认；base 过期且同区块冲突时拒绝，不覆盖他人写入。
-- 两个会话同时 `ask`，开发者回应其中一个，只有对应会话返回，另一个继续等待。
-- MCP `ask` / `review` 阻塞到开发者回应才返回；CLI 在等待超时后以退出码 0 返回续等命令，`pair wait` 能取回期间的回应。
-- `review` 返回每个区块的判定、意见、人工编辑差异与最新 base。
-- 新阻塞请求触发桌面通知；通知不可用时不影响请求。
-- 文件监听回调中从不写 `.pair/*.md`。
-- 合并驱动对 Frontmatter 邻行改动与不同区块改动自动合并，同区块冲突时写入冲突标记并以非零退出。
-- `check --diff` 在源码命中 `scope` 而模块文档未改时报错并给出修复命令。
-- `before-tool` 拒绝编辑工具写入 `.pair/**`，其余调用不输出。
-- 同一工作树只有一个常驻进程；断线重连凭 `Last-Event-ID` 补发错过的事件。
-- 非本机 `Host`、跨站 `Origin`、无令牌或无 Cookie 的界面请求被拒绝。
-- 工作台在 400px 宽度下可完成等待列表、拍板、过目与编辑。
-- 所有面向模型的成功输出附带下一步提示，失败输出附带可直接执行的修复命令。
+- `update` 忽略输入中的 `confirmed_hash`；已确认区块被 `update` 改动后保留原 `confirmed_hash` 并转为待核对，工作台可按需查看相对确认原文的字词差异。
+- `update --baseline` 新增的区块直接标记为已确认。
+- 更新已有文档漏传 `--base` 时拒绝写入，并按设计文档 7.1 节格式输出修复命令。
+- 工作台编辑落盘后改动区块标记为已确认；`base` 过期且同区块冲突时拒绝写入，不覆盖他人修改。
+- 两个会话同时发起 `ask`，开发者回应其中一个，仅对应会话解除阻塞，另一会话继续等待。
+- MCP `ask` / `review` 阻塞至开发者回应后返回；CLI 等待超时后以退出码 0 返回续等命令，`pair wait` 可取回期间的回应。
+- `review` 返回各区块的判定、意见、人工编辑差异与最新 `base`。
+- 新建阻塞请求触发系统桌面通知；通知不可用时不阻塞或影响请求。
+- 文件监听回调中绝不写入 `.pair/*.md`。
+- 合并驱动可自动合并 Frontmatter 邻行改动与不同区块改动，同区块冲突时写入冲突标记并以非零状态码退出。
+- `check --diff` 在源码命中 `scope` 而模块文档未更新时报错并给出修复命令。
+- `before-tool` 禁止编辑工具直接写入 `.pair/**`，对其余调用不输出。
+- 同一工作树仅运行一个常驻进程；断线重连凭 `Last-Event-ID` 补发错过的事件。
+- 非本机 `Host`、跨站 `Origin`、无令牌或无会话 Cookie 的工作台请求均被拒绝。
+- 工作台在 400px 宽度下可完整完成等待列表浏览、决策、审阅与就地编辑。
+- 所有面向模型的成功输出附带「下一步」，失败输出附带可直接执行的「修复操作」。
 
 ## 6. 并行开发约定
 
-- 并行修改只按互不重叠的包目录拆分，不使用 Git Worktree。
-- 只有主会话执行 `go get`、`go mod tidy`、`buf generate` 与提交；子任务不改 `go.mod`、`proto/` 与 `gen/`，缺依赖或契约字段时在结果中提出。
-- 审查只读，修复串行进行。
+- 并行修改仅按互不重叠的包目录拆分，不使用 Git Worktree。
+- 仅主会话执行 `go get`、`go mod tidy`、`buf generate` 与提交；子任务不修改 `go.mod`、`proto/` 与 `gen/`，若缺少依赖或契约字段，在汇报结果中提出。
+- 审查任务只读，修复任务串行执行。

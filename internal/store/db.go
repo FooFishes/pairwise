@@ -104,7 +104,7 @@ func migrate(tx *sql.Tx) error {
 	}
 	for ; v < len(migrations); v++ {
 		if _, err := tx.Exec(migrations[v]); err != nil {
-			return fmt.Errorf("迁移到版本 %d: %w", v+1, err)
+			return fmt.Errorf("迁移至版本 %d：%w", v+1, err)
 		}
 		if _, err := tx.Exec(fmt.Sprintf(`PRAGMA user_version = %d`, v+1)); err != nil {
 			return err

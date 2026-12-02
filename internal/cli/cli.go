@@ -48,7 +48,7 @@ func run(ctx context.Context, newService daemon.NewService, args []string, stdin
 		return int(code)
 	}
 	// 执行阶段的业务错误都已被 wrapRun 转成 exitCode, 其余错误来自参数解析与校验.
-	fmt.Fprintf(stderr, "用法错误: %s\n用法: %s\n执行 `%s --help` 查看完整说明\n", localize(err.Error()), cmd.UseLine(), cmd.CommandPath())
+	fmt.Fprintf(stderr, "用法错误：%s\n用法：%s\n执行 `%s --help` 查看完整说明\n", localize(err.Error()), cmd.UseLine(), cmd.CommandPath())
 	return 2
 }
 
@@ -57,18 +57,18 @@ var cobraErrors = []struct {
 	re   *regexp.Regexp
 	repl string
 }{
-	{regexp.MustCompile(`^accepts (\d+) arg\(s\), received (\d+)`), "需要 $1 个参数, 实际传入 $2 个"},
-	{regexp.MustCompile(`^requires at least (\d+) arg\(s\), only received (\d+)`), "至少需要 $1 个参数, 实际传入 $2 个"},
-	{regexp.MustCompile(`^accepts at most (\d+) arg\(s\), received (\d+)`), "最多接受 $1 个参数, 实际传入 $2 个"},
-	{regexp.MustCompile(`^accepts between (\d+) and (\d+) arg\(s\), received (\d+)`), "需要 $1 到 $2 个参数, 实际传入 $3 个"},
+	{regexp.MustCompile(`^accepts (\d+) arg\(s\), received (\d+)`), "需要 $1 个参数，实际传入 $2 个"},
+	{regexp.MustCompile(`^requires at least (\d+) arg\(s\), only received (\d+)`), "至少需要 $1 个参数，实际传入 $2 个"},
+	{regexp.MustCompile(`^accepts at most (\d+) arg\(s\), received (\d+)`), "最多接受 $1 个参数，实际传入 $2 个"},
+	{regexp.MustCompile(`^accepts between (\d+) and (\d+) arg\(s\), received (\d+)`), "需要 $1 到 $2 个参数，实际传入 $3 个"},
 	{regexp.MustCompile(`^unknown command (".*?") for ".*?"`), "未知命令 $1"},
-	{regexp.MustCompile(`\n\nDid you mean this\?\n`), "\n是否想执行:\n"},
+	{regexp.MustCompile(`\n\nDid you mean this\?\n`), "\n是否想执行：\n"},
 	{regexp.MustCompile(`^required flag\(s\) (.*) not set`), "缺少必填参数 $1"},
 	{regexp.MustCompile(`^unknown flag: (\S+)`), "未知参数 $1"},
-	{regexp.MustCompile(`^unknown shorthand flag: '(.)' in (\S+)`), "未知参数 -$1 (位于 $2)"},
+	{regexp.MustCompile(`^unknown shorthand flag: '(.)' in (\S+)`), "未知参数 -$1（位于 $2）"},
 	{regexp.MustCompile(`^flag needs an argument: (.*)`), "参数 $1 需要取值"},
-	{regexp.MustCompile(`^invalid argument (".*?") for (".*?") flag: .*`), "参数 $2 的取值 $1 不合法"},
-	{regexp.MustCompile(`^invalid argument (".*?") for ".*?"`), "参数 $1 不是可选值"},
+	{regexp.MustCompile(`^invalid argument (".*?") for (".*?") flag: .*`), "参数 $2 的取值 $1 无效"},
+	{regexp.MustCompile(`^invalid argument (".*?") for ".*?"`), "参数 $1 无效"},
 	{regexp.MustCompile(`^if any flags in the group \[(\S+) (\S+)\] are set none of the others can be.*`), "--$1 与 --$2 不能同时使用"},
 }
 
@@ -90,7 +90,7 @@ func newRoot(newService daemon.NewService) *cobra.Command {
 	a := &app{newService: newService}
 	root := &cobra.Command{
 		Use:           "pair",
-		Short:         "Pairwise: 让文档跟随代码实时演进的仓库原生结对工具",
+		Short:         "Pairwise：让文档随代码实时演进的仓库原生结对协作工具",
 		Version:       daemon.Version,
 		SilenceErrors: true,
 		SilenceUsage:  true,
@@ -98,8 +98,8 @@ func newRoot(newService daemon.NewService) *cobra.Command {
 	root.SetVersionTemplate("{{.Version}}\n")
 	// 两个参数对全部命令生效; --session 只是 ask 与 review 请求上的会话标签.
 	pf := root.PersistentFlags()
-	pf.BoolVar(&a.json, "json", false, "输出响应的 JSON")
-	pf.StringVar(&a.session, "session", os.Getenv("PAIR_SESSION_ID"), "发起 ask 与 review 的会话 ID, 默认取环境变量 PAIR_SESSION_ID")
+	pf.BoolVar(&a.json, "json", false, "以 JSON 格式输出响应")
+	pf.StringVar(&a.session, "session", os.Getenv("PAIR_SESSION_ID"), "发起 ask 与 review 的会话 ID（默认读取环境变量 PAIR_SESSION_ID）")
 	root.AddCommand(
 		a.initCmd(), a.checkCmd(), a.mergeDriverCmd(),
 		a.serveCmd(), a.statusCmd(), a.listCmd(), a.showCmd(), a.lookupCmd(),
@@ -243,12 +243,12 @@ func rpc[Req any, Res proto.Message](a *app, cmd *cobra.Command,
 // readInput 读取 --file 指定的文件; 未指定时读取 stdin. stdin 是终端、输入为空或只有空白时
 // 一律按缺少输入的用法错误处理, 避免遗漏 heredoc 或生成了空文件时清空文档内容.
 func readInput(cmd *cobra.Command, file string) (string, error) {
-	const missing = "缺少输入: 用 `<<'EOF'` 从 stdin 传入内容 (或 `--file <doc.md>` 指定文件)"
+	const missing = "缺少输入内容：使用 `<<'EOF'` 通过 stdin 传入，或使用 `--file <doc.md>` 指定文件"
 	var b []byte
 	var err error
 	if file != "" {
 		if b, err = os.ReadFile(file); err != nil {
-			return "", usagef("读取 --file 失败: %v\n修复操作: 检查 --file 的路径, 相对路径按当前目录解析", err)
+			return "", usagef("无法读取 --file：%v\n修复操作：检查 --file 路径是否正确（相对路径按当前目录解析）", err)
 		}
 	} else {
 		in := cmd.InOrStdin()
@@ -262,7 +262,7 @@ func readInput(cmd *cobra.Command, file string) (string, error) {
 		}
 	}
 	if len(bytes.TrimSpace(b)) == 0 {
-		return "", usagef("%s; 本次输入为空", missing)
+		return "", usagef("%s；本次输入为空", missing)
 	}
 	return string(b), nil
 }

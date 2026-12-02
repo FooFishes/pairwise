@@ -22,7 +22,7 @@ func ParseTarget(s string) (Target, error) {
 		t.Section, t.Item, hasItem = strings.Cut(rest, "/")
 	}
 	if !idRe.MatchString(t.Doc) || hasSec && !idRe.MatchString(t.Section) || hasItem && !idRe.MatchString(t.Item) {
-		return Target{}, fmt.Errorf("定位路径 %q 不合法: 应为 doc、doc#sec 或 doc#container/item, 各段 ID 只能包含字母、数字、- 与 _", s)
+		return Target{}, fmt.Errorf("目标路径 %q 无效：应为 doc、doc#sec 或 doc#container/item，各段 ID 仅支持字母、数字、- 与 _", s)
 	}
 	return t, nil
 }

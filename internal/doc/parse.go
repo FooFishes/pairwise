@@ -117,7 +117,7 @@ func (p *parser) parse() {
 		if s.ID == "" {
 			p.diag(SeverityError, s.Line, "missing-anchor",
 				fmt.Sprintf("二级标题「%s」缺少锚点", s.Title),
-				fmt.Sprintf("在标题行末尾补上锚点, 如 `## %s <!-- #<id> -->`, id 只能包含字母、数字、- 与 _", s.Title))
+				fmt.Sprintf("在标题行末尾补充锚点，例如 `## %s <!-- #<id> -->`（id 仅支持字母、数字、- 与 _）", s.Title))
 		} else {
 			p.claim(s.ID, s.Line)
 		}
@@ -150,8 +150,8 @@ func (p *parser) blocks(nodes []node, region Span, containers bool) []Block {
 				case !closing && open == nil:
 					if !idRe.MatchString(id) {
 						p.diag(SeverityError, line, "missing-container-id",
-							fmt.Sprintf("pw:%s 容器缺少合法的 id 属性", name),
-							fmt.Sprintf("改为 `<!-- pw:%s id=\"<id>\" -->`, id 只能包含字母、数字、- 与 _", name))
+							fmt.Sprintf("pw:%s 容器缺少有效的 id 属性", name),
+							fmt.Sprintf("改为 `<!-- pw:%s id=\"<id>\" -->`（id 仅支持字母、数字、- 与 _）", name))
 						id = ""
 					}
 					open = &opening{kind: kind, id: id, at: i, line: line}
@@ -159,11 +159,11 @@ func (p *parser) blocks(nodes []node, region Span, containers bool) []Block {
 				case !closing:
 					p.diag(SeverityError, line, "nested-container",
 						fmt.Sprintf("pw:%s 不能嵌套在第 %d 行打开的 pw:%s 内", name, open.line, containerName(open.kind)),
-						fmt.Sprintf("先用 `<!-- /pw:%s -->` 结束外层容器", containerName(open.kind)))
+						fmt.Sprintf("先使用 `<!-- /pw:%s -->` 闭合外层容器", containerName(open.kind)))
 				case open == nil:
 					p.diag(SeverityError, line, "unopened-container",
-						fmt.Sprintf("结束注释 /pw:%s 没有对应的开始注释", name),
-						fmt.Sprintf("删除该行, 或在容器内容之前补上 `<!-- pw:%s id=\"<id>\" -->`", name))
+						fmt.Sprintf("结束注释 /pw:%s 缺少对应的开始注释", name),
+						fmt.Sprintf("删除该行，或在容器内容之前补充 `<!-- pw:%s id=\"<id>\" -->`", name))
 				case kind != open.kind:
 					p.diag(SeverityError, line, "mismatched-container",
 						fmt.Sprintf("结束注释 /pw:%s 与第 %d 行打开的 pw:%s 不匹配", name, open.line, containerName(open.kind)),
@@ -193,7 +193,7 @@ func (p *parser) blocks(nodes []node, region Span, containers bool) []Block {
 		name := containerName(open.kind)
 		p.diag(SeverityError, open.line, "unclosed-container",
 			fmt.Sprintf("pw:%s 容器未闭合", name),
-			fmt.Sprintf("在所属区块结束前补上 `<!-- /pw:%s -->`", name))
+			fmt.Sprintf("在所属区块结束前补充 `<!-- /pw:%s -->`", name))
 		if md < 0 {
 			md = nodes[open.at].start
 		}
@@ -243,10 +243,10 @@ func (p *parser) container(o *opening, inner []node, span Span, closeAt int) Blo
 		case it.ID == "":
 			p.diag(SeverityError, it.Line, "missing-item-anchor",
 				fmt.Sprintf("容器「%s」的子项「%s」缺少锚点", b.ID, it.Title),
-				fmt.Sprintf("在标题行末尾补上锚点, 如 `#### %s <!-- #<id> -->`", it.Title))
+				fmt.Sprintf("在标题行末尾补充锚点，例如 `#### %s <!-- #<id> -->`", it.Title))
 		case seen[it.ID]:
 			p.diag(SeverityError, it.Line, "duplicate-item",
-				fmt.Sprintf("容器「%s」内子项 ID「%s」重复", b.ID, it.ID),
+				fmt.Sprintf("容器「%s」内的子项 ID「%s」重复", b.ID, it.ID),
 				"为其中一个子项改用容器内唯一的 ID")
 		}
 		seen[it.ID] = true
@@ -428,8 +428,8 @@ func splitAnchor(s string) (title, id string) {
 func (p *parser) claim(id string, line int) {
 	if first, ok := p.ids[id]; ok {
 		p.diag(SeverityError, line, "duplicate-id",
-			fmt.Sprintf("ID「%s」在文件内重复, 首次出现于第 %d 行", id, first),
-			"区块锚点与顶层容器 id 共享文件级命名空间, 为其中一处改用唯一的 ID")
+			fmt.Sprintf("ID「%s」在文件内重复，首次出现于第 %d 行", id, first),
+			"区块锚点与顶层容器 id 共享文件级命名空间，为其中一处改用唯一 ID")
 		return
 	}
 	p.ids[id] = line

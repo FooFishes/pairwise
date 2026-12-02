@@ -204,7 +204,7 @@ type Document struct {
 // 冲突两侧常各有一份同 ID 的区块, 按区块切分会得到错位的结构, 因此整份视为无法解析.
 func Parse(raw []byte, kind Kind) (*Document, error) {
 	if n := conflictLine(raw); n > 0 {
-		return nil, fmt.Errorf("第 %d 行起有未解决的合并冲突, 需合并 <<<<<<< 与 >>>>>>> 之间两侧的内容并删除冲突标记行", n)
+		return nil, fmt.Errorf("第 %d 行起存在未解决的合并冲突，需合并 <<<<<<< 与 >>>>>>> 之间两侧的内容并删除冲突标记行", n)
 	}
 	text, end, err := SplitFront(raw)
 	if err != nil {
@@ -311,7 +311,7 @@ func FileHash(raw []byte) string {
 func ParseFront(text []byte) (*Front, error) {
 	var root yaml.Node
 	if err := yaml.Unmarshal(text, &root); err != nil {
-		return nil, fmt.Errorf("文档的 Frontmatter 不是合法的 YAML: %w", err)
+		return nil, fmt.Errorf("文档 Frontmatter 不是有效的 YAML：%w", err)
 	}
 	f := &Front{Node: &yaml.Node{Kind: yaml.MappingNode, Tag: "!!map"}}
 	if root.Kind == yaml.DocumentNode {
@@ -321,7 +321,7 @@ func ParseFront(text []byte) (*Front, error) {
 		}
 	}
 	if f.Node.Kind != yaml.MappingNode {
-		return nil, errors.New("文档的 Frontmatter 必须是 YAML 映射")
+		return nil, errors.New("文档 Frontmatter 必须是 YAML 映射")
 	}
 	var v struct {
 		ID       string                  `yaml:"id"`
@@ -329,7 +329,7 @@ func ParseFront(text []byte) (*Front, error) {
 		Sections map[string]*SectionMeta `yaml:"sections"`
 	}
 	if err := f.Node.Decode(&v); err != nil {
-		return nil, fmt.Errorf("文档的 Frontmatter 字段类型不正确: %w", err)
+		return nil, fmt.Errorf("文档 Frontmatter 字段类型无效：%w", err)
 	}
 	f.ID, f.Scope, f.Sections = v.ID, v.Scope, v.Sections
 	if i := mapIndex(f.Node, "sections"); i >= 0 {
@@ -444,14 +444,14 @@ func ParseSectionInput(b []byte) (*SectionInput, error) {
 		}
 		for i := 0; i < len(f.Node.Content); i += 2 {
 			if k := f.Node.Content[i].Value; k != "assumptions" {
-				return nil, fmt.Errorf("区块输入的 Frontmatter 只能包含 assumptions, 不能包含 %s", k)
+				return nil, fmt.Errorf("区块输入的 Frontmatter 仅允许包含 assumptions，不能包含 %s", k)
 			}
 		}
 		var v struct {
 			Assumptions []Assumption `yaml:"assumptions"`
 		}
 		if err := f.Node.Decode(&v); err != nil {
-			return nil, fmt.Errorf("assumptions 格式不正确, 应为 id 与 text 组成的列表: %w", err)
+			return nil, fmt.Errorf("assumptions 格式无效，应为包含 id 与 text 的列表：%w", err)
 		}
 		in.HasAssumptions, in.Assumptions = len(f.Node.Content) > 0, v.Assumptions
 	}

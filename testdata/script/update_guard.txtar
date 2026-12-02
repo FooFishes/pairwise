@@ -10,8 +10,8 @@ exec git commit -q -m init
 # 正文中未闭合的代码块会吞掉其后的区块: 拒绝写入.
 stdin in/unclosed.md
 ! pair update 'm#a' --base $BASE
-stderr '区块输入改变了文档的区块切分, 未写入: 期望区块为 a, b, c, 按本次输入拼接后为 a'
-stderr '修复操作: 闭合输入中的代码块与注释'
+stderr '区块输入改变了文档的区块切分，未写入：期望区块为 a, b, c，按本次输入拼接后为 a'
+stderr '修复操作：闭合输入中的代码块与注释'
 cmp .pair/modules/m.md in/m.md
 
 # 空输入按用法错误拒绝.

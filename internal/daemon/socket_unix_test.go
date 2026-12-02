@@ -43,7 +43,7 @@ func TestSocketPath(t *testing.T) {
 	if err := os.Symlink(filepath.Join(runtime, "missing"), dir); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := SocketPath("/repo"); err == nil || !strings.Contains(err.Error(), "不是当前用户所有的目录") {
+	if _, err := SocketPath("/repo"); err == nil || !strings.Contains(err.Error(), "不属于当前用户") {
 		t.Errorf("符号链接: %v", err)
 	}
 

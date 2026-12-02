@@ -8,7 +8,7 @@
     {
       "name": "pair",
       "source": "./plugin/claude-code",
-      "description": "Pairwise 的 Claude Code 接入: pair MCP 工具、.pair/ 写保护与可视化协作指引"
+      "description": "Pairwise 的 Claude Code 插件：提供 pair MCP 工具、.pair/ 写保护 Hook 与可视化协作指引"
     }
   ]
 }

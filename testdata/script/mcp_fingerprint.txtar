@@ -4,7 +4,7 @@
 exec git init -q -b main
 pair init
 pair serve
-grab PID 'pid ([0-9]+),' stdout
+grab PID 'PID ([0-9]+)，' stdout
 
 # 复制出的可执行文件修改时间不同, 构建指纹也就不同, 由它运行的 pair mcp 相当于另一版本.
 mkdir old
@@ -12,9 +12,9 @@ cp $PAIR_EXE old/pair
 chmod 755 old/pair
 env MCPCALL_PAIR=$WORK/old/pair
 mcpcall status
-stdout '^工作树 '
+stdout '^工作树：'
 pair serve
-stdout 'pid '$PID','
+stdout 'PID '$PID'，'
 
 -- .gitignore --
 .tmp/

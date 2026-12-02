@@ -28,8 +28,8 @@ cmp .pair/modules/discover.md want/merged.md
 # 以过期的 BASE0 再改 list: 同区块冲突, 拒绝写入并给出重新读取后再更新的命令.
 stdin in/list-b.md
 ! pair update 'discover#list' --base $BASE0
-stderr '^拒绝更新: 「discover」在 base 之后已被修改, 以下位置与本次更新冲突: section:list\.$'
-stderr '^修复操作: 请执行 `pair show discover#list` 重新读取最新内容与 base, 在其基础上合入本次改动后重新执行 `pair update discover#list --base <hash>`\.$'
+stderr '^无法更新：「discover」在 base 之后已被修改，以下位置与本次更新存在冲突：section:list。$'
+stderr '^修复操作：执行 `pair show discover#list` 重新读取最新内容与 base，在其基础上合并本次改动后重新执行 `pair update discover#list --base <hash>`。$'
 stderr '^-列表正文 A\.$'
 stderr '^\+列表正文 B\.$'
 cmp .pair/modules/discover.md want/merged.md
@@ -37,8 +37,8 @@ cmp .pair/modules/discover.md want/merged.md
 # 未知的 base: 拒绝并提示重新获取.
 stdin in/list-b.md
 ! pair update 'discover#list' --base 000000000000
-stderr '基准哈希 `000000000000` 在本地快照与 .pair/modules/discover.md 的 Git 历史中都不存在'
-stderr '修复操作: 请先执行 `pair show discover` 获取新的 base 哈希'
+stderr '基准哈希 `000000000000` 在本地快照与 .pair/modules/discover.md 的 Git 历史中均不存在'
+stderr '修复操作：先执行 `pair show discover` 获取最新 base'
 
 # 本地快照被清理后, BASE0 仍能从 Git 历史中找回: 只改 stage 时自动合并成功.
 rm .git/pair/bases
@@ -51,7 +51,7 @@ grep '分类正文已更新' .pair/modules/discover.md
 
 # 参数用法错误以退出码 2 结束并给出用法.
 exitcode 2 pair update 'discover#stage' --kind page --file in/stage.md
-stderr '用法错误: --kind 只能是 module 或 flow'
+stderr '用法错误：--kind 仅支持 module 或 flow'
 
 -- .gitignore --
 .tmp/
@@ -88,8 +88,8 @@ scope:
 
 舞台正文已更新.
 -- want/missing-base.txt --
-拒绝更新: 模块 `discover` 已存在, 但本次调用未提供基准哈希 `--base`, 直接写入可能覆盖已有内容.
-修复操作: 请先执行 `pair show discover` 读取最新内容并获取文件末尾输出的 base 哈希, 再重新执行 `pair update discover#tabs --base <hash> <<'EOF'`.
+无法更新：模块 `discover` 已存在，但本次调用未提供基准哈希 `--base`，直接写入可能覆盖已有内容。
+修复操作：先执行 `pair show discover` 读取最新内容并获取末尾输出的 base，再重新执行 `pair update discover#tabs --base <hash> <<'EOF'`
 -- want/merged.md --
 ---
 id: discover

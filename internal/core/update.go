@@ -76,7 +76,7 @@ func (w *Workspace) write(ctx context.Context, target string, in input, mode wri
 	var oursRaw, raw []byte
 	switch e := ix.Doc(t.Doc); {
 	case e == nil && mode == modeEdit:
-		return nil, connect.NewError(connect.CodeNotFound, fmt.Sprintf("文档「%s」不存在, 可能已被删除.\n修复操作: 重新载入工作台", t.Doc))
+		return nil, connect.NewError(connect.CodeNotFound, fmt.Sprintf("未找到文档「%s」，该文档可能已被删除。\n修复操作：重新载入工作台", t.Doc))
 	case e == nil:
 		kind, raw, err = created(t, in)
 		path, resp.Created = w.repo.Path(kind, t.Doc), true
@@ -93,7 +93,7 @@ func (w *Workspace) write(ctx context.Context, target string, in input, mode wri
 
 	result, err := doc.Parse(raw, kind)
 	if err != nil {
-		return nil, connect.NewError(connect.CodeInvalidArgument, fmt.Sprintf("输入无法解析: %v.\n修复操作: 按上述原因修正输入后重试", err))
+		return nil, connect.NewError(connect.CodeInvalidArgument, fmt.Sprintf("输入无法解析：%v。\n修复操作：按上述原因修正输入后重试", err))
 	}
 	confirmed, dirty := control(result, ours, t.Section, mode)
 	if dirty {
@@ -144,8 +144,8 @@ func overwrite(e *repo.Entry, t doc.Target, in input) (ours *doc.Document, cur, 
 			reason = merge.Mergeable(e.Doc)
 		}
 		return nil, nil, nil, connect.NewError(connect.CodeFailedPrecondition, fmt.Sprintf(
-			"拒绝更新: %s 无法按区块合并 (%v), 只能以完整文档覆盖, 且 --base 须等于当前文件的整文件哈希.\n"+
-				"修复操作: 执行 `pair show %s` 查看当前内容与 base, 再执行 `pair update %[3]s --base <hash> <<'EOF'` (或 `--file <doc.md>`) 传入修正后的完整文档 (含 Frontmatter)",
+			"无法更新：%s 无法按区块合并（%v），只能以完整文档覆盖，且 --base 必须等于当前文件的整文件基准哈希。\n"+
+				"修复操作：执行 `pair show %s` 查看当前内容与 base，再执行 `pair update %[3]s --base <hash> <<'EOF'`（或 `--file <doc.md>`）提交修正后的完整文档（含 Frontmatter）",
 			e.Rel, reason, e.ID))
 	}
 	ours = e.Doc
@@ -155,8 +155,8 @@ func overwrite(e *repo.Entry, t doc.Target, in input) (ours *doc.Document, cur, 
 	// 当前 Frontmatter 可读时, 不带 Frontmatter 的输入多半是漏写了, 覆盖会丢掉 id、scope 与确认状态.
 	if d, perr := doc.Parse([]byte(in.content), e.Kind); ours != nil && perr == nil && d.FrontEnd == 0 {
 		return nil, nil, nil, connect.NewError(connect.CodeInvalidArgument, fmt.Sprintf(
-			"整文档覆盖的输入缺少 Frontmatter, 覆盖后会丢掉 id、scope 与确认状态.\n"+
-				"修复操作: 以 `pair show %s` 输出中的 Frontmatter 为底, 执行 `pair update %[1]s --base %s <<'EOF'` (或 `--file <doc.md>`) 传入完整文档", e.ID, in.base))
+			"整文档覆盖输入缺少 Frontmatter，覆盖后将丢失 id、scope 与确认状态。\n"+
+				"修复操作：以 `pair show %s` 输出中的 Frontmatter 为底，执行 `pair update %[1]s --base %s <<'EOF'`（或 `--file <doc.md>`）提交完整文档", e.ID, in.base))
 	}
 	// 以当前文件可读的 Frontmatter 为 base, 原样提交的受控字段不算改动, Frontmatter 字节保持不变.
 	raw, err = fresh(t, e.Kind, in.content, ours)
@@ -194,7 +194,7 @@ func (w *Workspace) merged(ctx context.Context, e *repo.Entry, t doc.Target, in 
 	res, err := merge.Merge3(base, e.Doc, theirs, merge.Labels{Base: "base", Ours: "当前文件", Theirs: "本次更新"})
 	if err != nil {
 		return nil, connect.NewError(connect.CodeInvalidArgument, fmt.Sprintf(
-			"%v.\n修复操作: 去掉输入中重复的区块后重试; 仍然失败时执行 `pair show %s` 获取新的 base, 在最新内容基础上重新执行 `pair update %s --base <hash>`", err, e.ID, t))
+			"%v。\n修复操作：移除输入中重复的区块后重试；若仍失败，执行 `pair show %s` 获取最新 base，在最新内容基础上重新执行 `pair update %s --base <hash>`", err, e.ID, t))
 	}
 	if len(res.Conflicts) > 0 {
 		return nil, conflictErr(t, res.Conflicts)
@@ -206,7 +206,7 @@ func (w *Workspace) merged(ctx context.Context, e *repo.Entry, t doc.Target, in 
 func newKind(t doc.Target, kind string) (doc.Kind, error) {
 	if t.Section != "" {
 		return 0, connect.NewError(connect.CodeFailedPrecondition,
-			fmt.Sprintf("文档「%s」不存在, 不能按区块更新.\n修复操作: 执行 `pair update %[1]s --kind module <<'EOF'` (或 `--file <doc.md>`) 传入含 Frontmatter 的完整文档新建, 流程文档改用 `--kind flow`", t.Doc))
+			fmt.Sprintf("未找到文档「%s」，无法按区块更新。\n修复操作：执行 `pair update %[1]s --kind module <<'EOF'`（或 `--file <doc.md>`）提交含 Frontmatter 的完整文档以新建；流程文档改用 `--kind flow`", t.Doc))
 	}
 	switch kind {
 	case "", "module":
@@ -215,15 +215,15 @@ func newKind(t doc.Target, kind string) (doc.Kind, error) {
 		return doc.KindFlow, nil
 	}
 	return 0, connect.NewError(connect.CodeInvalidArgument,
-		fmt.Sprintf("--kind %q 不合法.\n修复操作: 改为 `--kind module` 或 `--kind flow`", kind))
+		fmt.Sprintf("--kind %q 无效。\n修复操作：改为 `--kind module` 或 `--kind flow`", kind))
 }
 
 // base 读取本次合并的共同祖先 --base; 本地快照未命中时沿该文件的 Git 历史查找哈希匹配的版本.
 func (w *Workspace) base(ctx context.Context, e *repo.Entry, t doc.Target, hash string) (*doc.Document, error) {
 	if hash == "" {
 		return nil, connect.NewError(connect.CodeFailedPrecondition, fmt.Sprintf(
-			"拒绝更新: %s `%s` 已存在, 但本次调用未提供基准哈希 `--base`, 直接写入可能覆盖已有内容.\n"+
-				"修复操作: 请先执行 `pair show %[2]s` 读取最新内容并获取文件末尾输出的 base 哈希, 再重新执行 `pair update %s --base <hash> <<'EOF'`.",
+			"无法更新：%s `%s` 已存在，但本次调用未提供基准哈希 `--base`，直接写入可能覆盖已有内容。\n"+
+				"修复操作：先执行 `pair show %[2]s` 读取最新内容并获取末尾输出的 base，再重新执行 `pair update %s --base <hash> <<'EOF'`",
 			kindNames[e.Kind], e.ID, t))
 	}
 	raw, err := w.store.GetBase(hash)
@@ -235,8 +235,8 @@ func (w *Workspace) base(ctx context.Context, e *repo.Entry, t doc.Target, hash 
 	}
 	if isNotFound(err) {
 		return nil, connect.NewError(connect.CodeFailedPrecondition, fmt.Sprintf(
-			"拒绝更新: 基准哈希 `%s` 在本地快照与 %s 的 Git 历史中都不存在, 无法确定合并的共同祖先.\n"+
-				"修复操作: 请先执行 `pair show %s` 获取新的 base 哈希, 在最新内容基础上重新执行 `pair update %s --base <hash>`.",
+			"无法更新：基准哈希 `%s` 在本地快照与 %s 的 Git 历史中均不存在，无法确定合并基。\n"+
+				"修复操作：先执行 `pair show %s` 获取最新 base，在最新内容基础上重新执行 `pair update %s --base <hash>`",
 			hash, e.Rel, e.ID, t))
 	}
 	if err != nil {
@@ -245,8 +245,8 @@ func (w *Workspace) base(ctx context.Context, e *repo.Entry, t doc.Target, hash 
 	d, err := doc.Parse(raw, e.Kind)
 	if err != nil {
 		return nil, connect.NewError(connect.CodeFailedPrecondition, fmt.Sprintf(
-			"拒绝更新: 基准哈希 `%s` 对应的版本无法解析 (%v), 不能作为合并的共同祖先.\n"+
-				"修复操作: 请先执行 `pair show %s` 获取新的 base 哈希, 在最新内容基础上重新执行 `pair update %s --base <hash>`.",
+			"无法更新：基准哈希 `%s` 对应的版本无法解析（%v），不能作为合并基。\n"+
+				"修复操作：先执行 `pair show %s` 获取最新 base，在最新内容基础上重新执行 `pair update %s --base <hash>`",
 			hash, err, e.ID, t))
 	}
 	return d, nil
@@ -258,12 +258,12 @@ func wholeTheirs(t doc.Target, kind doc.Kind, content string, base *doc.Document
 	d, err := doc.Parse([]byte(content), kind)
 	if err != nil {
 		return nil, false, connect.NewError(connect.CodeInvalidArgument,
-			fmt.Sprintf("输入无法解析: %v.\n修复操作: 按上述原因修正输入后重试", err))
+			fmt.Sprintf("输入无法解析：%v。\n修复操作：按上述原因修正输入后重试", err))
 	}
 	if base != nil && d.FrontEnd == 0 {
 		return nil, false, connect.NewError(connect.CodeInvalidArgument, fmt.Sprintf(
-			"整文档更新的输入缺少 Frontmatter, 合并时会被视为删除 id、scope 与 sections.\n"+
-				"修复操作: 以 `pair show %s` 的完整输出为底修改后提交, 或改用 `pair update %[1]s#<sec> --base <hash>` 只更新单个区块", t.Doc))
+			"整文档更新输入缺少 Frontmatter，合并时会被视为删除 id、scope 与 sections。\n"+
+				"修复操作：以 `pair show %s` 的完整输出为底修改后提交，或改用 `pair update %[1]s#<sec> --base <hash>` 仅更新单个区块", t.Doc))
 	}
 	dirty := false
 	switch d.Front.ID {
@@ -273,7 +273,7 @@ func wholeTheirs(t doc.Target, kind doc.Kind, content string, base *doc.Document
 		dirty = true
 	default:
 		return nil, false, connect.NewError(connect.CodeInvalidArgument,
-			fmt.Sprintf("输入 Frontmatter 的 id「%s」与目标「%s」不一致.\n修复操作: 把 Frontmatter 改为 `id: %[2]s` 后重试", d.Front.ID, t.Doc))
+			fmt.Sprintf("输入 Frontmatter 中的 id「%s」与目标「%s」不一致。\n修复操作：将 Frontmatter 改为 `id: %[2]s` 后重试", d.Front.ID, t.Doc))
 	}
 	var order []string
 	if base != nil {
@@ -293,15 +293,15 @@ func sectionTheirs(t doc.Target, base *doc.Document, content string) (*doc.Docum
 	in, err := doc.ParseSectionInput([]byte(content))
 	if err != nil {
 		return nil, connect.NewError(connect.CodeInvalidArgument,
-			fmt.Sprintf("区块输入无法解析: %v.\n修复操作: 区块输入只能以只含 `assumptions:` 的 Frontmatter 开头, 其后是可选的 `## 标题 <!-- #%s -->` 与正文", err, t.Section))
+			fmt.Sprintf("区块输入无法解析：%v。\n修复操作：区块输入仅能以只含 `assumptions:` 的 Frontmatter 开头，其后为可选的 `## 标题 <!-- #%s -->` 与正文", err, t.Section))
 	}
 	switch {
 	case in.Heading != nil && in.HeadingID == "":
 		return nil, connect.NewError(connect.CodeInvalidArgument,
-			fmt.Sprintf("输入首行的二级标题缺少锚点.\n修复操作: 改为 `## <标题> <!-- #%s -->`, 或去掉标题行只提交正文以保留原标题", t.Section))
+			fmt.Sprintf("输入首行的二级标题缺少锚点。\n修复操作：改为 `## <标题> <!-- #%s -->`，或移除标题行仅提交正文以保留原标题", t.Section))
 	case in.Heading != nil && in.HeadingID != t.Section:
 		return nil, connect.NewError(connect.CodeInvalidArgument,
-			fmt.Sprintf("输入标题的锚点「%s」与目标区块「%s」不一致.\n修复操作: 改为 `<!-- #%[2]s -->`; 如需更改区块 ID, 改用整文档更新 `pair update %s --base <hash>`", in.HeadingID, t.Section, t.Doc))
+			fmt.Sprintf("输入标题的锚点「%s」与目标区块「%s」不一致。\n修复操作：改为 `<!-- #%[2]s -->`；如需更改区块 ID，改用整文档更新 `pair update %s --base <hash>`", in.HeadingID, t.Section, t.Doc))
 	}
 	front := base.Raw[:base.FrontEnd]
 	want := outline(base)
@@ -318,7 +318,7 @@ func sectionTheirs(t doc.Target, base *doc.Document, content string) (*doc.Docum
 				body = orig
 			default:
 				return nil, connect.NewError(connect.CodeInvalidArgument, fmt.Sprintf(
-					"区块输入为空, 未写入.\n修复操作: 执行 `pair show %s` 读取区块后, 把修改后的正文经 stdin (`<<'EOF'`) 或 --file 传给 `pair update %[1]s --base <hash>`", t))
+					"区块输入为空，未写入。\n修复操作：执行 `pair show %s` 读取区块后，将修改后的正文通过 stdin（`<<'EOF'`）或 `--file` 传给 `pair update %[1]s --base <hash>`", t))
 			}
 			heading, body = base.Raw[s.Span.Start:s.Body.Start], keepSeparator(orig, body)
 		}
@@ -326,22 +326,22 @@ func sectionTheirs(t doc.Target, base *doc.Document, content string) (*doc.Docum
 		raw = doc.Assemble(front, base.Raw[base.FrontEnd:s.Span.Start], sec, base.Raw[s.Span.End:])
 	case in.Heading == nil:
 		return nil, connect.NewError(connect.CodeInvalidArgument,
-			fmt.Sprintf("区块「%s」不存在, 新建区块的输入必须以标题行开头.\n修复操作: 在输入首行写 `## <标题> <!-- #%s -->` 后重试", t, t.Section))
+			fmt.Sprintf("未找到区块「%s」，新建区块时输入必须以标题行开头。\n修复操作：在输入首行写入 `## <标题> <!-- #%s -->` 后重试", t, t.Section))
 	default:
 		want = append(want, t.Section)
 		raw = doc.Assemble(front, blankLineAfter(base.Raw[base.FrontEnd:]), slices.Concat(in.Heading, in.Body))
 	}
 	d, err := doc.Parse(raw, base.Kind)
 	if err != nil {
-		return nil, connect.NewError(connect.CodeInvalidArgument, fmt.Sprintf("区块输入无法解析: %v.\n修复操作: 按上述原因修正区块输入后重试", err))
+		return nil, connect.NewError(connect.CodeInvalidArgument, fmt.Sprintf("区块输入无法解析：%v。\n修复操作：按上述原因修正区块输入后重试", err))
 	}
 	// 输入中未闭合的代码块、HTML 注释或夹带的 ## 标题会吞掉或拆分其后的区块, 合并时将被当作删除.
 	if got := outline(d); !slices.Equal(got, want) {
 		return nil, connect.NewError(connect.CodeInvalidArgument, fmt.Sprintf(
-			"区块输入改变了文档的区块切分, 未写入: 期望区块为 %s, 按本次输入拼接后为 %s. "+
-				"输入中可能有未闭合的 ``` 代码块或 `<!--` 注释吞掉了其后的区块, 或夹带了其他 `##` 标题.\n"+
-				"修复操作: 闭合输入中的代码块与注释, 只提交区块 #%s 自身的内容, 再重新执行 `pair update %s --base <hash>`",
-			strings.Join(want, ", "), cmp.Or(strings.Join(got, ", "), "(无)"), t.Section, t))
+			"区块输入改变了文档的区块切分，未写入：期望区块为 %s，按本次输入拼接后为 %s。"+
+				"输入中可能存在未闭合的 ``` 代码块或 `<!--` 注释吞掉了后续区块，或夹带了其他 `##` 标题。\n"+
+				"修复操作：闭合输入中的代码块与注释，仅提交区块 #%s 自身的内容，再重新执行 `pair update %s --base <hash>`",
+			strings.Join(want, ", "), cmp.Or(strings.Join(got, ", "), "（无）"), t.Section, t))
 	}
 	if in.HasAssumptions {
 		m := metaOf(d, t.Section)
@@ -426,9 +426,9 @@ func conflictErr(t doc.Target, cs []merge.Conflict) error {
 		diffs = append(diffs, merge.Diff("当前文件", "本次更新", c.Ours, c.Theirs))
 	}
 	return connect.NewError(connect.CodeAborted, fmt.Sprintf(
-		"拒绝更新: 「%s」在 base 之后已被修改, 以下位置与本次更新冲突: %s.\n"+
-			"修复操作: 请执行 `pair show %s` 重新读取最新内容与 base, 在其基础上合入本次改动后重新执行 `pair update %[3]s --base <hash>`.\n\n"+
-			"冲突差异 (当前文件 -> 本次更新):\n%s",
+		"无法更新：「%s」在 base 之后已被修改，以下位置与本次更新存在冲突：%s。\n"+
+			"修复操作：执行 `pair show %s` 重新读取最新内容与 base，在其基础上合并本次改动后重新执行 `pair update %[3]s --base <hash>`。\n\n"+
+			"冲突差异（当前文件 -> 本次更新）：\n%s",
 		t.Doc, strings.Join(where, ", "), t, strings.Join(diffs, "\n")))
 }
 

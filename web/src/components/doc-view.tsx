@@ -40,7 +40,7 @@ export function DocView({ route, filter, setFilter }: { route: DocRoute; filter:
     )
   }
   if (q.isError) {
-    return <p className="py-24 text-center text-[15px] text-muted-foreground">{isNotFound(q.error) ? "文档不存在" : errorText(q.error)}</p>
+    return <p className="py-24 text-center text-[15px] text-muted-foreground">{isNotFound(q.error) ? "未找到该文档" : errorText(q.error)}</p>
   }
 
   const doc = q.data
@@ -90,7 +90,7 @@ export function DocView({ route, filter, setFilter }: { route: DocRoute; filter:
         {doc.sections.length > 0 && visible.length === 0 && (
           <motion.div {...fade} className="flex flex-col items-center gap-2 py-20 text-muted-foreground">
             {mode === "pending" && <CheckCircle2Icon className="size-9 text-confirmed" strokeWidth={1.6} />}
-            <p className="text-[15px]">{mode === "pending" ? "全部区块已确认" : "没有符合筛选的区块"}</p>
+            <p className="text-[15px]">{mode === "pending" ? "全部区块已确认" : "没有符合筛选条件的区块"}</p>
           </motion.div>
         )}
       </AnimatePresence>

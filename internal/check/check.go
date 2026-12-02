@@ -45,11 +45,11 @@ func Run(ix *repo.Index, opts Options) []Diagnostic {
 // e 可以是尚未写入索引的文档, 只用到 Kind、ID、Doc 与 Err. 结果按行号排序.
 func Doc(ix *repo.Index, e *repo.Entry) []doc.Diagnostic {
 	if e.Doc == nil {
-		fix := fmt.Sprintf("执行 `pair show %s` 查看当前内容与 base, 再执行 `pair update %[1]s --base <hash> <<'EOF'` (或 `--file <doc.md>`) 以完整文档 (含 Frontmatter) 覆盖该文件", e.ID)
+		fix := fmt.Sprintf("执行 `pair show %s` 查看当前内容与 base，再执行 `pair update %[1]s --base <hash> <<'EOF'`（或 `--file <doc.md>`）提交完整文档（含 Frontmatter）覆盖该文件", e.ID)
 		return []doc.Diagnostic{{Severity: doc.SeverityError, Line: 1, Code: "parse-error", Message: e.Err.Error(), Fix: fix}}
 	}
 	c := &checker{ix: ix, self: e.ID, d: e.Doc, diags: slices.Clone(e.Doc.Diags),
-		resubmit: fmt.Sprintf("执行 `pair show %s` 获取 base 后用 `pair update %[1]s --base <hash> <<'EOF'` (或 `--file <doc.md>`) 提交修正后的完整文档 (含 Frontmatter)", e.ID)}
+		resubmit: fmt.Sprintf("执行 `pair show %s` 获取 base 后，执行 `pair update %[1]s --base <hash> <<'EOF'`（或 `--file <doc.md>`）提交修正后的完整文档（含 Frontmatter）", e.ID)}
 	c.id(e)
 	if e.Kind == doc.KindModule {
 		c.scope()
@@ -63,7 +63,7 @@ func Doc(ix *repo.Index, e *repo.Entry) []doc.Diagnostic {
 // targets 与 defaultOption 可省略, 非空时 targets 必须是可解析的 module#sec, defaultOption 必须是 pw:compare 中的方案.
 // 卡片只有正文, Line 为正文中的行号, Frontmatter 字段的问题记在第 1 行.
 func Card(ix *repo.Index, body *doc.Document, targets []string, defaultOption string) []doc.Diagnostic {
-	c := &checker{ix: ix, d: body, diags: slices.Clone(body.Diags), resubmit: "修改后重新执行 `pair ask`"}
+	c := &checker{ix: ix, d: body, diags: slices.Clone(body.Diags), resubmit: "修正后重新执行 `pair ask`"}
 	c.refs()
 	c.targets(targets)
 	c.options(defaultOption)
@@ -93,8 +93,8 @@ func (c *checker) refs() {
 	for _, r := range c.d.Refs {
 		if reason, fix := c.resolve(r.Target); reason != "" {
 			c.add(doc.SeverityError, r.Line, "unresolved-ref",
-				fmt.Sprintf("引用 `@%s` 无法解析: %s", r.Target, reason),
-				fix+", 并修正该引用; "+c.resubmit)
+				fmt.Sprintf("引用 `@%s` 无法解析：%s", r.Target, reason),
+				fix+"，并修正该引用；"+c.resubmit)
 		}
 	}
 }
@@ -121,17 +121,17 @@ func (c *checker) id(e *repo.Entry) {
 	switch fid := c.d.Front.ID; {
 	case fid == "":
 		c.add(doc.SeverityError, 1, "missing-id", "Frontmatter 缺少 id",
-			fmt.Sprintf("在 Frontmatter 补上 `id: %s`; %s", e.ID, c.resubmit))
+			fmt.Sprintf("在 Frontmatter 中补充 `id: %s`；%s", e.ID, c.resubmit))
 	case fid != e.ID:
 		c.add(doc.SeverityError, c.frontLine("id"), "id-mismatch",
-			fmt.Sprintf("Frontmatter id「%s」与文件名「%s.md」不一致", fid, e.ID),
-			fmt.Sprintf("把 Frontmatter 改为 `id: %s`; %s", e.ID, c.resubmit))
+			fmt.Sprintf("Frontmatter 中的 id「%s」与文件名「%s.md」不一致", fid, e.ID),
+			fmt.Sprintf("将 Frontmatter 改为 `id: %s`；%s", e.ID, c.resubmit))
 	}
 	// Index.Doc 优先返回模块, 冲突记在流程一侧.
 	if o := c.ix.Doc(e.ID); o != nil && o.Kind != e.Kind {
 		c.add(doc.SeverityError, 1, "duplicate-doc-id",
-			fmt.Sprintf("文档 ID「%s」已被 %s 使用, 模块与流程共享同一命名空间", e.ID, o.Rel),
-			fmt.Sprintf("执行 `pair update <新 id> --kind %s <<'EOF'` (或 `--file <doc.md>`) 以新 ID 重建该文档, 同步全部 `@%s#...` 引用后删除原文件", e.Kind, e.ID))
+			fmt.Sprintf("文档 ID「%s」已被 %s 占用，模块与流程共享同一命名空间", e.ID, o.Rel),
+			fmt.Sprintf("执行 `pair update <新 id> --kind %s <<'EOF'`（或 `--file <doc.md>`）以新 ID 重建该文档，更新全部 `@%s#...` 引用后删除原文件", e.Kind, e.ID))
 	}
 }
 
@@ -140,12 +140,12 @@ func (c *checker) scope() {
 	line := c.frontLine("scope")
 	if len(c.d.Front.Scope) == 0 {
 		c.add(doc.SeverityError, line, "missing-scope", fmt.Sprintf("模块「%s」缺少 scope", c.self),
-			fmt.Sprintf("在 Frontmatter 补上关联源码的 Glob 列表, 如 `scope: [\"src/%s/**\"]`; %s", c.self, c.resubmit))
+			fmt.Sprintf("在 Frontmatter 中补充关联源码的 Glob 列表，例如 `scope: [\"src/%s/**\"]`；%s", c.self, c.resubmit))
 	}
 	for _, g := range c.d.Front.Scope {
 		if !doublestar.ValidatePattern(g) {
-			c.add(doc.SeverityError, line, "invalid-scope", fmt.Sprintf("scope 中的 %q 不是合法的 Glob", g),
-				"按 doublestar 语法修正, 如 `src/**/*.go`; "+c.resubmit)
+			c.add(doc.SeverityError, line, "invalid-scope", fmt.Sprintf("scope 中的 %q 不是有效的 Glob 表达式", g),
+				"按 doublestar 语法修正，例如 `src/**/*.go`；"+c.resubmit)
 		}
 	}
 }
@@ -155,22 +155,22 @@ func (c *checker) targets(targets []string) {
 	for _, s := range targets {
 		t, err := doc.ParseTarget(s)
 		if err == nil && (t.Section == "" || t.Item != "" || t.String() != s) {
-			err = fmt.Errorf("targets 中的 `%s` 不是 module#sec 形式的区块路径", s)
+			err = fmt.Errorf("targets 中的 `%s` 不是 `module#sec` 形式的区块路径", s)
 		}
 		if err != nil {
-			c.add(doc.SeverityError, 1, "invalid-target", err.Error(), "改为不带 @ 的 `module#sec`, 其中 sec 是 ## 区块的 ID; "+c.resubmit)
+			c.add(doc.SeverityError, 1, "invalid-target", err.Error(), "改为不带 @ 的 `module#sec`（sec 为 ## 区块的 ID）；"+c.resubmit)
 			continue
 		}
 		if o := c.ix.Doc(t.Doc); o != nil && o.Doc != nil && o.Doc.Section(t.Section) == nil && o.Doc.Container(t.Section) != nil {
 			c.add(doc.SeverityError, 1, "invalid-target",
-				fmt.Sprintf("targets 中的 `%s` 指向容器而不是 ## 区块", s),
-				fmt.Sprintf("改为容器所在区块的路径 (执行 `pair show %s` 查看区块 ID); %s", t.Doc, c.resubmit))
+				fmt.Sprintf("targets 中的 `%s` 指向容器而非 ## 区块", s),
+				fmt.Sprintf("改为容器所在区块的路径（执行 `pair show %s` 查看区块 ID）；%s", t.Doc, c.resubmit))
 			continue
 		}
 		if reason, fix := c.resolve(t); reason != "" {
 			c.add(doc.SeverityError, 1, "unresolved-target",
-				fmt.Sprintf("targets 中的 `%s` 无法解析: %s", s, reason),
-				fix+", 并修正该目标; "+c.resubmit)
+				fmt.Sprintf("targets 中的 `%s` 无法解析：%s", s, reason),
+				fix+"，并修正该目标；"+c.resubmit)
 		}
 	}
 }
@@ -196,14 +196,14 @@ func (c *checker) options(defaultOption string) {
 	}
 	if compares == 0 {
 		c.add(doc.SeverityError, 1, "missing-compare", "决策卡片缺少 pw:compare 方案对比容器",
-			"用 `<!-- pw:compare id=\"options\" -->` 与 `<!-- /pw:compare -->` 包裹各候选方案, "+
-				"每个方案以 `#### 方案 A <!-- #opt-a -->` 开始; "+c.resubmit)
+			"使用 `<!-- pw:compare id=\"options\" -->` 与 `<!-- /pw:compare -->` 包裹各候选方案，"+
+				"每个方案以 `#### 方案 A <!-- #opt-a -->` 开头；"+c.resubmit)
 		return
 	}
 	if defaultOption != "" && !slices.Contains(options, defaultOption) {
 		c.add(doc.SeverityError, 1, "invalid-default-option",
-			fmt.Sprintf("default_option「%s」不是 pw:compare 中的方案", defaultOption),
-			fmt.Sprintf("把 default_option 改为已有方案的 ID (可选值: %s) 或省略; %s", strings.Join(options, ", "), c.resubmit))
+			fmt.Sprintf("default_option「%s」不在 pw:compare 的方案列表中", defaultOption),
+			fmt.Sprintf("将 default_option 改为已有方案的 ID（可选值：%s）或省略；%s", strings.Join(options, ", "), c.resubmit))
 	}
 }
 
@@ -214,7 +214,7 @@ func (c *checker) resolve(t doc.Target) (reason, fix string) {
 	if c.self == "" || t.Doc != c.self {
 		o := c.ix.Doc(t.Doc)
 		if o == nil {
-			return fmt.Sprintf("模块或流程「%s」不存在", t.Doc), "执行 `pair list` 查看已有的模块与流程 ID"
+			return fmt.Sprintf("未找到模块或流程「%s」", t.Doc), "执行 `pair list` 查看已有的模块与流程 ID"
 		}
 		// 目标文件无法解析时已在其自身报错, 这里不重复.
 		if o.Doc == nil {
@@ -227,12 +227,12 @@ func (c *checker) resolve(t doc.Target) (reason, fix string) {
 	case t.Section == "":
 	case t.Item == "":
 		if d.Section(t.Section) == nil && d.Container(t.Section) == nil {
-			return fmt.Sprintf("「%s」中没有区块或顶层容器「%s」", t.Doc, t.Section), show
+			return fmt.Sprintf("「%s」中未找到区块或顶层容器「%s」", t.Doc, t.Section), show
 		}
 	case d.Container(t.Section) == nil:
-		return fmt.Sprintf("「%s」中没有容器「%s」", t.Doc, t.Section), show
+		return fmt.Sprintf("「%s」中未找到容器「%s」", t.Doc, t.Section), show
 	case d.Item(t.Section, t.Item) == nil:
-		return fmt.Sprintf("容器「%s#%s」中没有子项「%s」", t.Doc, t.Section, t.Item), show
+		return fmt.Sprintf("容器「%s#%s」中未找到子项「%s」", t.Doc, t.Section, t.Item), show
 	}
 	return "", ""
 }
@@ -243,24 +243,24 @@ func (c *checker) sections(docID string) {
 		line := c.frontLine("sections", id)
 		if c.d.Section(id) == nil {
 			c.add(doc.SeverityWarning, line, "stale-meta",
-				fmt.Sprintf("Frontmatter sections 中的「%s」没有对应的区块", id),
-				fmt.Sprintf("锚点被改名或区块被误删时, 恢复锚点为 `<!-- #%s -->` 的区块; %s", id, c.resubmit))
+				fmt.Sprintf("Frontmatter sections 中的「%s」没有对应区块", id),
+				fmt.Sprintf("若锚点被改名或区块被误删，恢复锚点为 `<!-- #%s -->` 的区块；%s", id, c.resubmit))
 		}
 		m := c.d.Front.Sections[id]
 		if m == nil {
 			continue
 		}
-		fix := fmt.Sprintf("执行 `pair show %s#%s` 获取 base 后, 用以只含 `assumptions:` 的 Frontmatter 开头的区块输入执行 "+
+		fix := fmt.Sprintf("执行 `pair show %s#%s` 获取 base 后，以仅含 `assumptions:` 的 Frontmatter 开头执行 "+
 			"`pair update %[1]s#%[2]s --base <hash>` 整体改写假设列表", docID, id)
 		seen := map[string]bool{}
 		for _, a := range m.Assumptions {
 			switch {
 			case a.ID == "":
 				c.add(doc.SeverityError, line, "missing-assumption-id",
-					fmt.Sprintf("区块「%s」的假设「%s」缺少 id", id, a.Text), "为该假设补上区块内唯一的短 ID; "+fix)
+					fmt.Sprintf("区块「%s」的假设「%s」缺少 id", id, a.Text), "为该假设补充区块内唯一的短 ID；"+fix)
 			case seen[a.ID]:
 				c.add(doc.SeverityError, line, "duplicate-assumption",
-					fmt.Sprintf("区块「%s」内假设 id「%s」重复", id, a.ID), "为其中一条假设改用区块内唯一的短 ID; "+fix)
+					fmt.Sprintf("区块「%s」内的假设 id「%s」重复", id, a.ID), "为其中一条假设改用区块内唯一的短 ID；"+fix)
 			}
 			seen[a.ID] = true
 		}

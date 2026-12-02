@@ -41,7 +41,7 @@ const (
 // Ask 校验决策卡片并创建 ask 请求后立即返回, 阻塞发生在 Wait.
 func (w *Workspace) Ask(ctx context.Context, req *pairv1.AskRequest) (*pairv1.AskResponse, error) {
 	if strings.TrimSpace(req.Title) == "" {
-		return nil, connect.NewError(connect.CodeInvalidArgument, "决策卡片缺少标题.\n修复操作: 补上一句话概括待拍板问题的 title 后重新提交")
+		return nil, connect.NewError(connect.CodeInvalidArgument, "决策卡片缺少标题。\n修复操作：补充一句话概括待决策问题的 title 后重新提交")
 	}
 	ix, branch, err := w.sync(ctx)
 	if err != nil {
@@ -49,16 +49,16 @@ func (w *Workspace) Ask(ctx context.Context, req *pairv1.AskRequest) (*pairv1.As
 	}
 	d, err := doc.Parse([]byte(req.Body), 0)
 	if err != nil {
-		return nil, connect.NewError(connect.CodeInvalidArgument, fmt.Sprintf("决策卡片正文无法解析: %v.\n修复操作: 按上述原因修正正文后重新提交", err))
+		return nil, connect.NewError(connect.CodeInvalidArgument, fmt.Sprintf("决策卡片正文无法解析：%v。\n修复操作：按上述原因修正正文后重新提交", err))
 	}
 	var errs []string
 	for _, dg := range check.Card(ix, d, req.Targets, req.DefaultOption) {
 		if dg.Severity == doc.SeverityError {
-			errs = append(errs, fmt.Sprintf("- 正文第 %d 行: %s\n  修复操作: %s", dg.Line, dg.Message, dg.Fix))
+			errs = append(errs, fmt.Sprintf("- 正文第 %d 行：%s\n  修复操作：%s", dg.Line, dg.Message, dg.Fix))
 		}
 	}
 	if len(errs) > 0 {
-		return nil, connect.NewError(connect.CodeInvalidArgument, "决策卡片未通过校验, 未提交:\n"+strings.Join(errs, "\n"))
+		return nil, connect.NewError(connect.CodeInvalidArgument, "决策卡片未通过校验，未提交：\n"+strings.Join(errs, "\n"))
 	}
 	r, err := w.create(&pairv1.Interaction{
 		Kind:    kindAsk,
@@ -78,7 +78,7 @@ func (w *Workspace) Ask(ctx context.Context, req *pairv1.AskRequest) (*pairv1.As
 func (w *Workspace) Review(ctx context.Context, req *pairv1.ReviewRequest) (*pairv1.ReviewResponse, error) {
 	if len(req.Targets) == 0 {
 		return nil, connect.NewError(connect.CodeInvalidArgument,
-			"过目缺少目标.\n修复操作: 至少给出一个文档 ID 或 `<doc>#<sec>`, 如 `pair review discover#list`")
+			"审阅请求缺少目标。\n修复操作：至少指定一个文档 ID 或 `<doc>#<sec>`，例如 `pair review discover#list`")
 	}
 	ix, branch, err := w.sync(ctx)
 	if err != nil {
@@ -117,7 +117,7 @@ func (w *Workspace) Review(ctx context.Context, req *pairv1.ReviewRequest) (*pai
 	}
 	title := req.Title
 	if strings.TrimSpace(title) == "" {
-		title = "过目 " + strings.Join(req.Targets, "、")
+		title = "审阅 " + strings.Join(req.Targets, "、")
 	}
 	r, err := w.create(&pairv1.Interaction{Kind: kindReview, Session: req.Session, Branch: branch, Title: title, Review: spec})
 	if err != nil {
@@ -133,9 +133,9 @@ func (w *Workspace) create(r *pairv1.Interaction) (*pairv1.Interaction, error) {
 		return nil, err
 	}
 	w.emit(&pairv1.Event{Type: evRequestChanged, Branch: r.Branch, Ids: []string{r.Id}})
-	kind := "待拍板"
+	kind := "待决策"
 	if r.Kind == kindReview {
-		kind = "待过目"
+		kind = "待审阅"
 	}
 	daemon.Notify(kind, r.Title)
 	return r, nil
@@ -226,7 +226,7 @@ func (w *Workspace) Respond(ctx context.Context, req *pairv1.RespondRequest) (*p
 		return nil, requestErr(req.Id, err)
 	}
 	if r.State != statePending {
-		return nil, connect.NewError(connect.CodeFailedPrecondition, fmt.Sprintf("请求「%s」已结束.\n修复操作: 重新载入等待列表", req.Id))
+		return nil, connect.NewError(connect.CodeFailedPrecondition, fmt.Sprintf("请求「%s」已结束。\n修复操作：重新载入等待列表", req.Id))
 	}
 	state, answer := stateCancelled, (*pairv1.Answer)(nil)
 	if !req.Cancel {
@@ -243,7 +243,7 @@ func (w *Workspace) Respond(ctx context.Context, req *pairv1.RespondRequest) (*p
 	}
 	r, err = w.close(req.Id, state, answer)
 	if errors.Is(err, store.ErrClosed) {
-		return nil, connect.NewError(connect.CodeFailedPrecondition, fmt.Sprintf("请求「%s」已结束.\n修复操作: 重新载入等待列表", req.Id))
+		return nil, connect.NewError(connect.CodeFailedPrecondition, fmt.Sprintf("请求「%s」已结束。\n修复操作：重新载入等待列表", req.Id))
 	}
 	if err != nil {
 		return nil, err
@@ -260,7 +260,7 @@ func askAnswer(card *pairv1.AskCard, req *pairv1.RespondRequest) (pairv1.Interac
 		}
 	}
 	if n != 1 {
-		return 0, nil, connect.NewError(connect.CodeInvalidArgument, "回应须且只能是选方案、自定义回复、按默认 / 暂不决定之一.\n修复操作: 只保留其中一种后重试")
+		return 0, nil, connect.NewError(connect.CodeInvalidArgument, "回应必须且只能是选择方案、自定义回复或跳过决策之一。\n修复操作：仅保留其中一种回应方式后重试")
 	}
 	switch {
 	case req.Skip:
@@ -268,7 +268,7 @@ func askAnswer(card *pairv1.AskCard, req *pairv1.RespondRequest) (pairv1.Interac
 	case req.Pick != "":
 		i := slices.IndexFunc(card.Options, func(o *pairv1.BlockItem) bool { return o.Id == req.Pick })
 		if i < 0 {
-			return 0, nil, connect.NewError(connect.CodeInvalidArgument, fmt.Sprintf("方案「%s」不在决策卡片中.\n修复操作: 重新载入后选择卡片中的方案", req.Pick))
+			return 0, nil, connect.NewError(connect.CodeInvalidArgument, fmt.Sprintf("决策卡片中不存在方案「%s」。\n修复操作：重新载入后选择卡片中的有效方案", req.Pick))
 		}
 		return stateAnswered, &pairv1.Answer{Pick: req.Pick, PickTitle: card.Options[i].Title, Note: req.Note}, nil
 	}
@@ -280,7 +280,7 @@ func (w *Workspace) reviewAnswer(ctx context.Context, spec *pairv1.ReviewSpec, r
 	notes := map[string]string{}
 	for _, n := range req.SectionNotes {
 		if !slices.ContainsFunc(spec.Sections, func(s *pairv1.ReviewSection) bool { return s.Target == n.Target }) {
-			return nil, connect.NewError(connect.CodeInvalidArgument, fmt.Sprintf("区块「%s」不在本次过目范围内.\n修复操作: 重新载入后只对过目中的区块附意见", n.Target))
+			return nil, connect.NewError(connect.CodeInvalidArgument, fmt.Sprintf("区块「%s」不在本次审阅范围内。\n修复操作：重新载入后仅对本次审阅中的区块添加意见", n.Target))
 		}
 		notes[n.Target] = strings.TrimSpace(n.Note)
 	}
@@ -303,7 +303,7 @@ func (w *Workspace) reviewAnswer(ctx context.Context, spec *pairv1.ReviewSpec, r
 		}
 		edited := !slices.Equal(doc.Normalize([]byte(s.Content)), doc.Normalize(now))
 		if edited {
-			out.Diff = merge.Diff("过目起点/"+s.Target, "当前/"+s.Target, []byte(s.Content), now)
+			out.Diff = merge.Diff("审阅起点/"+s.Target, "当前/"+s.Target, []byte(s.Content), now)
 		}
 		switch {
 		case out.Note != "":
@@ -348,7 +348,7 @@ func (w *Workspace) ListRequests(ctx context.Context, req *pairv1.ListRequestsRe
 
 func requestErr(id string, err error) error {
 	if isNotFound(err) {
-		return connect.NewError(connect.CodeNotFound, fmt.Sprintf("请求「%s」不存在.\n修复操作: 核对请求 ID (形如 r-12) 后重试", id))
+		return connect.NewError(connect.CodeNotFound, fmt.Sprintf("未找到请求「%s」。\n修复操作：核对请求 ID（形如 r-12）后重试", id))
 	}
 	return err
 }

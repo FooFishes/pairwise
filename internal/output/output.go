@@ -12,7 +12,10 @@ import (
 )
 
 // PendingHint 是待核对区块与假设附带的固定提示.
-const PendingHint = "待核对: 不是硬规则, 与实测或新意图冲突时可推翻或发起 ask"
+const (
+	pendingNote = "非强制规则，与实测结果或新需求冲突时可修订，必要时发起 ask 决策"
+	PendingHint = "待核对：" + pendingNote
+)
 
 // Text 累积输出文本.
 type Text struct{ strings.Builder }
@@ -46,7 +49,7 @@ func (t *Text) Diag(d *pairv1.Diagnostic) {
 	}
 	t.Line("%s: %s [%s] %s", loc, sev, d.Code, d.Message)
 	if d.Fix != "" {
-		t.Line("  修复操作: %s", d.Fix)
+		t.Line("  修复操作：%s", d.Fix)
 	}
 }
 
@@ -63,7 +66,7 @@ func counts(cs ...count) string {
 			parts = append(parts, fmt.Sprintf("%s %d", c.name, c.n))
 		}
 	}
-	return strings.Join(parts, ", ")
+	return strings.Join(parts, "，")
 }
 
 var kindNames = map[pairv1.DocKind]string{
@@ -76,38 +79,38 @@ var docKinds = []pairv1.DocKind{pairv1.DocKind_DOC_KIND_MODULE, pairv1.DocKind_D
 // Status 渲染 pair status.
 func Status(res *pairv1.StatusResponse) string {
 	var t Text
-	t.Line("工作树 %s, 分支 %s", res.Root, res.Branch)
+	t.Line("工作树：%s，分支：%s", res.Root, res.Branch)
 	n := map[pairv1.DocKind]int32{}
 	var pending []string
 	for _, d := range res.Docs {
 		n[d.Kind]++
 		if c := counts(count{"待核对区块", d.PendingCount}, count{"假设", d.AssumptionCount}); c != "" {
-			pending = append(pending, d.Id+": "+c)
+			pending = append(pending, d.Id+"："+c)
 		}
 	}
 	var cs []count
 	for _, k := range docKinds {
 		cs = append(cs, count{kindNames[k], n[k]})
 	}
-	t.Line("文档: %s", cmpOr(counts(cs...), "无"))
-	t.List("待核对 ("+PendingHint+"):", pending)
+	t.Line("文档：%s", cmpOr(counts(cs...), "无"))
+	t.List("待核对（"+pendingNote+"）：", pending)
 	if res.Waiting > 0 {
-		t.Line("等待开发者回应的请求: %d", res.Waiting)
+		t.Line("等待开发者回应的请求：%d", res.Waiting)
 	}
 	if c := counts(count{"错误", res.ErrorCount}, count{"警告", res.WarningCount}); c != "" {
-		t.Line("校验: %s", c)
+		t.Line("校验：%s", c)
 	}
 	var next []string
 	if len(res.Docs) == 0 {
-		next = append(next, "尚无文档: 按 `pair init` 输出的轻迁移指引先建模块骨架")
+		next = append(next, "尚无文档：按 `pair init` 输出的轻迁移指引先创建模块骨架")
 	}
 	if res.ErrorCount > 0 {
 		next = append(next, "执行 `pair check` 查看并修复校验错误")
 	}
 	if len(pending) > 0 || res.Waiting > 0 {
-		next = append(next, "开发者执行 `pair serve --open` 在工作台核对待核对内容与回应等待中的请求")
+		next = append(next, "开发者执行 `pair serve --open`，在工作台核对待核对内容并回应等待中的请求")
 	}
-	t.List("下一步:", cmpOrList(next, "暂无待处理事项"))
+	t.List("下一步：", cmpOrList(next, "暂无待处理事项"))
 	return t.String()
 }
 
@@ -127,15 +130,15 @@ func List(res *pairv1.ListDocsResponse, kind pairv1.DocKind) string {
 			if d.Title != "" {
 				s += " " + d.Title
 			}
-			s += " (" + d.Path + ")"
+			s += "（" + d.Path + "）"
 			if c := counts(count{"区块", d.SectionCount}, count{"待核对", d.PendingCount}, count{"假设", d.AssumptionCount},
 				count{"过渡项", d.WorkaroundCount}); c != "" {
-				s += ": " + c
+				s += "：" + c
 			}
 			items = append(items, s)
 		}
 		if len(items) > 0 || kind != pairv1.DocKind_DOC_KIND_UNSPECIFIED {
-			t.Line("%s (%d):", kindNames[k], len(items))
+			t.Line("%s（%d）：", kindNames[k], len(items))
 			for _, it := range items {
 				t.Line("- %s", it)
 			}
@@ -143,11 +146,11 @@ func List(res *pairv1.ListDocsResponse, kind pairv1.DocKind) string {
 	}
 	switch {
 	case len(res.Docs) > 0:
-		t.Line("下一步: 执行 `pair show <id>` 查看内容与 base 哈希")
+		t.Line("下一步：执行 `pair show <id>` 查看内容与基准哈希")
 	case kind == pairv1.DocKind_DOC_KIND_FLOW:
-		t.Line("下一步: 用 `pair update <id> --kind flow <<'EOF'` (或 `--file <doc.md>`) 创建流程")
+		t.Line("下一步：执行 `pair update <id> --kind flow <<'EOF'`（或 `--file <doc.md>`）创建流程文档")
 	default:
-		t.Line("下一步: 用 `pair update <id> --kind module <<'EOF'` (或 `--file <doc.md>`) 创建模块")
+		t.Line("下一步：执行 `pair update <id> --kind module <<'EOF'`（或 `--file <doc.md>`）创建模块文档")
 	}
 	return t.String()
 }
@@ -161,11 +164,11 @@ func Show(res *pairv1.ShowResponse) string {
 	}
 	t.Line("")
 	d := res.GetDoc()
-	t.Line("base: %s (%s 的整文件哈希)", res.Base, d.GetPath())
+	t.Line("base: %s（%s 的整文件基准哈希）", res.Base, d.GetPath())
 	// 无法解析的文档不能按区块合并, 只能以完整文档覆盖.
 	if i := slices.IndexFunc(d.GetDiagnostics(), func(g *pairv1.Diagnostic) bool { return g.Code == "parse-error" }); i >= 0 {
-		t.Line("该文件无法解析: %s", d.Diagnostics[i].Message)
-		t.Line("下一步: 以完整文档 (含 Frontmatter) 覆盖该文件: `pair update %s --base %s <<'EOF'` (或 `--file <doc.md>`)", d.GetId(), res.Base)
+		t.Line("该文件无法解析：%s", d.Diagnostics[i].Message)
+		t.Line("下一步：提交完整文档（含 Frontmatter）覆盖该文件：`pair update %s --base %s <<'EOF'`（或 `--file <doc.md>`）", d.GetId(), res.Base)
 		return t.String()
 	}
 	var states []string
@@ -173,23 +176,23 @@ func Show(res *pairv1.ShowResponse) string {
 		if res.SectionId != "" && s.Id != res.SectionId {
 			continue
 		}
-		line := fmt.Sprintf("#%s「%s」: 已确认", s.Id, s.Title)
+		line := fmt.Sprintf("#%s「%s」：已确认", s.Id, s.Title)
 		if s.Status != pairv1.SectionStatus_SECTION_STATUS_CONFIRMED {
-			line = fmt.Sprintf("#%s「%s」: %s", s.Id, s.Title, PendingHint)
+			line = fmt.Sprintf("#%s「%s」：待核对（%s）", s.Id, s.Title, pendingNote)
 		}
 		for _, a := range s.Assumptions {
-			line += fmt.Sprintf("\n  - 假设 %s: %s (%s)", a.Id, a.Text, PendingHint)
+			line += fmt.Sprintf("\n  - 假设 %s：%s（%s）", a.Id, a.Text, PendingHint)
 		}
 		states = append(states, line)
 	}
-	t.List("区块状态 (已确认规则必须遵守):", states)
+	t.List("区块状态（已确认规则必须遵守）：", states)
 	if res.SectionId == "" {
-		t.Line("下一步: 修改单个区块执行 `pair update %s#<sec> --base %s <<'EOF'`, 输入只含该区块; "+
-			"提交完整文档 (含 Frontmatter) 执行 `pair update %[1]s --base %[2]s <<'EOF'` (或 `--file <doc.md>`)", d.GetId(), res.Base)
+		t.Line("下一步：更新单个区块执行 `pair update %s#<sec> --base %s <<'EOF'`（仅输入该区块）；"+
+			"提交完整文档（含 Frontmatter）执行 `pair update %[1]s --base %[2]s <<'EOF'`（或 `--file <doc.md>`）", d.GetId(), res.Base)
 		return t.String()
 	}
-	t.Line("下一步: 修改该区块后执行 `pair update %s#%s --base %s <<'EOF'` 提交; 输入首行为 `## 标题 <!-- #%[2]s -->` 时整体替换区块, "+
-		"否则保留原标题只替换正文; 以只含 `assumptions:` 的 Frontmatter 开头可整体设置该区块的假设列表", d.GetId(), res.SectionId, res.Base)
+	t.Line("下一步：修改后执行 `pair update %s#%s --base %s <<'EOF'` 提交；输入首行为 `## 标题 <!-- #%[2]s -->` 时整体替换区块，"+
+		"否则保留原标题仅替换正文；以仅含 `assumptions:` 的 Frontmatter 开头可整体设置该区块的假设列表", d.GetId(), res.SectionId, res.Base)
 	return t.String()
 }
 
@@ -200,32 +203,32 @@ func Lookup(res *pairv1.LookupResponse) string {
 	for _, r := range res.Results {
 		switch {
 		case r.Path == ".." || strings.HasPrefix(r.Path, "../"):
-			t.Line("%s: 不在当前工作树内, 与本仓库的模块文档无关", r.Path)
+			t.Line("%s：不在当前工作树内，与本仓库的模块文档无关", r.Path)
 		case r.Ignored:
-			t.Line("%s: 已被 config.toml 的 ignore_globs 忽略, 不受 `pair check --diff` 约束", r.Path)
+			t.Line("%s：已被 config.toml 中的 ignore_globs 忽略，不受 `pair check --diff` 约束", r.Path)
 		case len(r.Docs) == 0:
 			unmatched = true
-			t.Line("%s: 未命中任何模块 scope", r.Path)
+			t.Line("%s：未命中任何模块 scope", r.Path)
 		default:
 			matched = true
-			t.Line("%s:", r.Path)
+			t.Line("%s：", r.Path)
 			for _, d := range r.Docs {
 				s := d.Id
 				if d.Title != "" {
 					s += " " + d.Title
 				}
-				t.Line("- %s (%s)", s, d.Path)
+				t.Line("- %s（%s）", s, d.Path)
 			}
 		}
 	}
 	if matched {
-		t.Line("下一步: 执行 `pair show <id>` 查看模块规则; 修改源码涉及规则变更时用 `pair update` 同步文档")
+		t.Line("下一步：执行 `pair show <id>` 查看模块规则；修改源码涉及规则变更时使用 `pair update` 同步文档")
 	}
 	if unmatched {
-		t.Line("下一步: 未命中的源码若属于新的子系统, 用 `pair update <id> --kind module <<'EOF'` (或 `--file <doc.md>`) 新建模块并在 scope 中覆盖它")
+		t.Line("下一步：若未命中的源码属于新子系统，执行 `pair update <id> --kind module <<'EOF'`（或 `--file <doc.md>`）新建模块并在 scope 中覆盖")
 	}
 	if !matched && !unmatched {
-		t.Line("下一步: 这些路径无需同步文档")
+		t.Line("下一步：这些路径无需同步文档")
 	}
 	return t.String()
 }
@@ -235,23 +238,23 @@ func Update(target string, res *pairv1.UpdateResponse) string {
 	var t Text
 	switch {
 	case res.Created:
-		t.Line("已新建 %s (%s)", res.DocId, res.Path)
+		t.Line("已新建 %s（%s）", res.DocId, res.Path)
 	case res.Changed:
-		t.Line("已更新 %s (%s)", target, res.Path)
+		t.Line("已更新 %s（%s）", target, res.Path)
 	default:
-		t.Line("%s 内容无变化 (%s)", target, res.Path)
+		t.Line("%s 内容无变化（%s）", target, res.Path)
 	}
 	t.Line("新 base: %s", res.Base)
-	t.Line("下一步: 继续修改该文档时使用 `--base %s`", res.Base)
+	t.Line("下一步：继续修改该文档时携带 `--base %s`", res.Base)
 	return t.String()
 }
 
 // Confirm 渲染 pair confirm.
 func Confirm(res *pairv1.ConfirmResponse) string {
 	var t Text
-	t.Line("已确认 %s: %s (写入 confirmed_hash, 清空假设)", res.DocId, strings.Join(res.Sections, ", "))
+	t.Line("已确认 %s：%s（已写入 confirmed_hash 并清空假设）", res.DocId, strings.Join(res.Sections, ", "))
 	t.Line("新 base: %s", res.Base)
-	t.Line("下一步: 继续修改该文档时使用 `--base %s`; 此后再改动这些区块会回到待核对", res.Base)
+	t.Line("下一步：继续修改该文档时携带 `--base %s`；后续改动这些区块将重新变为待核对", res.Base)
 	return t.String()
 }
 
@@ -261,10 +264,10 @@ func Request(r *pairv1.Interaction) string {
 	switch r.State {
 	case pairv1.InteractionState_INTERACTION_STATE_PENDING:
 		t.Line("请求 %s「%s」仍在等待开发者回应", r.Id, r.Title)
-		t.Line("下一步: 执行 `pair wait %s` 继续等待; 开发者执行 `pair serve --open` 在工作台回应", r.Id)
+		t.Line("下一步：执行 `pair wait %s` 继续等待；开发者可执行 `pair serve --open` 在工作台回应", r.Id)
 	case pairv1.InteractionState_INTERACTION_STATE_CANCELLED:
-		t.Line("请求 %s「%s」已取消, 未得到开发者回应", r.Id, r.Title)
-		t.Line("下一步: 如实告知开发者该请求未得到回应, 不要自行假定结论")
+		t.Line("请求 %s「%s」已取消，未收到开发者回应", r.Id, r.Title)
+		t.Line("下一步：如实告知开发者该请求未收到回应，不要自行假定结论")
 	default:
 		if r.Kind == pairv1.InteractionKind_INTERACTION_KIND_REVIEW {
 			review(&t, r)
@@ -280,20 +283,20 @@ func ask(t *Text, r *pairv1.Interaction) {
 	t.Line("请求 %s「%s」", r.Id, r.Title)
 	def := card.GetDefaultOption()
 	if i := slices.IndexFunc(card.GetOptions(), func(o *pairv1.BlockItem) bool { return o.Id == def }); i >= 0 {
-		def += " (" + card.Options[i].Title + ")"
+		def += "（" + card.Options[i].Title + "）"
 	}
 	switch {
 	case r.State == pairv1.InteractionState_INTERACTION_STATE_SKIPPED && card.GetDefaultOption() != "":
-		t.Line("开发者选择按默认方案 %s", def)
+		t.Line("开发者选择使用默认方案 %s", def)
 	case r.State == pairv1.InteractionState_INTERACTION_STATE_SKIPPED:
 		t.Line("开发者暂不决定")
 	case a.GetPick() != "":
-		t.Line("开发者选择方案 %s (%s)", a.Pick, a.PickTitle)
+		t.Line("开发者选择方案 %s（%s）", a.Pick, a.PickTitle)
 		if a.Note != "" {
-			t.Line("备注: %s", a.Note)
+			t.Line("备注：%s", a.Note)
 		}
 	default:
-		t.Line("开发者回复: %s", a.GetReply())
+		t.Line("开发者回复：%s", a.GetReply())
 	}
 	if card.GetDefaultOption() != "" {
 		t.Line("default_option: %s", def)
@@ -303,32 +306,32 @@ func ask(t *Text, r *pairv1.Interaction) {
 	}
 	switch {
 	case r.State != pairv1.InteractionState_INTERACTION_STATE_SKIPPED:
-		t.Line("下一步: 按开发者的结论继续执行; 结论涉及文档时用 `pair update` 同步受影响的区块")
+		t.Line("下一步：按开发者结论继续执行；若涉及文档变更，使用 `pair update` 同步受影响的区块")
 	case card.GetDefaultOption() != "":
-		t.Line("下一步: 按默认方案 %s 继续执行", card.DefaultOption)
+		t.Line("下一步：按默认方案 %s 继续执行", card.DefaultOption)
 	default:
-		t.Line("下一步: 不就此取舍做选择, 继续执行与它无关的工作")
+		t.Line("下一步：暂不就此取舍做决定，继续推进其余无关工作")
 	}
 }
 
-var outcomeNames = map[string]string{"noted": "附意见", "edited": "开发者已编辑", "confirmed": "开发者已确认", "untouched": "未改动"}
+var outcomeNames = map[string]string{"noted": "已附意见", "edited": "开发者已编辑", "confirmed": "开发者已确认", "untouched": "未改动"}
 
 func review(t *Text, r *pairv1.Interaction) {
 	a := r.GetAnswer()
-	t.Line("请求 %s「%s」: 开发者已过目", r.Id, r.Title)
+	t.Line("请求 %s「%s」：开发者已完成审阅", r.Id, r.Title)
 	if a.GetComment() != "" {
-		t.Line("总体意见: %s", a.Comment)
+		t.Line("总体意见：%s", a.Comment)
 	}
 	noted := false
 	for _, o := range a.GetSections() {
-		line := o.Target + ": " + outcomeNames[o.Outcome]
+		line := o.Target + "：" + outcomeNames[o.Outcome]
 		if o.Note != "" {
-			line += ", 意见: " + o.Note
+			line += "，意见：" + o.Note
 			noted = true
 		}
 		t.Line("- %s", line)
 		if o.Diff != "" {
-			t.Line("  相对过目起点的改动:")
+			t.Line("  相对审阅起点的改动：")
 			for l := range strings.Lines(o.Diff) {
 				t.WriteString("    " + l)
 			}
@@ -345,9 +348,9 @@ func review(t *Text, r *pairv1.Interaction) {
 		t.Line("最新 base: %s", strings.Join(bases, ", "))
 	}
 	if noted || a.GetComment() != "" {
-		t.Line("下一步: 按意见修改, 以上面的最新 base 执行 `pair update <doc#sec> --base <hash> <<'EOF'`; 开发者编辑过的内容已是最新, 不要改回")
+		t.Line("下一步：按意见修改，使用上述最新 base 执行 `pair update <doc#sec> --base <hash> <<'EOF'`；开发者编辑过的内容已是最新，不要改回")
 	} else {
-		t.Line("下一步: 开发者没有意见, 继续执行; 开发者编辑过的内容已是最新, 不要改回")
+		t.Line("下一步：开发者无修改意见，继续执行；开发者编辑过的内容已是最新，不要改回")
 	}
 }
 
@@ -364,22 +367,22 @@ func Check(diags []*pairv1.Diagnostic, diff bool, changed int, rerun string) str
 		}
 	}
 	if errs > 0 {
-		t.Line("检查未通过: %s", counts(count{"错误", errs}, count{"警告", warns}))
-		t.Line("下一步: 按各条「修复操作」处理后重新执行 `%s`", rerun)
+		t.Line("检查未通过：%s", counts(count{"错误", errs}, count{"警告", warns}))
+		t.Line("下一步：按各条「修复操作」处理后，重新执行 `%s`", rerun)
 		return t.String()
 	}
 	if warns > 0 {
-		t.Line("检查通过, 警告 %d", warns)
+		t.Line("检查通过，警告 %d", warns)
 	} else {
 		t.Line("检查通过")
 	}
 	if diff {
-		t.Line("联动检查: 改动源码 %d 个, 命中 scope 的模块文档均已更新", changed)
+		t.Line("联动检查：改动源码 %d 个，命中 scope 的模块文档均已更新", changed)
 	}
 	if warns > 0 {
-		t.Line("下一步: 按各条「修复操作」处理警告, `pair check --strict` 会把警告视为错误")
+		t.Line("下一步：按各条「修复操作」处理警告；`pair check --strict` 会将警告视为错误")
 	} else {
-		t.Line("下一步: 无需处理")
+		t.Line("下一步：无需处理")
 	}
 	return t.String()
 }

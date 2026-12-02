@@ -29,7 +29,7 @@ func (a *app) serveCmd() *cobra.Command {
 	var open, stop bool
 	cmd := &cobra.Command{
 		Use:   "serve [--open] [--stop]",
-		Short: "启动或连接当前工作树的常驻进程并输出界面地址",
+		Short: "启动或连接当前工作树的常驻进程并输出工作台地址",
 		Args:  cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			ctx, out := cmd.Context(), cmd.OutOrStdout()
@@ -45,11 +45,11 @@ func (a *app) serveCmd() *cobra.Command {
 				if a.json {
 					return writeObject(out, "stopped", stopped)
 				}
-				msg := "常驻进程未在运行"
+				msg := "常驻进程未运行"
 				if stopped {
 					msg = "已停止常驻进程"
 				}
-				_, err = fmt.Fprintf(out, "%s\n下一步: 无需处理, 下次执行经常驻进程的 pair 命令时会自动拉起\n", msg)
+				_, err = fmt.Fprintf(out, "%s\n下一步：无需处理，下次执行依赖常驻进程的 pair 命令时将自动拉起\n", msg)
 				return err
 			}
 			c, err := client.Dial(ctx, dir)
@@ -65,9 +65,9 @@ func (a *app) serveCmd() *cobra.Command {
 				return err
 			}
 			var t output.Text
-			t.Line("常驻进程运行中: pid %d, 版本 %s, 工作树 %s (分支 %s)", ping.Pid, ping.Version, ping.Root, ping.Branch)
-			t.Line("界面地址: %s", url)
-			t.Line("下一步: 在浏览器中打开该地址; 地址带一次性令牌, 首次打开后作废, 需要新地址时重新执行 `pair serve`")
+			t.Line("常驻进程运行中：PID %d，版本 %s，工作树 %s（分支 %s）", ping.Pid, ping.Version, ping.Root, ping.Branch)
+			t.Line("工作台地址：%s", url)
+			t.Line("下一步：在浏览器中打开该地址；地址包含一次性访问令牌，首次打开后即作废，如需新地址请重新执行 `pair serve`")
 			if a.json {
 				err = writeObject(out, "daemon", ping, "url", url)
 			} else {
@@ -77,12 +77,12 @@ func (a *app) serveCmd() *cobra.Command {
 				return err
 			}
 			if err := browser.OpenURL(url); err != nil {
-				return fmt.Errorf("打开浏览器失败: %w; 请手动打开上面的地址", err)
+				return fmt.Errorf("无法打开浏览器：%w；请手动打开上方地址", err)
 			}
 			return nil
 		},
 	}
-	cmd.Flags().BoolVar(&open, "open", false, "用系统浏览器打开界面")
+	cmd.Flags().BoolVar(&open, "open", false, "在系统默认浏览器中打开工作台")
 	cmd.Flags().BoolVar(&stop, "stop", false, "停止当前工作树的常驻进程")
 	cmd.MarkFlagsMutuallyExclusive("open", "stop")
 	return cmd
@@ -107,7 +107,7 @@ var listKinds = map[string]pairv1.DocKind{
 func (a *app) listCmd() *cobra.Command {
 	return &cobra.Command{
 		Use:       "list [modules|flows]",
-		Short:     "列出模块与流程",
+		Short:     "列出模块与流程文档",
 		ValidArgs: []string{"modules", "flows"},
 		Args:      cobra.MatchAll(cobra.MaximumNArgs(1), cobra.OnlyValidArgs),
 		RunE: func(cmd *cobra.Command, args []string) error {
@@ -125,7 +125,7 @@ func (a *app) listCmd() *cobra.Command {
 func (a *app) showCmd() *cobra.Command {
 	return &cobra.Command{
 		Use:   "show <id[#sec]>",
-		Short: "查看文档或区块原文, 附区块状态标注与整文件 base 哈希",
+		Short: "查看文档或区块原文、状态标注与整文件基准哈希",
 		Args:  cobra.ExactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			return rpc(a, cmd, svc.Show, &pairv1.ShowRequest{Target: args[0]}, output.Show)
@@ -159,14 +159,14 @@ func (a *app) updateCmd() *cobra.Command {
 	)
 	cmd := &cobra.Command{
 		Use:   "update <id[#sec]> [--file <doc.md>] [--base <hash>] [--kind module|flow] [--baseline]",
-		Short: "三路合并更新文档 (无 --file 时读取 stdin)",
-		Long: "update <id> 的输入是含 Frontmatter 的完整文档; update <id#sec> 的输入是该区块,\n" +
-			"首行为 `## 标题 <!-- #sec -->` 时整体替换区块, 否则保留原标题只替换正文, 可以以只含 assumptions 的 Frontmatter 开头整体设置假设列表.\n" +
-			"更新已存在的文档须带 `pair show` 输出的 --base. --baseline 把本次新增的区块以已确认状态入库, 用于首次从已有代码抽出文档.",
+		Short: "三路合并更新文档或区块（未指定 --file 时从 stdin 读取）",
+		Long: "update <id> 接受含 Frontmatter 的完整文档；update <id#sec> 接受单个区块。\n" +
+			"区块输入首行为 `## 标题 <!-- #sec -->` 时整体替换区块，否则保留原标题仅替换正文；以仅含 assumptions 的 Frontmatter 开头可整体设置假设列表。\n" +
+			"更新已有文档必须携带 `pair show` 输出的 --base。使用 --baseline 可将本次新增区块以已确认状态入库，适用于首次从已有代码抽取文档。",
 		Args: cobra.ExactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			if kind != "module" && kind != "flow" {
-				return usagef("--kind 只能是 module 或 flow")
+				return usagef("--kind 仅支持 module 或 flow")
 			}
 			content, err := readInput(cmd, file)
 			if err != nil {
@@ -178,16 +178,16 @@ func (a *app) updateCmd() *cobra.Command {
 	}
 	f := cmd.Flags()
 	f.StringVarP(&file, "file", "f", "", "输入文件路径")
-	f.StringVar(&base, "base", "", "pair show 输出的整文件 base `hash`")
-	f.StringVar(&kind, "kind", "module", "新建文档的类型: module 或 flow")
-	f.BoolVar(&baseline, "baseline", false, "本次新增的区块以已确认状态入库")
+	f.StringVar(&base, "base", "", "pair show 输出的整文件基准哈希 `hash`")
+	f.StringVar(&kind, "kind", "module", "新建文档类型：module 或 flow")
+	f.BoolVar(&baseline, "baseline", false, "将本次新增区块以已确认状态入库")
 	return cmd
 }
 
 func (a *app) confirmCmd() *cobra.Command {
 	return &cobra.Command{
 		Use:   "confirm <id[#sec]>",
-		Short: "确认区块: 写入 confirmed_hash 并清空假设, 省略 #sec 时确认全部区块",
+		Short: "确认区块：写入 confirmed_hash 并清空假设（省略 #sec 时确认全部区块）",
 		Args:  cobra.ExactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			return rpc(a, cmd, svc.Confirm, &pairv1.ConfirmRequest{Target: args[0]}, output.Confirm)
@@ -209,9 +209,9 @@ func (a *app) askCmd() *cobra.Command {
 	)
 	cmd := &cobra.Command{
 		Use:   "ask [--file <card.md>] [--timeout <s>]",
-		Short: "提交决策卡片并等待开发者拍板 (无 --file 时读取 stdin)",
-		Long: "输入是带 Frontmatter 的 Markdown: Frontmatter 含 title, 可选 targets (不带 @ 的 module#sec 列表) 与 default_option;\n" +
-			"正文必须含 pw:compare 方案对比容器. 等待超过 --timeout 时返回续等命令 `pair wait <request-id>`, 请求保持等待.",
+		Short: "提交决策卡片并等待开发者决策（未指定 --file 时从 stdin 读取）",
+		Long: "输入为带 Frontmatter 的 Markdown：Frontmatter 包含 title，可选 targets（不带 @ 的 module#sec 列表）与 default_option；\n" +
+			"正文必须包含 pw:compare 方案对比容器。等待超过 --timeout 时返回续等命令 `pair wait <request-id>`，请求保持等待状态。",
 		Args: cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			in, err := readInput(cmd, file)
@@ -220,7 +220,7 @@ func (a *app) askCmd() *cobra.Command {
 			}
 			text, end, err := doc.SplitFront([]byte(in))
 			if err != nil {
-				return usagef("%v\n修复操作: 以 `---` 行开始与结束 Frontmatter", err)
+				return usagef("%v\n修复操作：使用 `---` 行开始与结束 Frontmatter", err)
 			}
 			var fm askCard
 			if end > 0 {
@@ -229,7 +229,7 @@ func (a *app) askCmd() *cobra.Command {
 					err = f.Node.Decode(&fm)
 				}
 				if err != nil {
-					return usagef("决策卡片的 Frontmatter 无法解析: %v\n修复操作: Frontmatter 只写 title、targets 与 default_option", err)
+					return usagef("无法解析决策卡片的 Frontmatter：%v\n修复操作：Frontmatter 仅可包含 title、targets 与 default_option", err)
 				}
 			}
 			c, err := dial(cmd)
@@ -244,8 +244,8 @@ func (a *app) askCmd() *cobra.Command {
 			return a.wait(cmd, c, res.Request.Id, timeout)
 		},
 	}
-	cmd.Flags().StringVarP(&file, "file", "f", "", "决策卡片路径")
-	cmd.Flags().Int32Var(&timeout, "timeout", 0, "单次等待秒数, 默认取 config.toml 的 ask_wait_timeout_secs")
+	cmd.Flags().StringVarP(&file, "file", "f", "", "决策卡片文件路径")
+	cmd.Flags().Int32Var(&timeout, "timeout", 0, "单次等待秒数（默认读取 config.toml 中的 ask_wait_timeout_secs）")
 	return cmd
 }
 
@@ -256,7 +256,7 @@ func (a *app) reviewCmd() *cobra.Command {
 	)
 	cmd := &cobra.Command{
 		Use:   "review <id[#sec]>... [--title <t>] [--message <m>] [--timeout <s>]",
-		Short: "请开发者过目文档并等待回应, 带回意见与开发者的改动",
+		Short: "发起文档审阅并等待开发者回应，返回意见与修改差异",
 		Args:  cobra.MinimumNArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			c, err := dial(cmd)
@@ -270,9 +270,9 @@ func (a *app) reviewCmd() *cobra.Command {
 			return a.wait(cmd, c, res.Request.Id, timeout)
 		},
 	}
-	cmd.Flags().StringVar(&title, "title", "", "请求标题, 默认按目标生成")
-	cmd.Flags().StringVar(&message, "message", "", "给开发者的说明")
-	cmd.Flags().Int32Var(&timeout, "timeout", 0, "单次等待秒数, 默认取 config.toml 的 ask_wait_timeout_secs")
+	cmd.Flags().StringVar(&title, "title", "", "请求标题（默认按目标自动生成）")
+	cmd.Flags().StringVar(&message, "message", "", "附带给开发者的审阅说明")
+	cmd.Flags().Int32Var(&timeout, "timeout", 0, "单次等待秒数（默认读取 config.toml 中的 ask_wait_timeout_secs）")
 	return cmd
 }
 
@@ -290,7 +290,7 @@ func (a *app) waitCmd() *cobra.Command {
 			return a.wait(cmd, c, args[0], timeout)
 		},
 	}
-	cmd.Flags().Int32Var(&timeout, "timeout", 0, "单次等待秒数, 默认取 config.toml 的 ask_wait_timeout_secs")
+	cmd.Flags().Int32Var(&timeout, "timeout", 0, "单次等待秒数（默认读取 config.toml 中的 ask_wait_timeout_secs）")
 	return cmd
 }
 
@@ -323,7 +323,7 @@ func (a *app) sessionRef() *pairv1.SessionRef {
 func (a *app) mcpCmd() *cobra.Command {
 	return &cobra.Command{
 		Use:   "mcp",
-		Short: "运行 stdio MCP Server, 供宿主启动",
+		Short: "启动 stdio MCP 服务（供宿主调用）",
 		Args:  cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			return mcp.Serve(cmd.Context(), daemon.Version)
@@ -338,9 +338,9 @@ func (a *app) watchCmd() *cobra.Command {
 	)
 	cmd := &cobra.Command{
 		Use:   "watch --jsonl [--since <seq>]",
-		Short: "持续输出文档、分支与请求变更的事件流, 每行一个 JSON 事件",
-		Long: "持续输出事件, 断线时凭最后的序号自动重连补发. 默认只输出此后的新事件,\n" +
-			"订阅方记录最后处理的 seq 并在重启时用 --since 传入以补发错过的事件.",
+		Short: "持续输出文档、分支与请求变更的事件流（每行一个 JSON 事件）",
+		Long: "持续输出事件流，断线时凭最后收到的序号自动重连并补发。\n" +
+			"默认仅输出此后的新事件；订阅方可记录最后处理的 seq，并在重启时通过 --since 补发错过的事件。",
 		Args: cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			c, err := dial(cmd)
@@ -363,7 +363,7 @@ func (a *app) watchCmd() *cobra.Command {
 			return nil
 		},
 	}
-	cmd.Flags().BoolVar(&jsonl, "jsonl", false, "以 JSON Lines 输出")
+	cmd.Flags().BoolVar(&jsonl, "jsonl", false, "以 JSON Lines 格式输出")
 	cmd.Flags().Int64Var(&since, "since", 0, "从该序号之后开始输出")
 	_ = cmd.MarkFlagRequired("jsonl")
 	return cmd
@@ -372,7 +372,7 @@ func (a *app) watchCmd() *cobra.Command {
 func (a *app) hookCmd() *cobra.Command {
 	return &cobra.Command{
 		Use:   "hook " + hook.BeforeTool,
-		Short: "宿主 PreToolUse Hook: 拒绝编辑工具直接写入 .pair/, stdin 为宿主 JSON",
+		Short: "宿主 PreToolUse Hook：禁止编辑工具直接写入 .pair/（从 stdin 读取宿主 JSON）",
 		// 退出码 2 在宿主中表示阻塞, 拦截只经 JSON 输出表达; 参数一律在执行阶段自行校验, 失败只以 1 结束.
 		DisableFlagParsing: true,
 		RunE: func(cmd *cobra.Command, args []string) error {
@@ -388,7 +388,7 @@ func (a *app) hookCmd() *cobra.Command {
 // runHook 把宿主 JSON 交给工作树的常驻进程, 输出其回应. 不在已初始化的工作树中时静默放行.
 func runHook(cmd *cobra.Command, args []string) error {
 	if len(args) != 1 || args[0] != hook.BeforeTool {
-		return fmt.Errorf("需要恰好一个事件参数: %s", hook.BeforeTool)
+		return fmt.Errorf("需要恰好一个事件参数：%s", hook.BeforeTool)
 	}
 	payload, err := io.ReadAll(cmd.InOrStdin())
 	if err != nil {

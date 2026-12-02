@@ -153,7 +153,7 @@ func TestUpdateWithoutBase(t *testing.T) {
 		t.Fatalf("err = %v", err)
 	}
 	msg := err.(*connect.Error).Message()
-	for _, want := range []string{"拒绝更新: 模块 `discover` 已存在", "`--base`", "\n修复操作: ", "`pair show discover`", "`pair update discover#tabs --base <hash> <<'EOF'`"} {
+	for _, want := range []string{"无法更新：模块 `discover` 已存在", "`--base`", "\n修复操作：", "`pair show discover`", "`pair update discover#tabs --base <hash> <<'EOF'`"} {
 		if !strings.Contains(msg, want) {
 			t.Errorf("错误信息缺少 %q:\n%s", want, msg)
 		}

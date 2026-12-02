@@ -14,14 +14,14 @@ pair check
 stdout '^检查通过$'
 cp in/stale.md .pair/modules/stale.md
 pair check
-stdout '^.pair/modules/stale.md:6: 警告 \[stale-meta\] Frontmatter sections 中的「gone」没有对应的区块$'
-stdout '^检查通过, 警告 1$'
-stdout '`pair check --strict` 会把警告视为错误'
+stdout '^.pair/modules/stale.md:6: 警告 \[stale-meta\] Frontmatter sections 中的「gone」没有对应区块$'
+stdout '^检查通过，警告 1$'
+stdout '`pair check --strict` 会将警告视为错误'
 
 ! pair check --strict
 stdout '^.pair/modules/stale.md:6: 错误 \[stale-meta\] '
-stdout '^检查未通过: 错误 1$'
-stdout '^下一步: 按各条「修复操作」处理后重新执行 `pair check --strict`$'
+stdout '^检查未通过：错误 1$'
+stdout '^下一步：按各条「修复操作」处理后，重新执行 `pair check --strict`$'
 rm .pair/modules/stale.md
 pair check --strict
 stdout '^检查通过$'
@@ -33,9 +33,9 @@ mkdir src/discover
 cp in/list.go src/discover/list.go
 exec git add src/discover/list.go
 ! pair check --diff
-stdout '^\.pair/modules/discover.md: 错误 \[doc-not-updated\] 模块「discover」scope 下的源码有改动, 但模块文档未更新: src/discover/list.go$'
-stdout '修复操作: 执行 `pair show discover` 核对规则, 用 `pair update discover#<sec> --base <hash>` 同步后与源码一起提交 \.pair/modules/discover\.md'
-stdout '^下一步: 按各条「修复操作」处理后重新执行 `pair check --diff`$'
+stdout '^\.pair/modules/discover.md: 错误 \[doc-not-updated\] 模块「discover」scope 下的源码已改动，但模块文档未更新：src/discover/list.go$'
+stdout '修复操作：执行 `pair show discover` 核对规则，使用 `pair update discover#<sec> --base <hash>` 同步文档后与源码一并提交 \.pair/modules/discover\.md'
+stdout '^下一步：按各条「修复操作」处理后，重新执行 `pair check --diff`$'
 exec git commit -q -m 'feat: list'
 # 区间模式: <base-ref>...HEAD 内漏改文档同样报错; 补上文档改动后通过.
 ! pair check --diff HEAD~1
@@ -44,7 +44,7 @@ cp in/discover-v2.md .pair/modules/discover.md
 exec git commit -q -am 'docs: discover'
 pair check --diff HEAD~2
 stdout '^检查通过$'
-stdout '^联动检查: 改动源码 1 个, 命中 scope 的模块文档均已更新$'
+stdout '^联动检查：改动源码 1 个，命中 scope 的模块文档均已更新$'
 ! pair check --diff nope
 stderr '无法比较 nope\.\.\.HEAD'
 
@@ -52,17 +52,17 @@ stderr '无法比较 nope\.\.\.HEAD'
 cp in/broken.md .pair/modules/broken.md
 cp in/badref.md .pair/flows/badref.md
 ! pair check
-stdout '\.pair/flows/badref.md:.* 错误 \[id-mismatch\] Frontmatter id「other」与文件名「badref.md」不一致'
-stdout '\.pair/flows/badref.md:.* 错误 \[unresolved-ref\] 引用 `@discover#nope` 无法解析: 「discover」中没有区块或顶层容器「nope」'
+stdout '\.pair/flows/badref.md:.* 错误 \[id-mismatch\] Frontmatter 中的 id「other」与文件名「badref.md」不一致'
+stdout '\.pair/flows/badref.md:.* 错误 \[unresolved-ref\] 引用 `@discover#nope` 无法解析：「discover」中未找到区块或顶层容器「nope」'
 stdout '^\.pair/modules/broken.md:7: 错误 \[missing-anchor\] 二级标题「没有锚点的标题」缺少锚点$'
-stdout '^  修复操作: 在标题行末尾补上锚点, 如 `## 没有锚点的标题 <!-- #<id> -->`'
-stdout '^\.pair/modules/broken.md:15: 错误 \[duplicate-id\] ID「dup」在文件内重复, 首次出现于第 11 行$'
+stdout '^  修复操作：在标题行末尾补充锚点，例如 `## 没有锚点的标题 <!-- #<id> -->`'
+stdout '^\.pair/modules/broken.md:15: 错误 \[duplicate-id\] ID「dup」在文件内重复，首次出现于第 11 行$'
 stdout '^\.pair/modules/broken.md:21: 错误 \[duplicate-item\] .*「opt-a」'
 stdout '^\.pair/modules/broken.md:[0-9]+: 错误 \[unclosed-container\] pw:scenarios 容器未闭合$'
-stdout '^  修复操作: 在所属区块结束前补上 `<!-- /pw:scenarios -->`$'
-stdout '^  修复操作: '
-stdout '^检查未通过: 错误 [0-9]+'
-stdout '^下一步: 按各条「修复操作」处理后重新执行 `pair check`$'
+stdout '^  修复操作：在所属区块结束前补充 `<!-- /pw:scenarios -->`$'
+stdout '^  修复操作：'
+stdout '^检查未通过：错误 [0-9]+'
+stdout '^下一步：按各条「修复操作」处理后，重新执行 `pair check`$'
 ! exists .git/pair/daemon.json
 
 # --json 输出结构化诊断.

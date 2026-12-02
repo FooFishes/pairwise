@@ -5,13 +5,13 @@ exec git init -q -b main
 pair init
 pair update discover --file in/discover.md
 pair confirm 'discover#stage'
-stdout '已确认 discover: stage'
+stdout '已确认 discover：stage'
 grep 'confirmed_hash: "[0-9a-f]{12}"' .pair/modules/discover.md
 grab BASE '新 base: ([0-9a-f]{12})' stdout
 
 # 整文档输入伪造 confirmed_hash, 并删去假设 shared-sort.
 pair update discover --base $BASE --file in/forged.md
-stdout '^已更新 discover '
+stdout '^已更新 discover（'
 grab BASE '新 base: ([0-9a-f]{12})' stdout
 cmp .pair/modules/discover.md want/after-forged.md
 
@@ -26,7 +26,7 @@ cmp .pair/modules/discover.md want/final.md
 # 区块输入的 Frontmatter 只能含 assumptions.
 stdin in/tabs-bad.md
 ! pair update 'discover#tabs' --base $BASE
-stderr '区块输入的 Frontmatter 只能包含 assumptions, 不能包含 confirmed_hash'
+stderr '区块输入的 Frontmatter 仅允许包含 assumptions，不能包含 confirmed_hash'
 
 -- .gitignore --
 .tmp/

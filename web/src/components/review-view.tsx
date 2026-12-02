@@ -37,6 +37,7 @@ export function ReviewView({ request: r }: { request: Interaction }) {
   const [notes, setNotes] = useState<Record<string, string>>({})
   const [comment, setComment] = useState("")
   const visible = spec.sections.filter((s) => !onlyPending || startedPending(s))
+  const hasFeedback = comment.trim() !== "" || Object.values(notes).some((n) => n.trim() !== "")
 
   const submit = () => {
     if (respond.isPending) return
@@ -91,7 +92,7 @@ export function ReviewView({ request: r }: { request: Interaction }) {
             <Textarea
               value={comment}
               rows={1}
-              placeholder="总体意见 (可选)"
+              placeholder="添加总体意见（可选）"
               className="max-h-40 bg-card shadow-card focus-visible:shadow-none"
               onChange={(e) => setComment(e.target.value)}
               onKeyDown={submitOnModEnter(submit)}
@@ -99,7 +100,7 @@ export function ReviewView({ request: r }: { request: Interaction }) {
             <div className="mt-2.5 flex items-center justify-end gap-2">
               <Kbd className="hidden sm:inline-flex">⌘↩</Kbd>
               <Button size="lg" disabled={respond.isPending} onClick={submit}>
-                通过 / 继续
+                {hasFeedback ? "提交意见" : "通过审阅"}
               </Button>
             </div>
           </Footer>
@@ -138,14 +139,14 @@ function Item({ snapshot, note, setNote }: { snapshot: ReviewSection; note: stri
             autoFocus
             value={note}
             rows={1}
-            placeholder="对该区块的意见"
+            placeholder="输入针对该区块的意见…"
             onChange={(e) => setNote(e.target.value)}
           />
         </motion.div>
       ) : (
         <Button variant="plain" size="sm" className="-mb-1.5 -ml-2.5 w-fit" onClick={() => setNoting(true)}>
           <MessageSquarePlusIcon />
-          附意见
+          添加意见
         </Button>
       )}
     </div>
@@ -184,7 +185,7 @@ function Outcomes({ outcomes, comment }: { outcomes: ReviewOutcome[]; comment: s
           <p className="px-4 py-3 text-[15px] whitespace-pre-wrap">{comment}</p>
         </Group>
       )}
-      <Group header="逐区块结论">
+      <Group header="区块结论">
         {outcomes.map((o) => (
           <Outcome key={o.target} outcome={o} />
         ))}
@@ -209,7 +210,7 @@ function Outcome({ outcome: o }: { outcome: ReviewOutcome }) {
             onClick={() => setOpen((v) => !v)}
             className="flex w-fit items-center gap-0.5 text-[13px] text-primary transition-opacity hover:opacity-75"
           >
-            改动
+            {open ? "收起改动" : "查看改动"}
             <ChevronRightIcon className={cn("size-3.5 transition-transform duration-200", open && "rotate-90")} strokeWidth={2.4} />
           </button>
           <AnimatePresence initial={false}>

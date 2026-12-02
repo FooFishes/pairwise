@@ -92,13 +92,13 @@ export function SectionEditor({ doc, section, onDone }: { doc: Doc; section: Sec
       { target, content, base },
       {
         onSuccess: () => {
-          toast.success("已保存, 区块已确认")
+          toast.success("已保存并确认")
           onDone()
         },
         onError: (err) =>
           setError(
             isConflict(err)
-              ? { conflict: true, message: "编辑期间该区块已被他人修改. 复制本次编辑后载入最新内容, 再合入改动." }
+              ? { conflict: true, message: "该区块在编辑期间已被修改。请先复制当前内容，载入最新版本后再合并改动。" }
               : { conflict: false, message: errorText(err).split("\n")[0] },
           ),
       },
@@ -111,7 +111,7 @@ export function SectionEditor({ doc, section, onDone }: { doc: Doc; section: Sec
     qc.setQueryData(keys.doc(doc.kind, doc.id), latest)
     const s = latest.sections.find((x) => x.id === section.id)
     if (!s) {
-      setError({ conflict: true, message: "该区块已被删除" })
+      setError({ conflict: true, message: "该区块已被删除，无法载入最新内容。" })
       return
     }
     setBase(latest.base)
@@ -177,7 +177,7 @@ export function SectionEditor({ doc, section, onDone }: { doc: Doc; section: Sec
                   value={a.text}
                   rows={1}
                   autoFocus={a.text === ""}
-                  placeholder="假设内容"
+                  placeholder="输入假设内容…"
                   className="min-h-9 flex-1 py-2 text-[14px] leading-5"
                   onChange={(e) => setDrafts((d) => d.map((x, j) => (j === i ? { ...x, text: e.target.value } : x)))}
                 />
@@ -207,7 +207,7 @@ export function SectionEditor({ doc, section, onDone }: { doc: Doc; section: Sec
             className="flex flex-col gap-1.5 rounded-xl bg-destructive/[0.08] p-3.5"
           >
             <p className="text-[14px] font-semibold text-destructive">
-              {error.conflict ? "与最新内容冲突" : "保存失败"}
+              {error.conflict ? "内容存在冲突" : "保存失败"}
             </p>
             <p className="text-[13px] text-foreground/80">{error.message}</p>
             {error.conflict && (
@@ -217,15 +217,15 @@ export function SectionEditor({ doc, section, onDone }: { doc: Doc; section: Sec
                   size="sm"
                   onClick={() => {
                     void navigator.clipboard.writeText(content)
-                    toast.success("已复制本次编辑")
+                    toast.success("已复制当前内容")
                   }}
                 >
                   <CopyIcon />
-                  复制本次编辑
+                  复制当前内容
                 </Button>
                 <Button variant="default" size="sm" onClick={() => void reload()}>
                   <RotateCcwIcon />
-                  载入最新内容
+                  载入最新版本
                 </Button>
               </div>
             )}

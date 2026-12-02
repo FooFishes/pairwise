@@ -21,7 +21,7 @@ import (
 func (w *Workspace) Hook(ctx context.Context, req *pairv1.HookRequest) (*pairv1.HookResponse, error) {
 	if req.Event != hook.BeforeTool {
 		return nil, connect.NewError(connect.CodeInvalidArgument,
-			fmt.Sprintf("未知的 Hook 事件 %q.\n修复操作: 改为 %s", req.Event, hook.BeforeTool))
+			fmt.Sprintf("未知的 Hook 事件 %q。\n修复操作：改为 %s", req.Event, hook.BeforeTool))
 	}
 	in, err := hook.Parse(req.Payload)
 	if err != nil {
@@ -41,20 +41,20 @@ func (w *Workspace) Hook(ctx context.Context, req *pairv1.HookRequest) (*pairv1.
 
 // pairEditReason 返回拒绝直接编辑 .pair/ 下文件的原因, 给出 MCP update 工具与等价的 pair 命令.
 func pairEditReason(ix *repo.Index, rel string) string {
-	msg := fmt.Sprintf("不要直接编辑 %s: .pair/ 由 Pairwise 读写, 以便三路合并并维护确认状态.\n修复操作: ", rel)
+	msg := fmt.Sprintf("禁止直接编辑 %s：.pair/ 目录由 Pairwise 统一管理，以支持三路合并并维护确认状态。\n修复操作：", rel)
 	dir, name := path.Split(strings.TrimPrefix(rel, repo.Dir+"/"))
 	id, md := strings.CutSuffix(name, ".md")
 	i := slices.IndexFunc(docKinds, func(k doc.Kind) bool { return k.Dir()+"/" == dir })
 	switch {
 	case !md || i < 0:
-		return msg + "该文件没有对应的写入工具, 请在回复中说明需要的改动, 由开发者修改"
+		return msg + "该文件没有对应的写入工具，请在回复中说明所需改动，由开发者修改"
 	case ix.Doc(id) == nil:
-		return msg + fmt.Sprintf("调用 MCP 工具 `update` (target=%s, kind=%s) 新建, 或执行 `pair update %[1]s --kind %[2]s <<'EOF'` (或 `--file <doc.md>`)", id, docKinds[i])
+		return msg + fmt.Sprintf("调用 MCP 工具 `update`（target=%s，kind=%s）新建，或执行 `pair update %[1]s --kind %[2]s <<'EOF'`（或 `--file <doc.md>`）", id, docKinds[i])
 	case ix.Doc(id).Doc == nil || merge.Mergeable(ix.Doc(id).Doc) != nil:
-		return msg + fmt.Sprintf("该文件无法按区块合并 (如含未解决的合并冲突), 先调用 MCP 工具 `show` (或执行 `pair show %s`) 查看当前内容与 base, "+
-			"再以修正后的完整文档 (含 Frontmatter) 调用 `update`, 或执行 `pair update %[1]s --base <hash> <<'EOF'` 覆盖", id)
+		return msg + fmt.Sprintf("该文件无法按区块合并（例如包含未解决的合并冲突）。先调用 MCP 工具 `show`（或执行 `pair show %s`）查看当前内容与 base，"+
+			"再提交修正后的完整文档（含 Frontmatter）调用 `update`，或执行 `pair update %[1]s --base <hash> <<'EOF'` 覆盖", id)
 	}
-	return msg + fmt.Sprintf("先调用 MCP 工具 `show` (或执行 `pair show %s`) 读取内容与 base, 再调用 `update` 提交单个区块 `%[1]s#<sec>` 或完整文档, "+
+	return msg + fmt.Sprintf("先调用 MCP 工具 `show`（或执行 `pair show %s`）读取内容与 base，再调用 `update` 提交单个区块 `%[1]s#<sec>` 或完整文档，"+
 		"或执行 `pair update %[1]s#<sec> --base <hash> <<'EOF'`", id)
 }
 

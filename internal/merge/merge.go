@@ -184,7 +184,7 @@ func parts(d *doc.Document) (version, error) {
 	}
 	add := func(k string, b []byte) error {
 		if _, dup := v.text[k]; dup {
-			return fmt.Errorf("区块 %s 在文档中重复出现, 无法按区块合并; 请先修正重复的锚点或标题", k)
+			return fmt.Errorf("区块 %s 在文档中重复出现，无法按区块合并；先修正重复的锚点或标题", k)
 		}
 		v.keys, v.text[k] = append(v.keys, k), &b
 		return nil

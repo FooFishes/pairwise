@@ -69,7 +69,7 @@ export function SectionView({
                     variant="ghost"
                     size="icon"
                     aria-pressed={showDiff}
-                    aria-label="查看差异"
+                    aria-label={showDiff ? "返回正文" : "对比确认原文"}
                     className="aria-pressed:bg-primary/12 aria-pressed:text-primary"
                     onClick={() => setShowDiff((v) => !v)}
                   >
@@ -149,7 +149,7 @@ function SectionDiff({ target, hash }: { target: string; hash: string }) {
   )
   if (q.isPending) return <Skeleton className="h-20 rounded-xl" />
   if (q.isError) return <p className="text-[13px] text-destructive">{errorText(q.error)}</p>
-  if (!parts) return <p className="text-[13px] text-muted-foreground">确认原文未入库</p>
+  if (!parts) return <p className="text-[13px] text-muted-foreground">{q.data?.reason || "未找到确认原文"}</p>
   return (
     <div className="trim rounded-xl bg-fill p-3.5 text-[14px] leading-6 break-words whitespace-pre-wrap">
       {parts.map((p, i) =>

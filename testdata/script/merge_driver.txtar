@@ -37,8 +37,8 @@ cp in/other.md .pair/modules/discover.md
 exec git commit -q -am other
 ! exec git merge --no-edit side
 stdout 'CONFLICT \(content\): Merge conflict in .pair/modules/discover.md'
-stderr 'pair merge-driver: 1 处冲突 \(section:stage\), 已写入冲突标记'
-stderr '修复操作: 执行 `pair show discover` 查看冲突, 合并两侧内容并删除冲突标记行后执行 `pair update discover --base <hash> <<''EOF''`'
+stderr 'pair merge-driver: 共 1 处冲突（section:stage），已写入冲突标记'
+stderr '修复操作：执行 `pair show discover` 查看冲突，合并两侧内容并删除冲突标记行后执行 `pair update discover --base <hash> <<''EOF''`'
 grep '^<<<<<<< ' .pair/modules/discover.md
 grep '^>>>>>>> ' .pair/modules/discover.md
 grep '^舞台正文 side\.$' .pair/modules/discover.md
@@ -46,16 +46,16 @@ grep '^舞台正文 other\.$' .pair/modules/discover.md
 
 # 冲突期间: scope 反查照常命中; show 说明冲突并给出整文档覆盖命令; 按区块更新与 check 都指向整文档覆盖.
 pair lookup src/discover/app.ts
-stdout '^- discover \(\.pair/modules/discover\.md\)$'
+stdout '^- discover（\.pair/modules/discover\.md）$'
 pair show discover
-stdout '该文件无法解析: 第 \d+ 行起有未解决的合并冲突'
-stdout '`pair update discover --base [0-9a-f]{12} <<''EOF''` \(或 `--file <doc.md>`\)'
+stdout '该文件无法解析：第 \d+ 行起存在未解决的合并冲突'
+stdout '`pair update discover --base [0-9a-f]{12} <<''EOF''`（或 `--file <doc.md>`）'
 grab BASE 'base: ([0-9a-f]{12})' stdout
 stdin in/stage.md
 ! pair update 'discover#stage' --base $BASE
 stderr '只能以完整文档覆盖'
 ! pair check
-stdout '\[parse-error\] 第 \d+ 行起有未解决的合并冲突'
+stdout '\[parse-error\] 第 \d+ 行起存在未解决的合并冲突'
 
 # 以完整文档覆盖解决冲突: 输入不带 sections, 确认状态沿用当前文件; 随后完成合并提交.
 stdin in/resolved.md
@@ -98,7 +98,7 @@ exec git commit -q -am m3
 exec git merge-base --all cross-m cross-s
 stdout -count=2 '^[0-9a-f]{40}$'
 ! exec git merge --no-edit cross-s
-stderr -count=1 'pair merge-driver: 无法按结构合并 \(合并基含未解决的合并冲突\)'
+stderr -count=1 'pair merge-driver: 无法按结构合并（合并基包含未解决的合并冲突）'
 ! stderr '处冲突'
 grep '^<<<<<<< ' .pair/modules/discover.md
 grep '^导语 side\.$' .pair/modules/discover.md
@@ -178,8 +178,8 @@ exec git checkout -q line-m
 cp in/x-m1.md .pair/modules/discover.md
 exec git commit -q -am line-m
 ! exec git merge --no-edit line-s
-stderr 'pair merge-driver: 无法按结构合并 \(theirs 无法解析: 第 \d+ 行起有未解决的合并冲突.*结果仍无法解析'
-stderr '修复操作: 执行 `pair show discover` 查看冲突'
+stderr 'pair merge-driver: 无法按结构合并（theirs 无法解析：第 \d+ 行起存在未解决的合并冲突.*结果仍无法解析'
+stderr '修复操作：执行 `pair show discover` 查看冲突'
 grep '^舞台正文 m\.$' .pair/modules/discover.md
 grep '^列表正文 s\.$' .pair/modules/discover.md
 ! pair check
@@ -197,9 +197,9 @@ exec git checkout -q clean-line-m
 cp in/z-m.md .pair/modules/discover.md
 exec git commit -q -am clm
 ! exec git merge --no-edit clean-line-s
-stderr '无法按结构合并 \(合并基含未解决的合并冲突\), 已按行合并, 结果中没有冲突标记'
-stderr '修复操作: 执行 `pair show discover` 核对合并结果'
-! stderr '修复操作: .*删除冲突标记行'
+stderr '无法按结构合并（合并基包含未解决的合并冲突），已回退按行合并，结果不含冲突标记'
+stderr '修复操作：执行 `pair show discover` 核对合并结果'
+! stderr '修复操作：.*删除冲突标记行'
 grep '^舞台正文 m\.$' .pair/modules/discover.md
 ! grep '^<<<<<<< ' .pair/modules/discover.md
 pair check
@@ -231,7 +231,7 @@ exec git config merge.conflictStyle zdiff3
 ! exec git merge --no-edit fm-s
 grep '^<<<<<<<<< ' .pair/modules/discover.md
 pair lookup src/discover/app.ts
-stdout '^- discover \(\.pair/modules/discover\.md\)$'
+stdout '^- discover（\.pair/modules/discover\.md）$'
 exec git merge --abort
 exec git config --unset merge.conflictStyle
 
@@ -274,7 +274,7 @@ exec git checkout -q order-only-m
 cp in/o-s1.md .pair/modules/discover.md
 exec git commit -q -am oom
 ! exec git merge --no-edit order-only-s
-stderr '两侧以不同方式调整了区块顺序, 已按 ours 的顺序写入, 文件中没有冲突标记 \(ours: stage, list, tabs; theirs: tabs, stage, list\)'
+stderr '两侧以不同方式调整了区块顺序，已按 ours 的顺序写入，文件不含冲突标记（ours：stage, list, tabs；theirs：tabs, stage, list）'
 ! stderr '删除冲突标记行'
 ! grep '^<<<<<<< ' .pair/modules/discover.md
 exec git merge --abort
@@ -290,8 +290,8 @@ exec git checkout -q fence-m
 cp in/fc-m.md .pair/modules/discover.md
 exec git commit -q -am fcm
 ! exec git merge --no-edit fence-s
-stderr '已按行合并, 1 处冲突的标记位于围栏代码块内'
-stderr '修复操作: 执行 `pair show discover` 查看冲突'
+stderr '已回退按行合并，有 1 处冲突标记位于围栏代码块内'
+stderr '修复操作：执行 `pair show discover` 查看冲突'
 exec git merge --abort
 
 # 交叉合并且合并基之间只有区块顺序冲突 (四个区块): 按行合并会把移动的区块复制一份再被外层删掉; 内层按 base 的顺序写出, 区块不丢.
@@ -335,7 +335,7 @@ exec git checkout -q yaml-m
 cp in/x-m1.md .pair/modules/discover.md
 exec git commit -q -am ym
 ! exec git merge --no-edit yaml-s
-stderr '已按行合并, 结果中没有冲突标记但仍无法解析'
+stderr '已回退按行合并，结果不含冲突标记但仍无法解析'
 ! stderr '删除冲突标记行'
 exec git merge --abort
 

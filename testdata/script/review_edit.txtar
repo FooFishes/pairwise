@@ -14,12 +14,12 @@ grab COOKIE 'Set-Cookie: ([^;]+);' stdout
 
 # 目标不存在时拒绝.
 ! pair review 'discover#nope'
-stderr '「discover」中没有区块「nope」'
+stderr '「discover」中未找到区块「nope」'
 
 pair review discover --message '核对发现页' --timeout 30 &review&
-poll '等待开发者回应的请求: 1' pair status
+poll '等待开发者回应的请求：1' pair status
 http -H 'Cookie: '$COOKIE -H 'Content-Type: application/json' POST $RPC/ListRequests '{}'
-stdout '"title":\s*"过目 discover"'
+stdout '"title":\s*"审阅 discover"'
 stdout '"message":\s*"核对发现页"'
 stdout '"target":\s*"discover#tabs"'
 
@@ -31,29 +31,29 @@ pair update 'discover#stage' --base $BASE
 http -H 'Cookie: '$COOKIE -H 'Content-Type: application/json' POST $RPC/Edit '{"target":"discover#tabs","base":"'$BASE'","content":"分类正文, 开发者改为按距离排序.\n"}'
 stdout '"docId":\s*"discover"'
 pair show 'discover#tabs'
-stdout '^- #tabs「分类栏」: 已确认$'
+stdout '^- #tabs「分类栏」：已确认$'
 stdout '开发者改为按距离排序'
 # 同一区块两侧都改: 编辑被拒绝, 不覆盖他人写入.
 ! http -H 'Cookie: '$COOKIE -H 'Content-Type: application/json' POST $RPC/Edit '{"target":"discover#stage","base":"'$BASE'","content":"开发者改的舞台.\n"}'
 stdout '冲突'
 pair confirm 'discover#list'
 
-# 通过 / 继续: 附总体意见与 stage 的意见.
+# 提交审阅回应: 附总体意见与 stage 的意见.
 http -H 'Cookie: '$COOKIE -H 'Content-Type: application/json' POST $RPC/Respond '{"id":"r-1","comment":"整体可以","sectionNotes":[{"target":"discover#stage","note":"舞台要写高度"}]}'
 wait review
-stdout '^请求 r-1「过目 discover」: 开发者已过目$'
-stdout '^总体意见: 整体可以$'
-stdout '^- discover#stage: 附意见, 意见: 舞台要写高度$'
+stdout '^请求 r-1「审阅 discover」：开发者已完成审阅$'
+stdout '^总体意见：整体可以$'
+stdout '^- discover#stage：已附意见，意见：舞台要写高度$'
 stdout '^    \+Agent 改的舞台\.$'
-stdout '^- discover#tabs: 开发者已编辑$'
+stdout '^- discover#tabs：开发者已编辑$'
 stdout '^    -分类正文\.$'
 stdout '^    \+分类正文, 开发者改为按距离排序\.$'
-stdout '^- discover#list: 开发者已确认$'
+stdout '^- discover#list：开发者已确认$'
 stdout '^最新 base: discover [0-9a-f]{12}$'
-stdout '^下一步: 按意见修改, 以上面的最新 base 执行 `pair update <doc#sec> --base <hash> <<''EOF''`'
+stdout '^下一步：按意见修改，使用上述最新 base 执行 `pair update <doc#sec> --base <hash> <<''EOF''`'
 grab NEW 'discover ([0-9a-f]{12})' stdout
 pair show discover
-stdout 'base: '$NEW' '
+stdout 'base: '$NEW'（'
 
 -- .gitignore --
 .tmp/

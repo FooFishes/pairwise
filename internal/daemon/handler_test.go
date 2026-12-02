@@ -234,7 +234,7 @@ func TestKeepErrorMessage(t *testing.T) {
 	_, unix := serve(t, &stubService{})
 	c := pairv1connect.NewPairServiceClient(connect.NewClient(connecthttp.NewTransport(unix, "http://pair")))
 	_, err := c.Status(context.Background(), &pairv1.StatusRequest{})
-	if connect.CodeOf(err) != connect.CodeInternal || !strings.Contains(err.Error(), "常驻进程内部错误: 磁盘已满") {
+	if connect.CodeOf(err) != connect.CodeInternal || !strings.Contains(err.Error(), "常驻进程内部错误：磁盘已满") {
 		t.Fatalf("err = %v", err)
 	}
 	if _, err := c.ListRequests(context.Background(), &pairv1.ListRequestsRequest{}); connect.CodeOf(err) != connect.CodeUnimplemented {

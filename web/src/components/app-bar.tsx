@@ -39,7 +39,7 @@ export function AppBar({ connected }: { connected: boolean }) {
           )}
         >
           <InboxIcon className="size-[17px]" />
-          等待
+          待回应
           <AnimatePresence initial={false} mode="popLayout">
             {pending.length > 0 && (
               <motion.span
@@ -74,9 +74,11 @@ function Disconnected() {
     >
       <div className="mx-auto flex w-full max-w-[44rem] items-center gap-2 px-4 pb-2.5">
         <span className="size-2 shrink-0 animate-pulse rounded-full bg-destructive" />
-        <span className="text-[13px] text-muted-foreground">连接已断开, 正在重连</span>
+        <span className="text-[13px] text-muted-foreground">连接已断开，正在重连…</span>
         <button
           type="button"
+          aria-label={copied ? "已复制命令" : "复制重新打开工作台的命令"}
+          title={copied ? "已复制" : "复制命令"}
           className="ml-auto inline-flex h-7 items-center gap-1.5 rounded-full bg-fill px-3 font-mono text-[12px] transition-colors hover:bg-muted"
           onClick={() => {
             void navigator.clipboard.writeText(cmd)
@@ -139,7 +141,7 @@ function DocSwitcher() {
               />
             </div>
             <Command.List className="hairline-t max-h-[min(24rem,56vh)] overflow-y-auto p-1.5">
-              <Command.Empty className="py-8 text-center text-[13px] text-muted-foreground">没有匹配的文档</Command.Empty>
+              <Command.Empty className="py-8 text-center text-[13px] text-muted-foreground">未找到匹配的文档</Command.Empty>
               {groups.map(([kind, label, Icon]) => {
                 const list = docs.filter((d) => d.kind === kind)
                 if (list.length === 0) return null
@@ -167,7 +169,7 @@ function DocSwitcher() {
                         </span>
                         {needsReview(d) && (
                           <span
-                            aria-label="有待核对内容"
+                            aria-label="包含待核对内容"
                             className="size-2 shrink-0 rounded-full bg-pending group-data-[selected=true]/item:bg-primary-foreground"
                           />
                         )}

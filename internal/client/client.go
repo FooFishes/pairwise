@@ -164,7 +164,7 @@ func (c *Client) unreachable() error {
 	if info, err := daemon.ReadInfo(c.stateDir); err == nil {
 		pid = strconv.Itoa(info.PID)
 	}
-	return fmt.Errorf("常驻进程持有 %s, 但无法经 %s 连接 (socket 文件可能已被清理).\n修复操作: 执行 `kill %s` 结束该进程后重试",
+	return fmt.Errorf("常驻进程持有 %s，但无法通过 %s 连接（Socket 文件可能已被清理）。\n修复操作：执行 `kill %s` 结束该进程后重试",
 		daemon.LockPath(c.stateDir), sock, pid)
 }
 
@@ -229,7 +229,7 @@ func (c *Client) spawn(ctx context.Context) error {
 		}
 	})
 	if !up {
-		return fmt.Errorf("常驻进程未能启动, %s 末尾:\n%s", logPath, logTail(logPath, fi.Size()))
+		return fmt.Errorf("常驻进程未能启动，%s 末尾日志：\n%s", logPath, logTail(logPath, fi.Size()))
 	}
 	return nil
 }
@@ -324,7 +324,7 @@ func (c *Client) stream(ctx context.Context, since *int64, out chan<- *pairv1.Ev
 	}
 	defer res.Body.Close()
 	if res.StatusCode != http.StatusOK {
-		return fmt.Errorf("订阅事件流失败: %s", res.Status)
+		return fmt.Errorf("订阅事件流失败：%s", res.Status)
 	}
 	sc := bufio.NewScanner(res.Body)
 	for sc.Scan() {
@@ -358,7 +358,7 @@ func (c *Client) UIURL(ctx context.Context) (string, error) {
 	}
 	defer res.Body.Close()
 	if res.StatusCode != http.StatusOK {
-		return "", fmt.Errorf("申请界面访问令牌失败: %s", res.Status)
+		return "", fmt.Errorf("申请工作台访问令牌失败：%s", res.Status)
 	}
 	var body struct {
 		URL string `json:"url"`

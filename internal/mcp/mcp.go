@@ -40,18 +40,18 @@ func Serve(ctx context.Context, version string) error {
 	srv := mcp.NewServer(&mcp.Implementation{Name: "pair", Version: version}, nil)
 	mcp.AddTool(srv, &mcp.Tool{Name: "status", Description: "查看文档概况、待核对计数与等待中的请求"}, s.status)
 	mcp.AddTool(srv, &mcp.Tool{Name: "list", Description: "列出模块与流程文档"}, s.list)
-	mcp.AddTool(srv, &mcp.Tool{Name: "show", Description: "查看文档或区块原文, 其后按区块标注状态 (已确认规则必须遵守), 附整文件 base"}, s.show)
+	mcp.AddTool(srv, &mcp.Tool{Name: "show", Description: "查看文档或区块原文，附各区块状态标注（已确认规则必须遵守）与整文件基准哈希"}, s.show)
 	mcp.AddTool(srv, &mcp.Tool{Name: "lookup", Description: "根据源码路径反查关联的模块文档"}, s.lookup)
-	mcp.AddTool(srv, &mcp.Tool{Name: "update", Description: "三路合并更新文档或单个区块; 更新已存在的文档须带 show 给出的 base"}, s.update)
-	mcp.AddTool(srv, &mcp.Tool{Name: "ask", Description: "提交决策卡片并阻塞到开发者拍板; body 必须含 pw:compare 方案对比容器"}, s.ask)
-	mcp.AddTool(srv, &mcp.Tool{Name: "review", Description: "请开发者过目文档区块并阻塞到回应, 带回意见与开发者的改动"}, s.review)
+	mcp.AddTool(srv, &mcp.Tool{Name: "update", Description: "三路合并更新文档或单个区块；更新已有文档必须携带 show 输出的 base"}, s.update)
+	mcp.AddTool(srv, &mcp.Tool{Name: "ask", Description: "提交决策卡片并阻塞等待开发者决策；body 必须包含 pw:compare 方案对比容器"}, s.ask)
+	mcp.AddTool(srv, &mcp.Tool{Name: "review", Description: "发起文档审阅并阻塞等待开发者回应，返回意见与修改差异"}, s.review)
 	return srv.Run(ctx, &mcp.StdioTransport{})
 }
 
 type none struct{}
 
 type listIn struct {
-	Kind string `json:"kind,omitempty" jsonschema:"module 或 flow, 省略时列出全部"`
+	Kind string `json:"kind,omitempty" jsonschema:"文档类型：module 或 flow（省略时列出全部）"`
 }
 
 type showIn struct {
@@ -59,28 +59,28 @@ type showIn struct {
 }
 
 type lookupIn struct {
-	Paths []string `json:"paths" jsonschema:"源码路径, 相对路径按工作树内的当前目录解析"`
+	Paths []string `json:"paths" jsonschema:"源码路径（相对路径按工作树当前目录解析）"`
 }
 
 type updateIn struct {
 	Target   string `json:"target" jsonschema:"文档 ID 或 module#sec"`
-	Content  string `json:"content" jsonschema:"target 为文档时是含 Frontmatter 的完整文档; 为区块时是该区块, 首行为 '## 标题 <!-- #sec -->' 时整体替换, 否则只替换正文"`
-	Base     string `json:"base,omitempty" jsonschema:"show 给出的整文件 base, 新建文档时省略"`
-	Kind     string `json:"kind,omitempty" jsonschema:"新建文档的类型: module (默认) 或 flow"`
-	Baseline bool   `json:"baseline,omitempty" jsonschema:"本次新增的区块以已确认状态入库, 用于首次从已有代码抽出文档"`
+	Content  string `json:"content" jsonschema:"target 为文档时传入含 Frontmatter 的完整文档；为区块时传入该区块，首行为 '## 标题 <!-- #sec -->' 时整体替换，否则仅替换正文"`
+	Base     string `json:"base,omitempty" jsonschema:"show 输出的整文件基准哈希（新建文档时省略）"`
+	Kind     string `json:"kind,omitempty" jsonschema:"新建文档类型：module（默认）或 flow"`
+	Baseline bool   `json:"baseline,omitempty" jsonschema:"将本次新增区块以已确认状态入库，适用于首次从已有代码抽取文档"`
 }
 
 type askIn struct {
 	Title         string   `json:"title" jsonschema:"决策标题"`
-	Body          string   `json:"body" jsonschema:"决策卡片正文 Markdown, 必须含 pw:compare 容器"`
-	Targets       []string `json:"targets,omitempty" jsonschema:"受影响的区块, 不带 @ 的 module#sec"`
-	DefaultOption string   `json:"default_option,omitempty" jsonschema:"开发者跳过时采用的方案 ID"`
+	Body          string   `json:"body" jsonschema:"决策卡片 Markdown 正文，必须包含 pw:compare 容器"`
+	Targets       []string `json:"targets,omitempty" jsonschema:"受影响的区块（不带 @ 的 module#sec）"`
+	DefaultOption string   `json:"default_option,omitempty" jsonschema:"开发者选择使用默认方案时采用的方案 ID"`
 }
 
 type reviewIn struct {
-	Targets []string `json:"targets" jsonschema:"请开发者过目的文档 ID 或 module#sec"`
-	Title   string   `json:"title,omitempty" jsonschema:"请求标题, 默认按目标生成"`
-	Message string   `json:"message,omitempty" jsonschema:"给开发者的说明"`
+	Targets []string `json:"targets" jsonschema:"待开发者审阅的文档 ID 或 module#sec"`
+	Title   string   `json:"title,omitempty" jsonschema:"请求标题（默认按目标自动生成）"`
+	Message string   `json:"message,omitempty" jsonschema:"附带给开发者的审阅说明"`
 }
 
 func (s *server) status(ctx context.Context, _ *mcp.CallToolRequest, _ none) (*mcp.CallToolResult, any, error) {
@@ -93,7 +93,7 @@ func (s *server) list(ctx context.Context, _ *mcp.CallToolRequest, in listIn) (*
 	kinds := map[string]pairv1.DocKind{"": 0, "module": pairv1.DocKind_DOC_KIND_MODULE, "flow": pairv1.DocKind_DOC_KIND_FLOW}
 	kind, ok := kinds[in.Kind]
 	if !ok {
-		return nil, nil, errors.New("kind 只能是 module 或 flow\n修复操作: 传 kind=module 或 kind=flow, 或省略 kind 列出全部")
+		return nil, nil, errors.New("kind 仅支持 module 或 flow\n修复操作：传入 kind=module 或 kind=flow，或省略 kind 以列出全部")
 	}
 	return call(ctx, s, func(c *client.Client) (*pairv1.ListDocsResponse, error) {
 		return c.ListDocs(ctx, &pairv1.ListDocsRequest{Kind: kind})
@@ -191,7 +191,7 @@ func progress(ctx context.Context, req *mcp.CallToolRequest) (stop func()) {
 			case <-tick.C:
 			}
 			// 通知失败只影响空闲计时, 等待本身不受影响.
-			_ = req.Session.NotifyProgress(ctx, &mcp.ProgressNotificationParams{ProgressToken: token, Progress: float64(n), Message: "等待开发者回应"})
+			_ = req.Session.NotifyProgress(ctx, &mcp.ProgressNotificationParams{ProgressToken: token, Progress: float64(n), Message: "正在等待开发者回应…"})
 		}
 	}()
 	return cancel
@@ -223,7 +223,7 @@ func toolErr(err error) error {
 	case !ok || ce.Message() == "":
 		return err
 	case ce.Code() == connect.CodeUnimplemented:
-		return fmt.Errorf("%s\n修复操作: pair mcp 与常驻进程版本不一致, 重启宿主会话以加载当前版本; 仍失败时执行 `pair serve --stop` 后重试", ce.Message())
+		return fmt.Errorf("%s\n修复操作：pair mcp 与常驻进程版本不一致，重启宿主会话以加载当前版本；若仍失败，先执行 `pair serve --stop` 再重试", ce.Message())
 	}
 	return errors.New(ce.Message())
 }

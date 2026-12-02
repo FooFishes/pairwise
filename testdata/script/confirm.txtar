@@ -5,22 +5,22 @@ exec git init -q -b main
 pair init
 pair update discover --file in/discover.md
 pair show 'discover#tabs'
-stdout '^- #tabs「分类栏」: 待核对: 不是硬规则, 与实测或新意图冲突时可推翻或发起 ask$'
-stdout '^  - 假设 shared-sort: 三个分类共用同一排序状态 \(待核对: 不是硬规则, 与实测或新意图冲突时可推翻或发起 ask\)$'
+stdout '^- #tabs「分类栏」：待核对（非强制规则，与实测结果或新需求冲突时可修订，必要时发起 ask 决策）$'
+stdout '^  - 假设 shared-sort：三个分类共用同一排序状态（待核对：非强制规则，与实测结果或新需求冲突时可修订，必要时发起 ask 决策）$'
 ! stdout '#stage'
 pair show discover
-stdout '^- #stage「舞台」: 待核对: '
-stdout '^- #tabs「分类栏」: 待核对: '
+stdout '^- #stage「舞台」：待核对（'
+stdout '^- #tabs「分类栏」：待核对（'
 pair list modules
-stdout 'discover 发现页 \(.pair/modules/discover.md\): 区块 2, 待核对 2, 假设 1$'
+stdout 'discover 发现页（.pair/modules/discover.md）：区块 2，待核对 2，假设 1$'
 
 pair confirm 'discover#tabs'
-stdout '^已确认 discover: tabs \(写入 confirmed_hash, 清空假设\)$'
-stdout '^下一步: 继续修改该文档时使用 `--base [0-9a-f]{12}`; 此后再改动这些区块会回到待核对$'
+stdout '^已确认 discover：tabs（已写入 confirmed_hash 并清空假设）$'
+stdout '^下一步：继续修改该文档时携带 `--base [0-9a-f]{12}`；后续改动这些区块将重新变为待核对$'
 grab BASE '新 base: ([0-9a-f]{12})' stdout
 cmp .pair/modules/discover.md want/confirmed.md
 pair show 'discover#tabs'
-stdout '^- #tabs「分类栏」: 已确认$'
+stdout '^- #tabs「分类栏」：已确认$'
 ! stdout '^  - 假设'
 
 # 小幅修改已确认区块: 保留 confirmed_hash, 回到待核对.
@@ -28,21 +28,21 @@ stdin in/tabs-typo.md
 pair update 'discover#tabs' --base $BASE
 grep 'confirmed_hash: "e593f3421de7"' .pair/modules/discover.md
 pair show 'discover#tabs'
-stdout '^- #tabs「分类栏」: 待核对: '
+stdout '^- #tabs「分类栏」：待核对（'
 pair status
-stdout '^- discover: 待核对区块 2$'
+stdout '^- discover：待核对区块 2$'
 
 # 省略 #sec 时确认全部区块.
 pair confirm discover
-stdout '^已确认 discover: stage, tabs '
+stdout '^已确认 discover：stage, tabs（'
 pair list modules
-stdout 'discover 发现页 \(.pair/modules/discover.md\): 区块 2$'
+stdout 'discover 发现页（.pair/modules/discover.md）：区块 2$'
 
 # 外部直接编辑 (不经 pair update): 改动区块为待核对, 异常的 Frontmatter 只提示不回写.
 cp in/external.md .pair/modules/discover.md
-poll '#stage「舞台」: 待核对' pair show 'discover#stage'
+poll '#stage「舞台」：待核对' pair show 'discover#stage'
 pair check
-stdout '警告 \[stale-meta\] Frontmatter sections 中的「ghost」没有对应的区块'
+stdout '警告 \[stale-meta\] Frontmatter sections 中的「ghost」没有对应区块'
 sleep 300ms
 cmp .pair/modules/discover.md in/external.md
 

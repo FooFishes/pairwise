@@ -60,8 +60,8 @@ export function splitTarget(target: string): [string, string] {
 
 export const kindLabels: Record<InteractionKind, string> = {
   [InteractionKind.UNSPECIFIED]: "",
-  [InteractionKind.ASK]: "拍板",
-  [InteractionKind.REVIEW]: "过目",
+  [InteractionKind.ASK]: "决策",
+  [InteractionKind.REVIEW]: "审阅",
 }
 
 /** stateLabel 是已结束请求的结论文案. */
@@ -72,15 +72,15 @@ export function stateLabel(r: Interaction): string {
     case InteractionState.CANCELLED:
       return "已取消"
     case InteractionState.SKIPPED:
-      return r.ask?.defaultOption ? "按默认继续" : "暂不决定"
+      return r.ask?.defaultOption ? "已采用默认方案" : "暂不决定"
   }
-  if (r.kind === InteractionKind.REVIEW) return "已通过"
+  if (r.kind === InteractionKind.REVIEW) return "已审阅"
   return r.answer?.pick ? "已选择" : "已回复"
 }
 
 export const outcomeLabels: Record<string, string> = {
   confirmed: "已确认",
   edited: "已编辑",
-  noted: "附意见",
+  noted: "已附意见",
   untouched: "未改动",
 }

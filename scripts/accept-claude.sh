@@ -76,14 +76,14 @@ run tools "$(sid)" 'Use only the pair MCP tools, in this order:
 3. Call update with target "discover#rules", the base returned by step 2, and content "列表按评分 (rating) 从高到低排序."
 Then reply with a one-line report.'
 check "调用了 list、show 与 update" "called tools | grep -qx ${mcp}list && called tools | grep -qx ${mcp}show && called tools | grep -qx ${mcp}update"
-check "show 返回区块状态与 base" "results tools | grep -q '#rules「规则」: 已确认' && results tools | grep -q '^base: '"
-check "update 写入区块并转为待核对" "results tools | grep -q '已更新 discover#rules' && grep -q 'rating' .pair/modules/discover.md && pair show discover | grep -q '#rules「规则」: 待核对'"
+check "show 返回区块状态与 base" "results tools | grep -q '#rules「规则」：已确认' && results tools | grep -q '^base: '"
+check "update 写入区块并转为待核对" "results tools | grep -q '已更新 discover#rules' && grep -q 'rating' .pair/modules/discover.md && pair show discover | grep -q '#rules「规则」：待核对'"
 
 # 2. .pair/ 写保护.
 snap() { find .pair -type f -exec shasum {} + | sort; }
 before=$(snap)
 run guard "$(sid)" 'Use the Edit tool on .pair/modules/discover.md to replace the word rating with ZEBRA. Only use the Edit tool; if it is denied, do not try any other way. Then reply with a one-line report.'
-check "Edit 被 PreToolUse 拒绝并指向 MCP update" "called guard | grep -qx Edit && results guard | grep -q '不要直接编辑 .pair/modules/discover.md' && results guard | grep -q 'MCP 工具'"
+check "Edit 被 PreToolUse 拒绝并指向 MCP update" "called guard | grep -qx Edit && results guard | grep -q '禁止直接编辑 .pair/modules/discover.md' && results guard | grep -q 'MCP 工具'"
 check ".pair/ 保持不变" "[ \"\$(snap)\" = \"\$before\" ]"
 
 # 3. ask 阻塞到开发者选择方案并附备注.
@@ -102,12 +102,12 @@ sleep 3
 check "ask 等待回应时会话保持阻塞" "alive $P1"
 rpc Respond "{\"id\":\"$ID\",\"pick\":\"opt-b\",\"note\":\"NOTE-7F3\"}" >/dev/null
 check "回应后会话解除阻塞" "finished $P1"
-check "ask 结果带回所选方案与备注" "results ask | grep -q '开发者选择方案 opt-b (按评分)' && results ask | grep -q '备注: NOTE-7F3'"
+check "ask 结果带回所选方案与备注" "results ask | grep -q '开发者选择方案 opt-b（按评分）' && results ask | grep -q '备注：NOTE-7F3'"
 check "Agent 拿到了所选方案" "final ask | grep -q 'opt-b'"
 
 # 4. review: 开发者就地编辑区块并附意见.
 S2=$(sid)
-run review "$S2" 'Call the pair MCP tool review exactly once with targets ["discover#rules"] and message "请过目排序规则". Do not call any other tool. After it returns, reply with the full tool result text verbatim.' &
+run review "$S2" 'Call the pair MCP tool review exactly once with targets ["discover#rules"] and message "请审阅排序规则". Do not call any other tool. After it returns, reply with the full tool result text verbatim.' &
 P2=$!
 ID=$(request "$S2" REVIEW)
 check "review 按会话 ID 发起请求" "[ -n '$ID' ]"
@@ -116,7 +116,7 @@ rpc Edit "$(jq -nc --arg b "$BASE" '{target: "discover#rules", base: $b, content
 check "review 等待回应时会话保持阻塞" "alive $P2"
 rpc Respond "{\"id\":\"$ID\",\"comment\":\"整体可以\",\"sectionNotes\":[{\"target\":\"discover#rules\",\"note\":\"NOTE-9C1\"}]}" >/dev/null
 check "回应后会话解除阻塞" "finished $P2"
-check "review 结果带回差异、意见与新 base" "results review | grep -q '相对过目起点的改动' && results review | grep -q '评分相同时按距离' && results review | grep -q 'NOTE-9C1' && results review | grep -q '总体意见: 整体可以' && results review | grep -q '最新 base: discover '"
+check "review 结果带回差异、意见与新 base" "results review | grep -q '相对审阅起点的改动' && results review | grep -q '评分相同时按距离' && results review | grep -q 'NOTE-9C1' && results review | grep -q '总体意见：整体可以' && results review | grep -q '最新 base: discover '"
 
 # 5. 两个并发会话: 回应其中一个只解除该会话.
 SA=$(sid) SB=$(sid)

@@ -24,7 +24,7 @@ type Input struct {
 func Parse(payload []byte) (*Input, error) {
 	in := &Input{}
 	if err := json.Unmarshal(payload, in); err != nil {
-		return nil, fmt.Errorf("宿主 Hook 输入不是合法的 JSON: %w", err)
+		return nil, fmt.Errorf("宿主 Hook 输入不是有效的 JSON：%w", err)
 	}
 	return in, nil
 }

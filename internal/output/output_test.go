@@ -27,32 +27,32 @@ func TestRender(t *testing.T) {
 					Assumptions: []*pairv1.Assumption{{Id: "sort", Text: "共用排序"}}}},
 			}}),
 			want: "## 列表 <!-- #list -->\n正文\n\n" +
-				"base: a84f21c09e12 (.pair/modules/discover.md 的整文件哈希)\n" +
-				"区块状态 (已确认规则必须遵守):\n" +
-				"- #list「列表」: " + PendingHint + "\n" +
-				"  - 假设 sort: 共用排序 (" + PendingHint + ")\n" +
-				"下一步: 修改该区块后执行 `pair update discover#list --base a84f21c09e12 <<'EOF'` 提交; 输入首行为 `## 标题 <!-- #list -->` 时整体替换区块, " +
-				"否则保留原标题只替换正文; 以只含 `assumptions:` 的 Frontmatter 开头可整体设置该区块的假设列表\n",
+				"base: a84f21c09e12（.pair/modules/discover.md 的整文件基准哈希）\n" +
+				"区块状态（已确认规则必须遵守）：\n" +
+				"- #list「列表」：待核对（" + pendingNote + "）\n" +
+				"  - 假设 sort：共用排序（" + PendingHint + "）\n" +
+				"下一步：修改后执行 `pair update discover#list --base a84f21c09e12 <<'EOF'` 提交；输入首行为 `## 标题 <!-- #list -->` 时整体替换区块，" +
+				"否则保留原标题仅替换正文；以仅含 `assumptions:` 的 Frontmatter 开头可整体设置该区块的假设列表\n",
 		},
 		{
 			name: "ask 选方案",
 			got:  ask(pairv1.InteractionState_INTERACTION_STATE_ANSWERED, card, &pairv1.Answer{Pick: "opt-b", PickTitle: "保留", Note: "先保留"}),
-			want: "请求 r-1「歇业门店」\n开发者选择方案 opt-b (保留)\n备注: 先保留\ndefault_option: opt-a (剔除)\ntargets: discover#list\n" +
-				"下一步: 按开发者的结论继续执行; 结论涉及文档时用 `pair update` 同步受影响的区块\n",
+			want: "请求 r-1「歇业门店」\n开发者选择方案 opt-b（保留）\n备注：先保留\ndefault_option: opt-a（剔除）\ntargets: discover#list\n" +
+				"下一步：按开发者结论继续执行；若涉及文档变更，使用 `pair update` 同步受影响的区块\n",
 		},
 		{
 			name: "ask 没有默认方案时跳过即暂不决定",
 			got:  ask(pairv1.InteractionState_INTERACTION_STATE_SKIPPED, &pairv1.AskCard{}, &pairv1.Answer{}),
-			want: "请求 r-1「歇业门店」\n开发者暂不决定\n下一步: 不就此取舍做选择, 继续执行与它无关的工作\n",
+			want: "请求 r-1「歇业门店」\n开发者暂不决定\n下一步：暂不就此取舍做决定，继续推进其余无关工作\n",
 		},
 		{
 			name: "仍在等待时给出续等命令",
 			got:  ask(pairv1.InteractionState_INTERACTION_STATE_PENDING, card, nil),
-			want: "请求 r-1「歇业门店」仍在等待开发者回应\n下一步: 执行 `pair wait r-1` 继续等待; 开发者执行 `pair serve --open` 在工作台回应\n",
+			want: "请求 r-1「歇业门店」仍在等待开发者回应\n下一步：执行 `pair wait r-1` 继续等待；开发者可执行 `pair serve --open` 在工作台回应\n",
 		},
 		{
 			name: "review 带回判定、意见、差异与最新 base",
-			got: Request(&pairv1.Interaction{Id: "r-2", Title: "过目 discover", Kind: pairv1.InteractionKind_INTERACTION_KIND_REVIEW,
+			got: Request(&pairv1.Interaction{Id: "r-2", Title: "审阅 discover", Kind: pairv1.InteractionKind_INTERACTION_KIND_REVIEW,
 				State: pairv1.InteractionState_INTERACTION_STATE_ANSWERED, Answer: &pairv1.Answer{
 					Sections: []*pairv1.ReviewOutcome{
 						{Target: "discover#stage", Outcome: "noted", Note: "写高度"},
@@ -60,9 +60,9 @@ func TestRender(t *testing.T) {
 					},
 					Bases: []*pairv1.DocBase{{DocId: "discover", Base: "b1"}},
 				}}),
-			want: "请求 r-2「过目 discover」: 开发者已过目\n- discover#stage: 附意见, 意见: 写高度\n- discover#tabs: 开发者已编辑\n" +
-				"  相对过目起点的改动:\n    -旧\n    +新\n最新 base: discover b1\n" +
-				"下一步: 按意见修改, 以上面的最新 base 执行 `pair update <doc#sec> --base <hash> <<'EOF'`; 开发者编辑过的内容已是最新, 不要改回\n",
+			want: "请求 r-2「审阅 discover」：开发者已完成审阅\n- discover#stage：已附意见，意见：写高度\n- discover#tabs：开发者已编辑\n" +
+				"  相对审阅起点的改动：\n    -旧\n    +新\n最新 base: discover b1\n" +
+				"下一步：按意见修改，使用上述最新 base 执行 `pair update <doc#sec> --base <hash> <<'EOF'`；开发者编辑过的内容已是最新，不要改回\n",
 		},
 	}
 	for _, tt := range tests {
@@ -72,7 +72,7 @@ func TestRender(t *testing.T) {
 			}
 		})
 	}
-	if got := Request(&pairv1.Interaction{Id: "r-3", State: pairv1.InteractionState_INTERACTION_STATE_CANCELLED}); !strings.Contains(got, "未得到开发者回应") {
+	if got := Request(&pairv1.Interaction{Id: "r-3", State: pairv1.InteractionState_INTERACTION_STATE_CANCELLED}); !strings.Contains(got, "未收到开发者回应") {
 		t.Errorf("取消 = %s", got)
 	}
 }

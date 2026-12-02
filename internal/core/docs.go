@@ -24,11 +24,11 @@ const historyLimit = 200
 func parseTarget(s string) (doc.Target, error) {
 	t, err := doc.ParseTarget(s)
 	if err == nil && t.Item != "" {
-		err = fmt.Errorf("定位路径 %q 指向容器子项, 此处只接受 doc 或 doc#sec", s)
+		err = fmt.Errorf("目标路径 %q 指向容器子项，此处仅支持 doc 或 doc#sec", s)
 	}
 	if err != nil {
 		return t, connect.NewError(connect.CodeInvalidArgument, err.Error()+
-			".\n修复操作: 执行 `pair list` 查看文档 ID, 再执行 `pair show <doc>` 查看其 ## 区块 ID, 以 `<doc>#<sec>` 形式重试")
+			"。\n修复操作：执行 `pair list` 查看文档 ID，再执行 `pair show <doc>` 查看其 ## 区块 ID，以 `<doc>#<sec>` 形式重试")
 	}
 	return t, nil
 }
@@ -38,11 +38,11 @@ func findDoc(ix *repo.Index, id string) (*repo.Entry, error) {
 	e := ix.Doc(id)
 	if e == nil {
 		return nil, connect.NewError(connect.CodeNotFound,
-			fmt.Sprintf("模块或流程「%s」不存在.\n修复操作: 执行 `pair list` 查看已有的模块与流程 ID", id))
+			fmt.Sprintf("未找到模块或流程「%s」。\n修复操作：执行 `pair list` 查看已有的模块与流程 ID", id))
 	}
 	if e.Doc == nil {
 		return nil, connect.NewError(connect.CodeFailedPrecondition,
-			fmt.Sprintf("%s 无法解析: %v, 不能按区块处理.\n修复操作: 执行 `pair show %s` 查看当前内容与 base, 再执行 `pair update %[3]s --base <hash> <<'EOF'` (或 `--file <doc.md>`) 以完整文档 (含 Frontmatter) 覆盖", e.Rel, e.Err, e.ID))
+			fmt.Sprintf("%s 无法解析：%v，无法按区块处理。\n修复操作：执行 `pair show %s` 查看当前内容与 base，再执行 `pair update %[3]s --base <hash> <<'EOF'`（或 `--file <doc.md>`）提交完整文档（含 Frontmatter）覆盖", e.Rel, e.Err, e.ID))
 	}
 	return e, nil
 }
@@ -55,7 +55,7 @@ func findSection(ix *repo.Index, target string) (*repo.Entry, *doc.Section, erro
 	}
 	if t.Section == "" {
 		return nil, nil, connect.NewError(connect.CodeInvalidArgument,
-			fmt.Sprintf("定位路径 %q 缺少区块 ID, 此处需要 doc#sec 形式.\n修复操作: 执行 `pair show %s` 查看区块 ID, 以 `%[2]s#<sec>` 形式重试", target, t.Doc))
+			fmt.Sprintf("目标路径 %q 缺少区块 ID，此处需要 doc#sec 形式。\n修复操作：执行 `pair show %s` 查看区块 ID，以 `%[2]s#<sec>` 形式重试", target, t.Doc))
 	}
 	e, err := findDoc(ix, t.Doc)
 	if err != nil {
@@ -64,7 +64,7 @@ func findSection(ix *repo.Index, target string) (*repo.Entry, *doc.Section, erro
 	s := e.Doc.Section(t.Section)
 	if s == nil {
 		return nil, nil, connect.NewError(connect.CodeNotFound,
-			fmt.Sprintf("「%s」中没有区块「%s」.\n修复操作: 执行 `pair show %[1]s` 查看已有的区块 ID", t.Doc, t.Section))
+			fmt.Sprintf("「%s」中未找到区块「%s」。\n修复操作：执行 `pair show %[1]s` 查看已有的区块 ID", t.Doc, t.Section))
 	}
 	return e, s, nil
 }
@@ -93,7 +93,7 @@ func (w *Workspace) GetDoc(ctx context.Context, req *pairv1.GetDocRequest) (*pai
 	e := ix.Doc(req.Id)
 	if e == nil || req.Kind != pairv1.DocKind_DOC_KIND_UNSPECIFIED && pairv1.DocKind(e.Kind) != req.Kind {
 		return nil, connect.NewError(connect.CodeNotFound,
-			fmt.Sprintf("文档「%s」不存在.\n修复操作: 执行 `pair list` 查看已有的文档 ID", req.Id))
+			fmt.Sprintf("未找到文档「%s」。\n修复操作：执行 `pair list` 查看已有的文档 ID", req.Id))
 	}
 	d, err := toDoc(ix, e)
 	if err != nil {
@@ -120,7 +120,7 @@ func (w *Workspace) Show(ctx context.Context, req *pairv1.ShowRequest) (*pairv1.
 	}
 	if e == nil {
 		return nil, connect.NewError(connect.CodeNotFound,
-			fmt.Sprintf("模块或流程「%s」不存在.\n修复操作: 执行 `pair list` 查看已有的模块与流程 ID", t.Doc))
+			fmt.Sprintf("未找到模块或流程「%s」。\n修复操作：执行 `pair list` 查看已有的模块与流程 ID", t.Doc))
 	}
 	d, err := toDoc(ix, e)
 	if err != nil {
@@ -232,12 +232,12 @@ func (w *Workspace) SectionDiff(ctx context.Context, req *pairv1.SectionDiffRequ
 	resp := &pairv1.SectionDiffResponse{Current: string(doc.Normalize(e.Doc.Text(s.Span)))}
 	hash := metaOf(e.Doc, s.ID).ConfirmedHash
 	if hash == "" {
-		resp.Reason = "区块尚未确认"
+		resp.Reason = "该区块尚未确认"
 		return resp, nil
 	}
 	confirmed, err := w.confirmedText(ctx, e, s.ID, hash)
 	if isNotFound(err) {
-		resp.Reason = "确认原文未入库"
+		resp.Reason = "未找到确认原文"
 		return resp, nil
 	}
 	if err != nil {

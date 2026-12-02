@@ -75,7 +75,7 @@ func SocketPath(root string) (string, error) {
 	sock := filepath.Join(dir, hex.EncodeToString(sum[:8])+".sock")
 	// sun_path 还要容纳结尾的空字符.
 	if limit := len(syscall.RawSockaddrUnix{}.Path); len(sock) >= limit {
-		return "", fmt.Errorf("socket 路径 %s 长 %d 字节, 加上结尾空字符超出系统上限 %d 字节.\n修复操作: 执行 `export PAIR_RUNTIME_DIR=/tmp` 改用更短的运行目录后重试",
+		return "", fmt.Errorf("Socket 路径 %s 长 %d 字节，含结尾空字符后超出系统上限 %d 字节。\n修复操作：执行 `export PAIR_RUNTIME_DIR=/tmp` 改用更短的运行目录后重试",
 			sock, len(sock), limit)
 	}
 	// 运行目录可以尚不存在; 私有目录位置上已有的任何东西 (文件、符号链接) 都交给 checkPrivate 判断.
@@ -84,7 +84,7 @@ func SocketPath(root string) (string, error) {
 		err = os.Mkdir(dir, 0o700)
 	}
 	if err != nil && !errors.Is(err, fs.ErrExist) {
-		return "", fmt.Errorf("无法创建 socket 目录 %s: %w.\n修复操作: 执行 `export PAIR_RUNTIME_DIR=$HOME/.cache/pair` 改用当前用户可写的运行目录后重试", dir, err)
+		return "", fmt.Errorf("无法创建 Socket 目录 %s：%w。\n修复操作：执行 `export PAIR_RUNTIME_DIR=$HOME/.cache/pair` 改用当前用户可写的运行目录后重试", dir, err)
 	}
 	if err := checkPrivate(dir); err != nil {
 		return "", err

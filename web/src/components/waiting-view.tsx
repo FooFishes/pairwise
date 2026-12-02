@@ -48,7 +48,7 @@ export function WaitingView() {
         {pending.length === 0 ? (
           <motion.div key="empty" {...fade} className="flex flex-col items-center gap-3 py-20 text-muted-foreground">
             <InboxIcon className="size-10 text-tertiary" strokeWidth={1.4} />
-            <p className="text-[15px]">没有等待中的请求</p>
+            <p className="text-[15px]">暂无待回应请求</p>
           </motion.div>
         ) : (
           <motion.div key="list" {...fade} className="mt-5 flex flex-col gap-6">

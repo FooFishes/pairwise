@@ -36,7 +36,7 @@ export const submitOnModEnter = (submit: () => void) => (e: KeyboardEvent) => {
 
 /** requestMeta 是请求的宿主、会话与时间. */
 export function requestMeta(r: Interaction, now: number): [string, string][] {
-  const items: [string, string][] = [["宿主", r.session?.client || "未知"]]
+  const items: [string, string][] = [["宿主", r.session?.client || "未知宿主"]]
   if (r.session?.id) items.push(["会话", r.session.id])
   if (r.state === InteractionState.PENDING) items.push(["已等待", duration(now - Number(r.createdAt))])
   else items.push(["结束于", clock(Number(r.closedAt))])

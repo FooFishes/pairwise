@@ -35,7 +35,7 @@ export function RequestView({ id }: { id: string }) {
       </div>
     )
   }
-  if (!r) return <p className="py-24 text-center text-[15px] text-muted-foreground">请求不存在</p>
+  if (!r) return <p className="py-24 text-center text-[15px] text-muted-foreground">未找到该请求</p>
 
   const pending = r.state === InteractionState.PENDING
   return (
@@ -114,14 +114,14 @@ function AskView({ request: r }: { request: Interaction }) {
             <Textarea
               value={text}
               rows={1}
-              placeholder={replying ? "回复内容" : picked ? `关于「${picked.title}」的备注 (可选)` : "备注 (可选)"}
+              placeholder={replying ? "输入自定义回复…" : picked ? `为「${picked.title}」添加备注（可选）` : "添加备注（可选）"}
               className="max-h-40 bg-card shadow-card focus-visible:shadow-none"
               onChange={(e) => setText(e.target.value)}
               onKeyDown={submitOnModEnter(submit)}
             />
             <div className="mt-2.5 flex items-center gap-1">
               <Button variant="plain" className="-ml-2.5 px-2.5" disabled={respond.isPending} onClick={() => respond.mutate({ id: r.id, skip: true })}>
-                {card.defaultOption ? "按默认继续" : "暂不决定"}
+                {card.defaultOption ? "使用默认方案" : "暂不决定"}
               </Button>
               <Button
                 variant="plain"
@@ -136,7 +136,7 @@ function AskView({ request: r }: { request: Interaction }) {
               </Button>
               <Kbd className="ml-auto hidden sm:inline-flex">⌘↩</Kbd>
               <Button size="lg" className="min-w-0 max-sm:ml-auto max-sm:px-3.5" disabled={!ready || respond.isPending} onClick={submit}>
-                <span className="truncate">{replying ? "回复" : picked ? `选择「${picked.title}」` : "选择"}</span>
+                <span className="truncate">{replying ? "发送回复" : picked ? `选择「${picked.title}」` : "确认选择"}</span>
               </Button>
             </div>
           </Footer>
@@ -152,9 +152,9 @@ function AskOutcome({ request: r }: { request: Interaction }) {
   const card = r.ask!
   const def = card.options.find((o) => o.id === card.defaultOption)
   let lines: [string, string][] = []
-  if (r.state === InteractionState.SKIPPED) lines = def ? [["采用默认方案", def.title]] : []
-  else if (a?.pick) lines = [["方案", a.pickTitle || a.pick], ...(a.note ? [["备注", a.note] as [string, string]] : [])]
-  else if (a?.reply) lines = [["回复", a.reply]]
+  if (r.state === InteractionState.SKIPPED) lines = def ? [["默认方案", def.title]] : []
+  else if (a?.pick) lines = [["所选方案", a.pickTitle || a.pick], ...(a.note ? [["备注", a.note] as [string, string]] : [])]
+  else if (a?.reply) lines = [["自定义回复", a.reply]]
   if (lines.length === 0) return null
   return (
     <motion.dl
