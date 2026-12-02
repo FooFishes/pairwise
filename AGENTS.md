@@ -41,7 +41,7 @@
 
 - 端到端用例在 `testdata/script/*.txtar`，用 testscript 在临时 Git 仓库中跑真实二进制；`cmd/pair/script_test.go` 提供 `grab`、`http`、`poll`、`sleep` 等自定义命令。
 - 不用 Mock：需要 Git、文件系统或常驻进程的地方都用真实的。
-- 改动 MCP、Hook、插件或阻塞请求后，在已登录 Claude Code 且装有 `sqlite3`、`jq` 的环境中运行 `scripts/accept-claude.sh`。它用真实的 `claude -p --plugin-dir plugin/claude-code` 会话验收以下行为，并带着工作台 Cookie 调 `Respond` 模拟开发者：
+- 改动 MCP、Hook、插件或阻塞请求后，在已登录 Claude Code 且装有 `jq`、`curl` 的环境中运行 `scripts/accept-claude.sh`。它用真实的 `claude -p --plugin-dir plugin/claude-code` 会话验收以下行为，并带着工作台 Cookie 调 `Respond` 模拟开发者：
   - MCP 读写工具可用；
   - `.pair/` 写保护生效；
   - `ask` 与 `review` 阻塞后按回应解除，结果带回差异与意见；

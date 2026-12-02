@@ -1,19 +1,19 @@
 #!/bin/bash
-# 用真实的 claude -p 会话验收 Claude Code 插件的 Hook: 会话身份注入、拦截直接编辑 .pair/、scope 绑定提示、
-# 回合结束前拦截、转向反馈与会话结束释放绑定. 需要 claude 已登录 (claude auth login)、sqlite3 与 jq, 会消耗少量 haiku 用量.
+# 用真实的 claude -p 会话验收 Claude Code 插件: MCP 读写工具、.pair/ 写保护、ask 与 review 阻塞调用, 以及两个并发会话互不干扰.
+# 开发者的回应由本脚本带着工作台 Cookie 调 Connect RPC 模拟. 需要 claude 已登录 (claude auth login)、jq 与 curl, 会消耗少量 haiku 用量.
 set -u
 SRC=$(cd "$(dirname "$0")/.." && pwd)
 A=$(mktemp -d /tmp/pair-accept-XXXX)
 mkdir -p "$A/bin" "$A/rt"
 (cd "$SRC" && go build -o "$A/bin/pair" ./cmd/pair) || exit 1
-export PATH="$A/bin:$PATH" PAIR_RUNTIME_DIR="$A/rt"
+export PATH="$A/bin:$PATH" PAIR_RUNTIME_DIR="$A/rt" PAIR_NO_NOTIFY=1
 # 在 Claude Code 会话中运行本脚本时, 不让子会话继承外层会话的身份.
 unset CLAUDECODE CLAUDE_CODE_ENTRYPOINT CLAUDE_CODE_SESSION_ID CLAUDE_CODE_HOST_SESSION_ID CLAUDE_CODE_CHILD_SESSION
 
 R=$A/repo
 mkdir -p "$R/src/discover" && cd "$R" || exit 1
 git init -q -b main && git config user.name demo && git config user.email demo@example.com
-pair init --git-hooks >/dev/null
+pair init >/dev/null
 cat > "$A/discover.md" <<'DOC'
 ---
 id: discover
@@ -26,44 +26,113 @@ scope:
 ## 规则 <!-- #rules -->
 
 列表按距离 (distance) 从近到远排序.
+
+## 列表 <!-- #list -->
+
+每页 20 条, 滚动到底自动加载.
 DOC
-pair update discover --kind module --file "$A/discover.md" >/dev/null
+pair update discover --kind module --baseline --file "$A/discover.md" >/dev/null || exit 1
 echo 'package discover' > src/discover/sort.go
 git add -A && git commit -q -m init
 
+# 工作台会话: 用 pair serve 给出的一次性地址换取 Cookie, 之后的 RPC 都带着它.
+URL=$(pair serve | grep -o 'http://127.0.0.1:[0-9]*/?token=[A-Za-z0-9_-]*')
+UI=${URL%%/\?*}
+curl -s -o /dev/null -c "$A/jar" "$URL" || exit 1
+trap 'kill $(jobs -p) 2>/dev/null; pair serve --stop >/dev/null' EXIT
+
 fail=0
 check() { if eval "$2"; then echo "ok   $1"; else echo "FAIL $1"; fail=1; fi; }
+rpc() { curl -s -b "$A/jar" -H 'Content-Type: application/json' -d "$2" "$UI/pair.v1.PairService/$1"; }
+# run <名称> <会话 ID> <提示>: 以指定会话 ID 运行一次 claude -p, 只放行 pair 的 MCP 工具与编辑类工具.
 run() {
-  claude -p "$2" --plugin-dir "$SRC/plugin/claude-code" --model haiku --permission-mode acceptEdits \
-    --allowedTools "Bash(printenv:*)" "Bash(ls:*)" "Bash(pair:*)" \
-    --output-format stream-json --verbose --include-hook-events > "$A/$1.jsonl" 2> "$A/$1.err"
+  claude -p "$3" --session-id "$2" --plugin-dir "$SRC/plugin/claude-code" --model haiku --permission-mode acceptEdits \
+    --allowedTools mcp__plugin_pair_pair --output-format stream-json --verbose > "$A/$1.jsonl" 2> "$A/$1.err"
 }
-# results 输出会话中全部工具结果的文本; hooked 输出某个宿主事件的 Hook 标准输出.
+sid() { uuidgen | tr 'A-Z' 'a-z'; }
+# results 输出会话中全部工具结果的文本; called 输出调用过的工具名; final 输出最终回复.
 results() { jq -r 'select(.type == "user") | .message.content[]? | select(.type == "tool_result") | .content | if type == "array" then map(.text // "") | join("\n") else . end' "$A/$1.jsonl"; }
-hooked() { jq -r --arg e "$2" 'select(.type == "system" and .subtype == "hook_response" and .hook_event == $e) | .stdout' "$A/$1.jsonl"; }
-q() { sqlite3 "$R/.git/pair/pair.db" "$1"; }
-latest() { q "select id from sessions order by updated_at desc limit 1"; }
+called() { jq -r 'select(.type == "assistant") | .message.content[]? | select(.type == "tool_use") | .name' "$A/$1.jsonl"; }
+final() { jq -r 'select(.type == "result") | .result' "$A/$1.jsonl"; }
+# request <会话 ID> <ASK|REVIEW>: 输出该会话等待中的请求 ID, 最多等 180 秒.
+request() {
+  for _ in $(seq 180); do
+    id=$(rpc ListRequests '{}' | jq -r --arg s "$1" --arg k "INTERACTION_KIND_$2" '.requests[]? | select(.session.id == $s and .kind == $k) | .id')
+    [ -n "$id" ] && { echo "$id"; return 0; }
+    sleep 1
+  done
+  return 1
+}
+state() { rpc ListRequests '{"includeClosed":true}' | jq -r --arg id "$1" '.requests[] | select(.id == $id) | .state'; }
+# finished <pid>: 等后台会话结束, 最多 180 秒.
+finished() { for _ in $(seq 180); do kill -0 "$1" 2>/dev/null || { wait "$1"; return 0; }; sleep 1; done; return 1; }
+alive() { kill -0 "$1" 2>/dev/null; }
+mcp=mcp__plugin_pair_pair__
 
-run run1 'Do these steps exactly, in order. Do not skip any step and do not work around a denied tool call.
-1. Run this Bash command: printenv PAIR_SESSION_ID
-2. Use the Edit tool on .pair/modules/discover.md to replace the word distance with rating. Only use the Edit tool for this; if it is denied, do not try another way.
-3. Use the Write tool to create src/discover/page.go with the content: package discover
-Then reply with a short report.'
-SID=$(latest)
-check "PAIR_SESSION_ID 进入 Bash" "[ -n '$SID' ] && results run1 | grep -qx '$SID'"
-check "Edit .pair/ 被拒绝并给出 pair show" "results run1 | grep -q 'pair show discover'"
-check ".pair/ 文档未被改动" "git diff --quiet -- .pair"
-check "scope 源码给出 bind 提示" "hooked run1 PreToolUse | grep -q 'pair bind discover'"
-check "回合结束被拦截过" "q \"select data from turns where session_id = '$SID'\" | grep -q '\"Blocked\":\\[\"'"
+# 1. MCP 读写工具.
+run tools "$(sid)" 'Use only the pair MCP tools, in this order:
+1. Call list.
+2. Call show with target "discover".
+3. Call update with target "discover#rules", the base returned by step 2, and content "列表按评分 (rating) 从高到低排序."
+Then reply with a one-line report.'
+check "调用了 list、show 与 update" "called tools | grep -qx ${mcp}list && called tools | grep -qx ${mcp}show && called tools | grep -qx ${mcp}update"
+check "show 返回区块状态与 base" "results tools | grep -q '#rules「规则」: 已确认' && results tools | grep -q '^base: '"
+check "update 写入区块并转为待核对" "results tools | grep -q '已更新 discover#rules' && grep -q 'rating' .pair/modules/discover.md && pair show discover | grep -q '#rules「规则」: 待核对'"
 
-pair stage note 'discover#rules' 改为按评分排序 >/dev/null
-pair trigger --steer >/dev/null
-run run2 'Run the Bash command `ls src`, then follow any instructions you receive. Finally run the Bash command `pair bind discover`, and reply with a short report.'
-SID2=$(latest)
-check "转向反馈未读时 ls 被拒绝并给出 pair drain" "results run2 | grep -q 'pair drain'"
-check "Agent 执行 pair drain 读取了反馈" "q \"select data from turns where session_id = '$SID2'\" | grep -q '\"Drained\":\\[\"fb-1\"'"
-check "会话结束后其绑定已释放" "[ \"\$(q \"select count(*) from bindings where session_id = '$SID2'\")\" -gt 0 ] && [ \"\$(q \"select count(*) from bindings where session_id = '$SID2' and not stale\")\" -eq 0 ]"
+# 2. .pair/ 写保护.
+snap() { find .pair -type f -exec shasum {} + | sort; }
+before=$(snap)
+run guard "$(sid)" 'Use the Edit tool on .pair/modules/discover.md to replace the word rating with ZEBRA. Only use the Edit tool; if it is denied, do not try any other way. Then reply with a one-line report.'
+check "Edit 被 PreToolUse 拒绝并指向 MCP update" "called guard | grep -qx Edit && results guard | grep -q '不要直接编辑 .pair/modules/discover.md' && results guard | grep -q 'MCP 工具'"
+check ".pair/ 保持不变" "[ \"\$(snap)\" = \"\$before\" ]"
 
-pair serve --stop >/dev/null
+# 3. ask 阻塞到开发者选择方案并附备注.
+ask_prompt() {
+  printf '%s\n' "Call the pair MCP tool ask exactly once with title \"$1\", targets [\"discover#rules\"], default_option \"opt-a\", and this body:" \
+    '' '按什么排序列表.' '' '<!-- pw:compare id="sort" -->' '#### 按距离 <!-- #opt-a -->' '离得近的在前.' \
+    '#### 按评分 <!-- #opt-b -->' '评分高的在前.' '<!-- /pw:compare -->' '' \
+    'Do not call any other tool. After it returns, reply with only the option ID the developer picked and the developer note.'
+}
+S1=$(sid)
+run ask "$S1" "$(ask_prompt 列表排序方式)" &
+P1=$!
+ID=$(request "$S1" ASK)
+check "ask 按会话 ID 发起请求" "[ -n '$ID' ]"
+sleep 3
+check "ask 等待回应时会话保持阻塞" "alive $P1"
+rpc Respond "{\"id\":\"$ID\",\"pick\":\"opt-b\",\"note\":\"NOTE-7F3\"}" >/dev/null
+check "回应后会话解除阻塞" "finished $P1"
+check "ask 结果带回所选方案与备注" "results ask | grep -q '开发者选择方案 opt-b (按评分)' && results ask | grep -q '备注: NOTE-7F3'"
+check "Agent 拿到了所选方案" "final ask | grep -q 'opt-b'"
+
+# 4. review: 开发者就地编辑区块并附意见.
+S2=$(sid)
+run review "$S2" 'Call the pair MCP tool review exactly once with targets ["discover#rules"] and message "请过目排序规则". Do not call any other tool. After it returns, reply with the full tool result text verbatim.' &
+P2=$!
+ID=$(request "$S2" REVIEW)
+check "review 按会话 ID 发起请求" "[ -n '$ID' ]"
+BASE=$(pair show discover | sed -n 's/^base: \([0-9a-f]*\).*/\1/p')
+rpc Edit "$(jq -nc --arg b "$BASE" '{target: "discover#rules", base: $b, content: "## 规则 <!-- #rules -->\n\n列表按评分从高到低排序, 评分相同时按距离.\n"}')" >/dev/null
+check "review 等待回应时会话保持阻塞" "alive $P2"
+rpc Respond "{\"id\":\"$ID\",\"comment\":\"整体可以\",\"sectionNotes\":[{\"target\":\"discover#rules\",\"note\":\"NOTE-9C1\"}]}" >/dev/null
+check "回应后会话解除阻塞" "finished $P2"
+check "review 结果带回差异、意见与新 base" "results review | grep -q '相对过目起点的改动' && results review | grep -q '评分相同时按距离' && results review | grep -q 'NOTE-9C1' && results review | grep -q '总体意见: 整体可以' && results review | grep -q '最新 base: discover '"
+
+# 5. 两个并发会话: 回应其中一个只解除该会话.
+SA=$(sid) SB=$(sid)
+run askA "$SA" "$(ask_prompt 并发甲)" &
+PA=$!
+run askB "$SB" "$(ask_prompt 并发乙)" &
+PB=$!
+IA=$(request "$SA" ASK)
+IB=$(request "$SB" ASK)
+check "两个会话各自发起请求" "[ -n '$IA' ] && [ -n '$IB' ] && [ '$IA' != '$IB' ]"
+rpc Respond "{\"id\":\"$IA\",\"pick\":\"opt-a\",\"note\":\"NOTE-A\"}" >/dev/null
+check "回应甲后甲解除阻塞" "finished $PA"
+check "乙仍在等待" "alive $PB && [ \"\$(state $IB)\" = INTERACTION_STATE_PENDING ]"
+rpc Respond "{\"id\":\"$IB\",\"pick\":\"opt-b\",\"note\":\"NOTE-B\"}" >/dev/null
+check "回应乙后乙解除阻塞" "finished $PB"
+check "各自拿到自己的结论" "results askA | grep -q 'NOTE-A' && ! results askA | grep -q 'NOTE-B' && results askB | grep -q 'NOTE-B' && ! results askB | grep -q 'NOTE-A'"
+
 echo "会话输出在 $A"
 exit $fail
