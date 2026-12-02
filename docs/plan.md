@@ -69,7 +69,7 @@ testdata/script/     testscript 端到端用例
 - **长时 RPC**：`Wait` 是普通的一元 RPC，常驻进程的 HTTP 服务因此不设读写超时，等待时长由客户端上下文控制。
 - **事件推送**：RPC 走 Connect，事件流是独立的标准 SSE 端点 `GET /events`，用 `id:` 字段携带递增序号，支持 `Last-Event-ID` 请求头与 `?since=` 参数补发；浏览器直接用 `EventSource`，`pair watch --jsonl` 经 Unix Socket 读同一端点。事件类型为 `doc_changed`、`branch_changed`、`request_changed`，`ids` 分别携带文档 ID 与请求 ID。
 - **状态校准与配置**：每个请求开始时按当时的 HEAD 与磁盘内容校准分支与文档索引，紧随 `git checkout` 或外部编辑的命令不依赖文件监听的去抖；文件监听只负责推送事件。`.pair/config.toml` 随索引一起重新读取，内容无效时沿用上一份有效配置。配置项：`ignore_globs`（`check --diff` 忽略的源码路径）、`ask_wait_timeout_secs`（CLI `ask` / `review` / `wait` 单次阻塞等待的默认秒数，内置默认 `90`）。
-- **退出码**：成功 0，业务错误与检查未通过 1，用法错误 2；常驻进程判定的参数或输入不合法（`InvalidArgument`）同样为 2。CLI 等待超时与请求被跳过都不是错误，退出码 0。
+- **退出码**：成功 0，业务错误与检查未通过 1，用法错误 2；常驻进程判定的参数或输入不合法（`InvalidArgument`）同样为 2。CLI 等待超时、请求被跳过或取消都不是错误，退出码 0。
 - **界面访问令牌**：`pair serve` 每次输出的地址带一次性 `?token=`，首个请求用它换取 `HttpOnly; SameSite=Strict` 的会话 Cookie 后令牌作废；`Host` 只接受 `127.0.0.1:<port>` 与 `localhost:<port>`，带 `Origin` 的请求必须同源。Unix Socket 入口不校验令牌，由文件权限隔离。
 - **桌面通知**：常驻进程在新建阻塞请求时调用系统通知，标题为请求类型（「待拍板」或「待过目」），正文为请求标题；平台不支持或调用失败时静默忽略，只写日志。
 
@@ -114,11 +114,12 @@ testdata/script/     testscript 端到端用例
 `ask` 与 `review` 是会话级阻塞请求，存于运行态 SQLite，不写入工作区。多个会话同时等待时各自按请求 ID 独立等待，互不影响。
 
 - **请求 ID 与会话**：请求 ID 为 `r-<n>`（SQLite 自增序号）。每个请求记录发起会话：`pair mcp` 取宿主注入的 `CLAUDE_CODE_SESSION_ID`，没有时取 `mcp-<pid>`，宿主名取 MCP `initialize` 中的 `clientInfo.name`；CLI 取 `--session`，未传时取 `PAIR_SESSION_ID`，宿主名记为 `cli`。会话只是请求上的标签，不单独建表，也不需要注册或绑定；等待列表按会话 ID 分组。
-- **状态**：`pending` → `answered`（开发者选了方案、写了自定义回复，或过目点了「通过 / 继续」）| `skipped`（仅 `ask`：按默认 / 暂不决定）。只有开发者的回应会结束请求；终态请求留在库中，界面只列出 `pending`。
+- **状态**：`pending` → `answered`（开发者选了方案、写了自定义回复，或过目点了「通过 / 继续」）| `skipped`（仅 `ask`：按默认 / 暂不决定）| `cancelled`（取消）。终态请求留在库中，界面只列出 `pending`；每次状态变化推送 `request_changed`。
+- **取消**：MCP 侧的等待被宿主取消（如 Esc）或 `pair mcp` 与常驻进程的连接断开时，对应 `pending` 请求标为 `cancelled`；CLI 因 `--timeout` 返回时请求保持 `pending`，供 `pair wait` 续等。开发者可在工作台通过 `Respond` 取消任意 `pending` 请求（含 `review`），避免异常残留。
 - **创建与等待**：`Ask` / `Review` RPC 校验并创建请求后立即返回请求 ID，阻塞发生在 `Wait`。MCP 的 `ask` / `review` 工具在内部先创建再等待，直到开发者回应才返回。
 - **CLI 等待**：`pair ask` / `pair review` 同样先创建再等待，单次等待默认 `ask_wait_timeout_secs`，可用 `--timeout` 覆盖。超时以退出码 0 返回「仍在等待」与续等命令 `pair wait <request-id>`，请求保持 `pending`；开发者在此期间的回应由下一次 `wait` 立即取回。
-- **`ask` 校验**：标题非空；正文按文档引擎解析，必须含 `pw:compare` 容器，可含 Mermaid、`pw-layout`、`pw:scenarios`；`targets`（不带 `@` 的 `module#sec`）与正文中的 `@module#sec` 引用都必须可解析；`default_option` 必须是 `pw:compare` 中的方案 ID。CLI 输入是带 Frontmatter 的 Markdown（`title`、`targets`、`default_option`），MCP 输入是同名参数加 `body`。
-- **`ask` 回应**：开发者三选一——点选方案（可附一句备注）、写自定义回复、点「按默认 / 暂不决定」。返回给 Agent 的结果包含状态、方案 ID 与标题、备注、自定义回复、`default_option` 与 `targets`；下一步：已回应时按结论继续执行，跳过时按 `default_option` 继续执行。
+- **`ask` 校验**：标题非空；正文按文档引擎解析，必须含 `pw:compare` 容器，可含 Mermaid、`pw-layout`、`pw:scenarios`；正文中的 `@module#sec` 引用必须可解析；`targets`（不带 `@` 的 `module#sec`）与 `default_option` 都可省略，兼容还没有模块文档的早期阶段，非空时 `targets` 必须可解析、`default_option` 必须是 `pw:compare` 中的方案 ID。CLI 输入是带 Frontmatter 的 Markdown（`title`、`targets`、`default_option`），MCP 输入是同名参数加 `body`。
+- **`ask` 回应**：开发者三选一——点选方案（可附一句备注）、写自定义回复、点「按默认 / 暂不决定」。返回给 Agent 的结果包含状态、方案 ID 与标题、备注、自定义回复、`default_option` 与 `targets`；下一步：已回应时按结论继续执行，跳过时按 `default_option` 继续执行；没有 `default_option` 时跳过代表「暂不决定」，Agent 不就此取舍做选择继续执行；被取消时如实告知未得到回应。
 - **`review` 范围**：`targets` 至少一个，可写文档 ID 或 `id#sec`，文档 ID 表示整篇。创建时记录各文档的整文件 base 与各目标区块原文作为过目起点。
 - **`review` 回应**：过目视图聚焦展示目标中的改动区块（待核对区块）并高亮假设。开发者对每个区块可以确认（走确认）、就地编辑（走 `Edit`）或附意见，另可写一条总体意见，最后点「通过 / 继续」；「通过 / 继续」本身不改动文档。服务端为每个目标区块给出判定：`noted`（附了意见，若同时被编辑也带回差异）、`edited`（过目期间被编辑，带回相对过目起点的统一格式差异）、`confirmed`（过目期间被确认）、`untouched`（其余）。返回结果包含每个区块的判定、意见、差异、总体意见与各文档的最新 base；下一步：有意见时按意见修改并以新 base 调用 `update`。
 - **请求不随分支隔离**：请求记录发起时的分支名供界面展示；切换分支不影响等待。
@@ -171,16 +172,16 @@ MCP 工具（服务名 `pair`，宿主按自身规则加前缀；每个工具的
 - `EditRequest {target, content, base}` → `EditResponse {doc_id, base}`；`ConfirmRequest {target}` → `ConfirmResponse {doc_id, sections, base}`。
 - `StatusResponse {root, branch, docs, pending_count, assumption_count, waiting, error_count, warning_count, ui_url}`，`waiting` 为等待中的请求数。
 - `SessionRef {id, client, cwd}`。
-- `Interaction {id, kind, state, session, branch, title, created_at, closed_at, ask, review, answer}`：`kind` 为 `ASK | REVIEW`，`state` 为 `PENDING | ANSWERED | SKIPPED`。
+- `Interaction {id, kind, state, session, branch, title, created_at, closed_at, ask, review, answer}`：`kind` 为 `ASK | REVIEW`，`state` 为 `PENDING | ANSWERED | SKIPPED | CANCELLED`。
 - `AskCard {body, blocks, targets, options, default_option}`，`options` 为 `pw:compare` 的方案（复用 `BlockItem`）；`ReviewSpec {message, targets, sections}`，`sections` 为过目起点的区块快照（`target`、原文、状态、假设）。
 - `Answer {pick, pick_title, note, reply, comment, sections, bases}`：`sections` 为 `ReviewOutcome {target, outcome, note, diff}`，`outcome` 为 `confirmed | edited | noted | untouched`；`bases` 为 `DocBase {doc_id, base}` 列表。
-- `AskRequest {session, title, body, targets, default_option}` → `AskResponse {request}`；`ReviewRequest {session, title, message, targets}` → `ReviewResponse {request}`；`WaitRequest {id, timeout_secs}`（0 表示不限）→ `WaitResponse {request}`；`RespondRequest {id, pick, note, reply, skip, comment, section_notes}` → `RespondResponse {request}`；`ListRequestsRequest {include_closed}` → `ListRequestsResponse {requests}`。
+- `AskRequest {session, title, body, targets, default_option}` → `AskResponse {request}`；`ReviewRequest {session, title, message, targets}` → `ReviewResponse {request}`；`WaitRequest {id, timeout_secs, cancel_on_disconnect}`（`timeout_secs` 为 0 表示不限；`cancel_on_disconnect` 为真时调用方断开即取消请求，供 `pair mcp` 使用）→ `WaitResponse {request}`；`RespondRequest {id, pick, note, reply, skip, cancel, comment, section_notes}` → `RespondResponse {request}`，`cancel` 为开发者取消；`ListRequestsRequest {include_closed}` → `ListRequestsResponse {requests}`。
 - `HookRequest.event` 只接受 `before-tool`，删除 `env_file`；`HookResponse` 删除 `env_file_append`。
 - `Event {seq, type, at, branch, ids}`，删除 `steer` 与 `session_id`，`type` 见 4.1。
 
 ### 4.8 运行态存储与迁移
 
-- `$GIT_DIR/pair/` 下：`state.db`（SQLite，WAL）、`bases/`、`confirmed/`、`daemon.json`、`daemon.log`。
+- `$GIT_DIR/pair/` 下：`pair.db`（SQLite，WAL）、`bases/`、`confirmed/`、`daemon.json`、`daemon.log`。
 - 已有两条迁移不改，追加第 3 条：
 
   ```sql
@@ -194,7 +195,7 @@ MCP 工具（服务名 `pair`，宿主按自身规则加前缀；每个工具的
   CREATE TABLE requests (
   	seq INTEGER PRIMARY KEY AUTOINCREMENT,
   	kind TEXT NOT NULL,          -- ask | review
-  	state TEXT NOT NULL,         -- pending | answered | skipped
+  	state TEXT NOT NULL,         -- pending | answered | skipped | cancelled
   	session_id TEXT NOT NULL,
   	client TEXT NOT NULL,
   	cwd TEXT NOT NULL,
@@ -238,7 +239,16 @@ MCP 工具（服务名 `pair`，宿主按自身规则加前缀；每个工具的
 - **`skills/pair/SKILL.md`**：规定读写文档、记录假设、何时 `ask`、何时 `review`，以及两层状态的约束力（已确认规则必须遵守，待核对细节不当死规矩）。
 - **删除**：`SessionStart` / `CwdChanged`、`UserPromptSubmit`、`PostToolUse`、`Stop`、`SessionEnd` 五类 Hook，以及 `session-start`、`prompt-submit`、`after-tool`、`before-stop`、`session-end` 子命令、会话短码与 `PAIR_SESSION_ID` 注入、`pair session state`。
 - **失败处理**：拦截只通过 JSON 输出表达，`pair hook` 永远不以退出码 2 结束。不在已初始化的工作树中时静默放行；其他失败以退出码 1 结束并把原因写到 stderr，宿主显示为非阻塞错误。
-- **待阶段 2 实测**：Claude Code 文档记载的三项宿主行为可能影响 MCP 阻塞调用，实现前用真实会话核实，结论写回本节：超过 120 秒的 MCP 调用默认自动转为后台（环境变量 `CLAUDE_CODE_MCP_AUTO_BACKGROUND_MS` 控制）；stdio 服务默认 30 分钟无活动即中断调用（`CLAUDE_CODE_MCP_TOOL_IDLE_TIMEOUT`）；按 Esc 中断时是否通知 MCP Server。
+- **实测结论**（Claude Code 2.1.334，`claude -p` 挂载记录全部消息的探针 stdio 服务）：
+  - **进度令牌**：`tools/call` 的 `_meta` 总带 `progressToken`，`-p` 模式也带。
+  - **自动转后台**：默认不转；设置 `CLAUDE_AUTO_BACKGROUND_TASKS=1` 后超过 120 秒的调用转为后台任务，调用本身继续运行，结果以任务通知送达；`CLAUDE_CODE_MCP_AUTO_BACKGROUND_MS=0` 关闭转后台。
+  - **空闲超时**：超过 `CLAUDE_CODE_MCP_TOOL_IDLE_TIMEOUT` 无响应也无进度时宿主放弃调用并返回错误，不向服务发送 `notifications/cancelled`；每 10 秒一次进度通知时 60 秒的调用正常完成，进度通知会重置空闲计时。
+  - **中断**：中断 `claude -p` 时工具结果为「用户不想继续」，服务没有收到 `notifications/cancelled`，宿主随即结束服务进程。
+- **据此的等待与取消实现**：
+  - **心跳**：`pair mcp` 的 `ask` / `review` 等待期间，请求带进度令牌时每 15 秒发送一次进度通知，避免空闲超时。
+  - **取消**：`pair mcp` 以 `WaitRequest.cancel_on_disconnect` 等待。工具调用的上下文被取消（宿主发送 `notifications/cancelled`）或 `pair mcp` 进程退出时，`Wait` 连接断开，常驻进程把仍为 `pending` 的请求标为 `cancelled`。宿主既不发取消也不结束进程时请求保持 `pending`，由开发者在工作台取消。
+  - **常驻进程退出**：常驻进程自身关闭导致的断开不算取消；`pair mcp` 重新连接（必要时拉起常驻进程）后继续等待同一请求。
+  - **转后台**：不做处理，调用在后台继续等待，回应仍送回原会话。
 
 ## 5. 验收标准
 
