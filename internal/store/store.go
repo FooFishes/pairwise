@@ -43,6 +43,9 @@ type Store struct {
 }
 
 // Open 打开或创建 stateDir 下的运行态存储并执行表结构迁移.
+// decode 读取库中的请求与事件: 记录可能由旧版本写入, 其中已移除的字段直接忽略.
+var decode = protojson.UnmarshalOptions{DiscardUnknown: true}
+
 func Open(stateDir string) (*Store, error) {
 	for _, d := range []string{"bases", "confirmed"} {
 		if err := os.MkdirAll(filepath.Join(stateDir, d), 0o755); err != nil {
@@ -228,18 +231,18 @@ func scanRequest(sc scanner) (*pairv1.Interaction, error) {
 	switch r.Kind {
 	case pairv1.InteractionKind_INTERACTION_KIND_ASK:
 		r.Ask = &pairv1.AskCard{}
-		if err := protojson.Unmarshal(spec, r.Ask); err != nil {
+		if err := decode.Unmarshal(spec, r.Ask); err != nil {
 			return nil, err
 		}
 	case pairv1.InteractionKind_INTERACTION_KIND_REVIEW:
 		r.Review = &pairv1.ReviewSpec{}
-		if err := protojson.Unmarshal(spec, r.Review); err != nil {
+		if err := decode.Unmarshal(spec, r.Review); err != nil {
 			return nil, err
 		}
 	}
 	if string(answer) != "null" {
 		r.Answer = &pairv1.Answer{}
-		if err := protojson.Unmarshal(answer, r.Answer); err != nil {
+		if err := decode.Unmarshal(answer, r.Answer); err != nil {
 			return nil, err
 		}
 	}
@@ -380,7 +383,7 @@ func scanEvent(sc scanner) (*pairv1.Event, error) {
 		return nil, err
 	}
 	e := &pairv1.Event{}
-	if err := protojson.Unmarshal(data, e); err != nil {
+	if err := decode.Unmarshal(data, e); err != nil {
 		return nil, err
 	}
 	e.Seq = seq
