@@ -2,6 +2,9 @@
 id: store
 scope:
   - "internal/store/**"
+sections:
+  records:
+    confirmed_hash: "871b689d5161"
 ---
 
 # 运行态存储

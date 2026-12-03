@@ -2,6 +2,9 @@
 id: doc
 scope:
   - "internal/doc/**"
+sections:
+  outline:
+    confirmed_hash: "36433368c15f"
 ---
 
 # 文档模型

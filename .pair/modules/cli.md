@@ -5,7 +5,7 @@ scope:
   - "cmd/pair/main.go"
 sections:
   commands:
-    confirmed_hash: "7c0a59145d96"
+    confirmed_hash: "1cbb2984759a"
     pending: ["9ad265b06467", "9b444c93efc3", "23e46e7bede7"]
   output:
     confirmed_hash: "a1269292f2ef"

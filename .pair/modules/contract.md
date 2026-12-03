@@ -6,6 +6,9 @@ scope:
   - "web/src/gen/**"
   - "buf.yaml"
   - "buf.gen.yaml"
+sections:
+  points:
+    confirmed_hash: "753e3e4cce43"
 ---
 
 # 接口契约

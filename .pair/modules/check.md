@@ -2,6 +2,9 @@
 id: check
 scope:
   - "internal/check/**"
+sections:
+  meta:
+    confirmed_hash: "52d9a08a4386"
 ---
 
 # 文档校验

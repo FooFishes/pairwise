@@ -2,6 +2,9 @@
 id: core
 scope:
   - "internal/core/**"
+sections:
+  points:
+    confirmed_hash: "bb8b6ee4c44a"
 ---
 
 # 业务核心
