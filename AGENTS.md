@@ -50,14 +50,15 @@
 
 ## 本地调试
 
-- 常驻进程日志位于 `$GIT_DIR/pair/daemon.log`，运行信息位于 `$GIT_DIR/pair/daemon.json`。
-- 停止当前工作树的常驻进程：`pair serve --stop`。重新编译后，CLI 检测到构建指纹变化会自动重启常驻进程。
+- 常驻进程按用户唯一，数据目录为 `$PAIR_HOME`（默认 `~/.pairwise`）：日志位于 `daemon.log`，运行信息位于 `daemon.json`，项目登记位于 `projects.json`。各项目的运行态仍在 `$GIT_DIR/pair/`。
+- 调试开发中的二进制时务必隔离环境，避免影响日常使用的常驻进程与其中等待的会话：`export PAIR_HOME=/tmp/pair/home PAIR_RUNTIME_DIR=/tmp/pair PAIR_PORT=0 PAIR_NO_NOTIFY=1`（`PAIR_PORT=0` 使用随机端口）。
+- 停止常驻进程：`pair serve --stop`（全部项目随之关闭）。重新编译后，CLI 检测到构建指纹变化会自动重启常驻进程。
 - Socket 位于运行目录下的 `pair-<uid>/`。macOS 路径上限为 104 字节，临时目录路径较深时可设置较短的 `PAIR_RUNTIME_DIR`（例如 `/tmp/pair`）。
-- 观察实时事件流：`pair watch --jsonl`。
-- 工作台地址由 `pair serve` 输出，附带一次性 `?token=`。浏览器换取会话 Cookie 后令牌即作废，如需新地址请重新执行 `pair serve`。
+- 观察当前项目的实时事件流：`pair watch --jsonl`；查看登记的项目：`pair project list`。
+- 工作台地址由 `pair serve` 输出，默认端口 `7247`，附带一次性 `?token=`。浏览器换取会话 Cookie 后令牌即作废，会话在常驻进程重启后依然有效；如需新地址请重新执行 `pair serve`。
 - `pair mcp` 与宿主会话同生命周期，不会因构建指纹变化而重启常驻进程。重新编译后需先执行 `pair serve --stop`，再重启宿主会话。
 - 调试插件：`claude -p --plugin-dir plugin/claude-code --debug=mcp,hooks` 可输出 MCP 连接、工具调用与 Hook 日志。会话 ID 取自 `CLAUDE_CODE_SESSION_ID`，未设置时默认为 `mcp-<pid>`。
-- 在临时仓库中试用时，请将二进制置于独立路径，避免与其他运行中的常驻进程共用构建指纹。
+- 在临时仓库中试用时，请将二进制置于独立路径并按上文隔离环境，避免与其他运行中的常驻进程共用构建指纹与数据目录。
 
 ## 开发约定
 

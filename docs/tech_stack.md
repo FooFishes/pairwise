@@ -8,8 +8,8 @@
 
 - **语言与版本**：Go，通过 `go.mod` 中的 `toolchain` 固定为当前最新稳定版。写保护 Hook 在每次编辑工具调用时均会启动一次 `pair`，Go 具备毫秒级冷启动开销；交叉编译产出单个静态二进制文件，分发时不依赖额外运行时。
 - **CLI 框架**：`spf13/cobra`。生态成熟，子命令组织、Shell 补全与帮助生成开箱即用。
-- **配置**：`.pair/config.toml` 直接使用 `pelletier/go-toml/v2` 解析，环境变量仅承载少量覆盖项（例如 `PAIR_SESSION_ID`、`PAIR_RUNTIME_DIR`）。项目仅有一份配置文件，不引入 viper 等重量级配置框架。
-- **常驻进程生命周期**：任意 CLI 命令或 MCP 工具检测到常驻进程未运行时自动在后台拉起，使用 `gofrs/flock` 文件锁保证每个工作树仅运行一个实例。
+- **配置**：`.pair/config.toml` 直接使用 `pelletier/go-toml/v2` 解析，环境变量仅承载少量覆盖项（例如 `PAIR_SESSION_ID`、`PAIR_HOME`、`PAIR_PORT`、`PAIR_RUNTIME_DIR`）。项目仅有一份配置文件，不引入 viper 等重量级配置框架。
+- **常驻进程生命周期**：任意 CLI 命令或 MCP 工具检测到常驻进程未运行时自动在后台拉起，使用 `gofrs/flock` 文件锁保证每个用户（每个 `PAIR_HOME`）仅运行一个实例，并以工作树级文件锁保证同一工作树同一时刻只由一个实例托管。项目登记与工作台会话是用户级目录下的 JSON 文件，数据量极小，不为此引入数据库。
 - **MCP 服务**：采用官方 Go SDK `modelcontextprotocol/go-sdk`（v1.x），`pair mcp` 通过其 stdio 传输暴露工具并读取 `initialize` 中的客户端信息。协议细节交由 SDK 处理，Pairwise 仅负责工具到 RPC 的参数映射。
 - **桌面通知**：`gen2brain/beeep`，以统一接口覆盖 macOS、Linux（D-Bus / `notify-send`）与 Windows 桌面通知，调用失败仅记录日志。
 - **日志**：标准库 `log/slog`。
@@ -38,8 +38,9 @@
 
 ## 5. 进程间通信与接口契约
 
-- **单一 HTTP 接口、双入口**：常驻进程基于标准库 `net/http` 同时监听工作树私有的 Unix Domain Socket（供 CLI 与 MCP 服务调用）与 `127.0.0.1` 随机端口（供工作台调用），两侧共享同一套处理逻辑。全平台统一使用 Unix Domain Socket（Windows 10 1803 起原生支持），不再单独实现 Named Pipe。受系统 Socket 路径长度上限约束（macOS 为 104 字节），Socket 文件不置于 `$GIT_DIR/pair/` 下，而放在用户运行目录中，以工作树根路径哈希命名。
-- **推送采用 SSE**：推送仅需从常驻进程单向发往工作台，工作台写操作通过普通 HTTP 请求完成，因此无需引入 WebSocket。事件按递增序号持久化，断线重连凭 `Last-Event-ID` 补发；`pair watch --jsonl` 消费同一条事件流。
+- **单一 HTTP 接口、双入口**：常驻进程基于标准库 `net/http` 同时监听用户私有的 Unix Domain Socket（供 CLI 与 MCP 服务调用）与 `127.0.0.1` 固定端口（默认 `7247`，供工作台调用；被占用时退回随机端口），两侧共享同一套处理逻辑。全平台统一使用 Unix Domain Socket（Windows 10 1803 起原生支持），不再单独实现 Named Pipe。受系统 Socket 路径长度上限约束（macOS 为 104 字节），Socket 文件放在用户运行目录中，以 `PAIR_HOME` 路径哈希命名。
+- **项目是请求数据**：参考 Codex app-server「进程按用户唯一、工作目录是请求参数、状态挂在资源上」的做法，常驻进程不绑定项目，每个请求在消息体中携带项目 ID 并路由到对应项目；不为此引入自定义请求头，也不照搬其 JSON-RPC 与 WebSocket 协议，仍沿用 ConnectRPC 与 SSE。
+- **推送采用 SSE**：推送仅需从常驻进程单向发往工作台，工作台写操作通过普通 HTTP 请求完成，因此无需引入 WebSocket。事件按项目内递增的序号持久化，订阅单个项目时断线重连凭 `Last-Event-ID` 补发，`pair watch --jsonl` 消费当前项目的事件流；工作台订阅全部项目的实时合流，重连后整体刷新，不为跨项目续传另设序号。
 - **接口契约**：ConnectRPC + buf。`.proto` 契约文件保存在仓库中，统一生成 Go 服务端、Go 客户端（CLI 与 MCP 服务）与 TypeScript 客户端（工作台）。阻塞等待采用普通一元 RPC，由客户端上下文控制超时与取消，无需额外长连接协议。
 - **本地端口安全**：`pair serve --open` 生成一次性访问令牌附在工作台地址中，服务端同时校验 `Host` 与 `Origin`，防御 DNS 重绑定与跨站请求。
 

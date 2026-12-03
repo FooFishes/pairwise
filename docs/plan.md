@@ -6,7 +6,7 @@
 
 ## 1. 交付范围
 
-- **本轮交付**：Go 单二进制 `pair`（全功能 CLI + 工作树常驻进程 + stdio MCP 服务 `pair mcp`）、内嵌窄屏本地 Web 工作台、Git 合并驱动、Claude Code 插件（MCP 注册 + `.pair/` 写保护 Hook + `SKILL.md`）、CI 与 GoReleaser 配置。
+- **本轮交付**：Go 单二进制 `pair`（全功能 CLI + 用户级常驻进程 + stdio MCP 服务 `pair mcp`）、内嵌的多项目窄屏本地 Web 工作台、Git 合并驱动、Claude Code 插件（MCP 注册 + `.pair/` 写保护 Hook + `SKILL.md`）、CI 与 GoReleaser 配置。
 - **后续阶段（本轮不做）**：Desktop 桌面端、IDE 内嵌面板、OpenCode 插件。
 - **跨平台支持**：支持 macOS、Linux 与 Windows，CI 在三个平台上运行全部检查与测试；仓库通过 `.gitattributes` 固定 LF 检出，确保测试数据不受 `core.autocrlf` 影响。
 - **发布配置**：CI 与 GoReleaser / Homebrew tap 仅提供配置文件，本地无法验证实际发布。
@@ -24,6 +24,8 @@
   4. **Web 工作台**：窄屏伴随布局、等待列表、决策卡片、文档审阅、就地编辑与按需字词差异。
   5. **宿主接入与周边**：插件改为 `.mcp.json` + `.pair/` 写保护 Hook，重写 `SKILL.md`、`scripts/accept-claude.sh`、`testdata/script/*.txtar`、`README.md` 与 `AGENTS.md`。验收时使用真实的 `claude -p --plugin-dir plugin/claude-code` 会话跑通 MCP 阻塞调用。
 
+- **已完成 · 项目解耦**：常驻进程由每个工作树一个改为每个用户一个，项目成为请求里的数据；工作台改为固定地址、可长期打开、承载全部项目，新增项目登记与 `pair project` 命令。原有的工作树级常驻进程、随机端口与单项目工作台直接移除，不保留兼容层。
+
 每个阶段的完成标准：`go build ./...`、`go vet ./...` 与全部测试通过，并在临时 Git 仓库中使用真实二进制跑通该阶段功能。
 
 ## 3. 包结构
@@ -38,20 +40,20 @@ internal/gitx/       对系统 git 命令的薄封装
 internal/repo/       定位工作树与 $GIT_DIR、读取 config.toml、加载 .pair/ 全部文档、scope 匹配
 internal/store/      $GIT_DIR/pair/ 运行态：SQLite（阻塞请求、事件）与 bases/、confirmed/ 快照
 internal/check/      语法与引用校验、check --diff，可脱离常驻进程运行
-internal/core/       业务操作，直接实现生成的 PairServiceHandler 接口；管理阻塞请求的等待者
-internal/daemon/     常驻进程：文件锁、UDS + 127.0.0.1 监听、访问令牌与 Host/Origin 校验、SSE、文件监听、桌面通知
-internal/client/     CLI 与 MCP 侧：发现或拉起常驻进程、Connect 客户端、SSE 订阅
+internal/core/       单个项目的业务操作，直接实现生成的 PairServiceHandler 接口；管理阻塞请求的等待者
+internal/daemon/     用户级常驻进程：文件锁、UDS + 127.0.0.1 监听、项目登记与按项目路由、访问令牌与 Host/Origin 校验、SSE、文件监听、桌面通知
+internal/client/     CLI 与 MCP 侧：发现或拉起常驻进程、登记当前项目、Connect 客户端、SSE 订阅
 internal/output/     面向模型的文本渲染（「下一步」与「修复操作」），CLI 与 MCP 共用
 internal/mcp/        stdio MCP 服务：工具定义与参数映射
 internal/cli/        cobra 命令行
 internal/hook/       宿主 Hook 输入输出适配（Claude Code JSON）
-web/                 React + Vite 工作台；web/embed.go 通过 embed 打包 web/dist
+web/                 React + Vite 多项目工作台；web/embed.go 通过 embed 打包 web/dist
 plugin/claude-code/  Claude Code 插件：.mcp.json、hooks/hooks.json 与 SKILL.md
 scripts/             需要真实宿主的手动验收脚本
 testdata/script/     testscript 端到端用例
 ```
 
-依赖方向：`cli → {client, output, mcp}`；`mcp → {client, output}`；`client → gen`；`daemon → core → {doc, merge, repo, store, check, gitx}`；`check → {doc, repo, gitx}`；`merge → doc`。`cli` 与 `mcp` 均不依赖 `core`，只有 `init`、`check`、`merge-driver` 这类必须脱离常驻进程运行的命令直接调用 `check`、`merge` 与 `repo`。`core → hook`、`cli → hook`：`internal/hook` 仅负责宿主 JSON 的解析与渲染，不含业务判断；`cli` 仅使用它读取事件名与输入中的工作目录。
+依赖方向：`cli → {client, output, mcp}`；`mcp → {client, output, repo}`；`client → {gen, daemon}`；`core → {daemon, doc, merge, repo, store, check, gitx}`；`daemon → {gitx, repo}`；`check → {doc, repo, gitx}`；`merge → doc`。`core` 实现 `daemon.Service`，由 `cmd/pair` 把它的工厂经 `cli` 交给 `daemon.Run`，`daemon` 与 `cli` 都不依赖 `core` 的具体实现。`cli` 与 `mcp` 均不依赖 `core`，只有 `init`、`check`、`merge-driver` 这类必须脱离常驻进程运行的命令直接调用 `check`、`merge` 与 `repo`。`core → hook`、`cli → hook`：`internal/hook` 仅负责宿主 JSON 的解析与渲染，不含业务判断；`cli` 仅使用它读取事件名与输入中的工作目录。
 
 ## 4. 补充约定
 
@@ -59,17 +61,29 @@ testdata/script/     testscript 端到端用例
 
 ### 4.1 进程与通信
 
-- **不经常驻进程的命令**：`init`、`check`、`merge-driver` 在进程内直接执行（CI 与 `git merge` 期间不应拉起后台进程）；其余命令与 `pair mcp` 的全部工具一律经 Unix Socket 调用常驻进程，未运行时自动拉起。
-- **常驻进程入口**：隐藏子命令 `pair daemon` 以前台方式运行常驻进程，自动拉起时以脱离终端的子进程执行（Windows 上分配独立隐藏控制台而非无控制台进程，避免每次调用 git 时弹出新控制台）。`pair serve` 确保常驻进程运行并输出工作台地址；`pair serve --stop` 停止当前工作树的常驻进程，等待其释放文件锁，或当文件锁已由另一 PID 持有时返回（正在等待的 `pair mcp` 会立即拉起新实例）。
-- **Socket 路径**：运行目录依次取 `$PAIR_RUNTIME_DIR`、`$XDG_RUNTIME_DIR` 与系统临时目录；其下的用户私有目录 `pair-<uid>`（权限 `0700`，属主必须为当前用户，否则报错）中存放 `<工作树根路径 SHA-256 前 16 位>.sock`；Windows 上私有目录名为 `pair`，访问控制交由 ACL，不校验属主与权限位。当路径连同结尾 NUL 超出系统上限（macOS 104 字节、Linux 108 字节）时报错，并给出设置更短 `PAIR_RUNTIME_DIR` 的修复命令。
-- **运行信息**：`$GIT_DIR/pair/daemon.json` 记录 PID、Socket 路径、HTTP 端口与构建指纹。客户端每次建立连接时按该记录中的 Socket 连接（无记录时按规则推算），因此运行目录环境变量与常驻进程不同也可正常连接；文件锁被占用却无法连接时报错并给出 `kill <pid>` 修复命令。CLI 检测到构建指纹与自身不一致（升级或重新编译）时请求旧进程退出，待其释放文件锁后再拉起，并发的多个 CLI 最终连接至同一个新实例。构建指纹取可执行文件的大小与修改时间。工作树未初始化时不拉起常驻进程。
+- **常驻进程按用户唯一**：常驻进程不属于任何项目。每个用户级目录（`$PAIR_HOME`，默认 `~/.pairwise`，权限 `0700`）仅运行一个实例，托管全部登记的项目；项目只是请求里的数据，状态挂在项目上而不是进程或连接上。该目录存放 `daemon.json`（运行信息）、`daemon.lock`（单实例文件锁）、`daemon.log`、`projects.json`（项目登记）与 `sessions.json`（工作台会话）。
+- **不经常驻进程的命令**：`init`、`check`、`merge-driver` 在进程内直接执行（CI 与 `git merge` 期间不应拉起后台进程）；其余命令与 `pair mcp` 的全部工具一律经 Unix Socket 调用常驻进程，未运行时自动拉起。项目内的命令在连接前先于本地确认当前目录位于已初始化的工作树中，未初始化时直接报错，不拉起常驻进程。
+- **常驻进程入口**：隐藏子命令 `pair daemon` 以前台方式运行常驻进程，自动拉起时以脱离终端的子进程执行（Windows 上分配独立隐藏控制台而非无控制台进程，避免每次调用 git 时弹出新控制台）。`pair serve` 可在任意目录执行，确保常驻进程运行并输出工作台地址；在已初始化的工作树中执行时顺带登记该项目，地址指向该项目（`#/p/<id>`）。`pair serve --stop` 停止常驻进程（全部项目随之关闭），等待其释放文件锁，或当文件锁已由另一 PID 持有时返回（正在等待的 `pair mcp` 会立即拉起新实例）。
+- **项目**：项目即 Git 工作树，ID 为工作树根路径 SHA-256 的前 12 位十六进制。
+  - **登记**：CLI 命令与 MCP 工具首次在某个工作树中执行时经 `OpenProject` 自动登记，无需事先操作；`pair project add [<dir>]`、`pair project remove [<dir>|<id>]`、`pair project list` 与工作台「添加项目」显式管理登记。登记表保存在 `$PAIR_HOME/projects.json`，跨重启保留；无法打开的工作树不会被登记。
+  - **打开**：项目在首次被访问时打开，此后一直保持打开。打开时持有工作树级文件锁 `$GIT_DIR/pair/daemon.lock`，同一工作树同一时刻只由一个常驻进程托管；锁被另一个 `PAIR_HOME` 的实例或旧版本残留进程占用时报错并给出修复操作。
+  - **无法打开的项目**：目录已不存在、不再是工作树根目录、尚未初始化或被占用的项目保留登记，在项目列表中带原因列出，每次访问时重试。已打开的项目仅在根目录消失时关闭；切换到没有 `.pair/` 的分支不关闭项目，内存中的等待者不受影响。
+  - **移除**：`RemoveProject` 仅取消登记并关闭项目，不改动工作树中的任何文件；项目仍有等待回应的请求时拒绝，避免等待中的会话悬空。
+  - **运行态**：项目的运行态仍位于各自的 `$GIT_DIR/pair/`（见 4.8 节），不集中到 `$PAIR_HOME`。
+- **请求路由**：`PairService` 的每个请求在消息体的 `project` 字段携带项目 ID，常驻进程据此转给对应项目，不使用自定义请求头。项目未登记时返回 `NotFound`，修复操作为在项目目录中执行 `pair project add`。
+- **Socket 路径**：运行目录依次取 `$PAIR_RUNTIME_DIR`、`$XDG_RUNTIME_DIR` 与系统临时目录；其下的用户私有目录 `pair-<uid>`（权限 `0700`，属主必须为当前用户，否则报错）中存放 `<PAIR_HOME 路径 SHA-256 前 16 位>.sock`；Windows 上私有目录名为 `pair`，访问控制交由 ACL，不校验属主与权限位。当路径连同结尾 NUL 超出系统上限（macOS 104 字节、Linux 108 字节）时报错，并给出设置更短 `PAIR_RUNTIME_DIR` 的修复命令。
+- **运行信息**：`$PAIR_HOME/daemon.json` 记录 PID、Socket 路径、HTTP 端口、构建指纹、版本与启动时间。客户端每次建立连接时按该记录中的 Socket 连接（无记录时按规则推算），因此运行目录环境变量与常驻进程不同也可正常连接；文件锁被占用却无法连接时报错并给出 `kill <pid>` 修复命令。CLI 检测到构建指纹与自身不一致（升级或重新编译）时请求旧进程退出，待其释放文件锁后再拉起，并发的多个 CLI 最终连接至同一个新实例。构建指纹取可执行文件的大小与修改时间。
 - **`pair mcp` 不按指纹重启**：`pair mcp` 与宿主会话同生命周期，版本可能旧于常驻进程。连接时不因指纹不一致请求常驻进程退出（避免旧会话与新 CLI 反复重启常驻进程），常驻进程未运行时按磁盘上的当前可执行文件拉起；调用因契约不兼容失败时返回错误，修复操作为重启宿主会话；当 `pair mcp` 新于常驻进程时重启会话无效，需先执行 `pair serve --stop`。
 - **长时 RPC**：`Wait` 为普通一元 RPC，常驻进程的 HTTP 服务不设读写超时，等待时长由客户端上下文控制。
-- **事件推送**：RPC 走 Connect，事件流采用独立的标准 SSE 端点 `GET /events`，通过 `id:` 字段携带递增序号，支持 `Last-Event-ID` 请求头与 `?since=` 参数补发；浏览器直接使用 `EventSource`，`pair watch --jsonl` 经 Unix Socket 读取同一端点。事件类型为 `doc_changed`、`branch_changed`、`request_changed`，`ids` 分别携带文档 ID 与请求 ID。
+- **事件推送**：RPC 走 Connect，事件流采用独立的标准 SSE 端点 `GET /events`，每条事件带所属项目 ID。
+  - **单个项目**：`GET /events?project=<id>` 通过 `id:` 字段携带项目内递增的序号，支持 `Last-Event-ID` 请求头与 `?since=` 参数补发；`pair watch --jsonl` 经 Unix Socket 读取当前项目的事件流，默认从 `Status` 返回的最新序号之后开始。
+  - **全部项目**：不带 `project` 时为全部项目事件与项目登记变化的实时合流，不带 `id:`、不补发（各项目的序号各自独立，无法合成一个可续传的序号）；工作台只订阅这一条流，浏览器 `EventSource` 断线重连成功后整体刷新，补齐断线期间的状态。
+  - **事件类型**：`doc_changed`、`branch_changed`、`request_changed`（`ids` 分别携带文档 ID 与请求 ID），以及只出现在全部项目流中的 `projects_changed`（项目登记、移除，或项目能否打开发生变化）。
 - **状态校准与配置**：每次请求开始时按当时的 HEAD 与磁盘内容校准分支与文档索引，紧随 `git checkout` 或外部编辑的命令不依赖文件监听的去抖延迟；文件监听仅负责推送事件。`.pair/config.toml` 随索引一同重新读取，内容无效时沿用上一份有效配置。配置项包括 `ignore_globs`（`check --diff` 忽略的源码路径）与 `ask_wait_timeout_secs`（CLI `ask` / `review` / `wait` 单次阻塞等待的默认秒数，内置默认 `90`）。
 - **退出码**：成功为 0，业务错误与检查未通过为 1，用法错误为 2；常驻进程判定的参数或输入无效（`InvalidArgument`）同样为 2。CLI 等待超时、请求跳过或取消均不属于错误，退出码为 0。
-- **工作台访问令牌**：`pair serve` 每次输出的工作台地址附带一次性 `?token=`，首个请求换取 `HttpOnly; SameSite=Strict` 会话 Cookie 后令牌即作废；`Host` 仅接受 `127.0.0.1:<port>` 与 `localhost:<port>`，携带 `Origin` 的请求必须同源。Unix Socket 入口不校验令牌，由文件权限隔离。
-- **桌面通知**：常驻进程在创建阻塞请求时发送系统桌面通知，标题为请求类型（「待决策」或「待审阅」），正文为请求标题；平台不支持或发送失败时静默忽略，仅记录日志；环境变量 `PAIR_NO_NOTIFY` 非空时不发送通知，供测试使用。
+- **工作台地址**：工作台监听 `127.0.0.1` 的固定端口，取 `$PAIR_PORT`，默认 `7247`，地址固定才能长期开着或收藏；端口被占用时退回随机端口并记入日志（CLI 与 MCP 不受影响），`PAIR_PORT=0` 表示始终使用随机端口，供测试使用。
+- **工作台访问令牌**：`pair serve` 每次输出的工作台地址附带一次性 `?token=`，首个请求换取 `HttpOnly; SameSite=Strict` 会话 Cookie 后令牌即作废；`Host` 仅接受 `127.0.0.1:<port>` 与 `localhost:<port>`，携带 `Origin` 的请求必须同源。会话保存在 `$PAIR_HOME/sessions.json`（权限 `0600`），有效期 30 天，常驻进程重启或升级后已打开的工作台无需重新换取。Unix Socket 入口不校验令牌，由文件权限隔离。
+- **桌面通知**：常驻进程在创建阻塞请求时发送系统桌面通知，标题为请求类型（「待决策」或「待审阅」）与项目名，正文为请求标题；平台不支持或发送失败时静默忽略，仅记录日志；环境变量 `PAIR_NO_NOTIFY` 非空时不发送通知，供测试使用。
 
 ### 4.2 文档模型
 
@@ -129,9 +143,9 @@ testdata/script/     testscript 端到端用例
 
 ### 4.5 阻塞交互
 
-`ask` 与 `review` 为会话级阻塞请求，存储于运行态 SQLite，不写入工作区。多个会话同时等待时各自按请求 ID 独立阻塞，互不干扰。
+`ask` 与 `review` 为会话级阻塞请求，存储于所属项目的运行态 SQLite，不写入工作区。多个会话同时等待时各自按请求 ID 独立阻塞，互不干扰；不同项目的请求互不可见。
 
-- **请求 ID 与会话**：请求 ID 格式为 `r-<n>`（SQLite 自增序号）。每个请求记录发起会话：`pair mcp` 读取宿主注入的 `CLAUDE_CODE_SESSION_ID`，未设置时取 `mcp-<pid>`，宿主名取 MCP `initialize` 中的 `clientInfo.name`；CLI 读取 `--session`，未传入时取 `PAIR_SESSION_ID`，宿主名记为 `cli`。会话仅作为请求标签，不单独建表，也无需注册或绑定；等待列表按会话分组。
+- **请求 ID 与会话**：请求 ID 格式为 `r-<n>`（项目内的 SQLite 自增序号），只在项目内唯一，跨项目引用请求时必须带项目 ID。每个请求记录发起会话：`pair mcp` 读取宿主注入的 `CLAUDE_CODE_SESSION_ID`，未设置时取 `mcp-<pid>`，宿主名取 MCP `initialize` 中的 `clientInfo.name`；CLI 读取 `--session`，未传入时取 `PAIR_SESSION_ID`，宿主名记为 `cli`。会话仅作为请求标签，不单独建表，也无需注册或绑定；等待列表按项目与会话分组。
 - **状态流转**：`pending` → `answered`（开发者选择方案、发送自定义回复或完成审阅）| `skipped`（仅 `ask`：使用默认方案或暂不决定）| `cancelled`（取消）。终态请求保留于数据库中，等待列表默认展示 `pending` 并可展开近期已结束记录；每次状态变化均推送 `request_changed`。
 - **取消机制**：MCP 侧等待被宿主取消（例如按 Esc）或 `pair mcp` 与常驻进程连接断开时，对应的 `pending` 请求标为 `cancelled`；CLI 因 `--timeout` 返回时请求保持 `pending`，供 `pair wait` 续等。开发者可在工作台通过 `Respond` 取消任意 `pending` 请求（含 `review`），避免异常残留。
 - **创建与等待**：`Ask` 与 `Review` RPC 校验并创建请求后立即返回请求 ID，阻塞发生在 `Wait`。MCP 的 `ask` 与 `review` 工具在内部先创建再等待，直到开发者回应后返回。
@@ -144,12 +158,15 @@ testdata/script/     testscript 端到端用例
 
 ### 4.6 CLI 与 MCP 工具清单
 
-CLI（面向 Agent 的命令输出遵循设计文档 7.1 节：成功附带「下一步」，失败附带「修复操作」；`--json` 输出结构化 JSON）：
+CLI（面向 Agent 的命令输出遵循设计文档 7.1 节：成功附带「下一步」，失败附带「修复操作」；`--json` 输出结构化 JSON）。除 `serve` 与 `project` 外，命令都作用于当前目录所在的项目：
 
 ```text
 pair init                                           # 初始化 .pair/、config.toml、.gitattributes，注册合并驱动并输出轻迁移指引
-pair serve [--open] [--stop]                        # 确保常驻进程运行并输出工作台地址 / 停止常驻进程
-pair status                                         # 文档概况、待核对计数与等待中的请求
+pair serve [--open] [--stop]                        # 确保常驻进程运行并输出工作台地址 / 停止常驻进程，可在任意目录执行
+pair project add [<dir>]                            # 登记目录所在的工作树（默认当前目录）
+pair project remove [<dir>|<id>]                    # 取消登记，不改动工作树中的文件
+pair project list                                   # 列出已登记的项目
+pair status                                         # 当前项目的文档概况、待核对计数与等待中的请求
 pair list [modules|flows]
 pair show <id[#sec]>                                # 原文 + 区块状态标注 + 整文件基准哈希
 pair lookup <path...>
@@ -160,12 +177,12 @@ pair review <id[#sec]>... [--title <t>] [--message <m>] [--session <id>] [--time
 pair wait <request-id> [--timeout <s>]
 pair confirm <id[#sec]>
 pair mcp                                            # stdio MCP 服务，供宿主启动
-pair watch --jsonl                                  # 实时事件流
+pair watch --jsonl [--since <seq>]                  # 当前项目的实时事件流
 pair hook before-tool                               # 宿主 PreToolUse Hook
 pair merge-driver [--virtual --marker-size <n>] <base> <ours> <theirs>
 ```
 
-MCP 工具（服务名 `pair`，宿主按自身规则加前缀；每个工具仅返回文本内容，与等价 CLI 子命令输出一致；不附 `structuredContent`，因为 Claude Code 存在该字段时仅将 JSON 传给模型）：
+MCP 工具（服务名 `pair`，宿主按自身规则加前缀；作用于 `pair mcp` 启动目录所在的项目；每个工具仅返回文本内容，与等价 CLI 子命令输出一致；不附 `structuredContent`，因为 Claude Code 存在该字段时仅将 JSON 传给模型）：
 
 - `status`、`list {kind?}`、`show {target}`、`lookup {paths}`：读取。
 - `update {target, content, base?, kind?, baseline?}`：写入。
@@ -174,30 +191,39 @@ MCP 工具（服务名 `pair`，宿主按自身规则加前缀；每个工具仅
 
 ### 4.7 RPC 契约
 
-`proto/pair/v1/pair.proto` 中的 `PairService` 包含以下 RPC：
+`proto/pair/v1/pair.proto` 定义两个服务。
 
-- **工作区与文档**：`Ping`、`Status`、`ListDocs`、`GetDoc`、`Show`、`Lookup`、`Check`、`SectionDiff`（返回确认原文与当前原文，供工作台按需切换字词差异）。
+`DaemonService` 是常驻进程自身的接口，与项目无关：
+
+- **进程**：`Ping`（返回版本、构建指纹、PID、工作台端口与启动时间）、`Shutdown`。
+- **项目登记**：`OpenProject {dir}`（定位目录所在的工作树并打开其项目，尚未登记时登记；`dir` 为绝对路径，可用 `~` 表示主目录）、`ListProjects`、`RemoveProject {id}`。`Project {id, root, name, added_at, error}`，`error` 非空表示项目当前无法打开；分支与各项计数由各项目的 `Status` 提供。
+- **路径补全**：`ListDirs {prefix}` 按路径前缀列出目录，供工作台「添加项目」使用：`prefix` 以分隔符结尾时列出该目录的子目录，否则列出父目录中名称以末段开头（不区分大小写）的目录；隐藏目录只在末段以 `.` 开头时列出，最多返回 50 项。`Dir {path, name, initialized}`，`initialized` 表示目录下已有 `.pair/`。
+
+`PairService` 是单个项目内的接口，每个请求消息都带 `project` 字段（下文省略），包含以下 RPC：
+
+- **工作区与文档**：`Status`、`ListDocs`、`GetDoc`、`Show`、`Lookup`、`Check`、`SectionDiff`（返回确认原文与当前原文，供工作台按需切换字词差异）。
 - **写入**：`Update`（Agent）、`Edit`（工作台）、`EditPoint`（工作台条目操作）、`Confirm`。
 - **阻塞交互**：`Ask`、`Review`、`Wait`、`Respond`（工作台回应）、`ListRequests`。
-- **宿主与进程**：`Hook`（仅 `before-tool`）、`Shutdown`。
+- **宿主**：`Hook`（仅 `before-tool`）。
 
 主要消息结构：
 
 - `DocKind` 仅含 `MODULE`、`FLOW`；`SectionStatus` 仅含 `CONFIRMED`、`PENDING`；`DocSummary` 计数包括 `section_count`、`pending_count`、`point_count`（已确认区块内的待核对条目数，待核对区块中的条目随区块核对，不单独计数）、`workaround_count`。`Section.points` 为条目树：`Point {hash, pending, marker, block, children}`，`marker` 为列表项的标记（无序为 `•`，有序为 `1.` 形式，非列表项为空），`block` 为条目自身的内容块。
 - `UpdateRequest {target, content, base, kind, baseline}` → `UpdateResponse {doc_id, path, base, created, changed, diff}`。
 - `EditRequest {target, content, base}` → `EditResponse {doc_id, base}`；`EditPointRequest {target, point, op, index, old_value, value}` → `EditPointResponse {doc_id, base}`，`op` 为 `ACCEPT | REMOVE | SET_VALUE`；`ConfirmRequest {target}` → `ConfirmResponse {doc_id, sections, base}`。
-- `StatusResponse {root, branch, docs, pending_count, point_count, waiting, error_count, warning_count, ui_url}`，其中 `waiting` 为等待中的请求数。
+- `StatusResponse {root, branch, docs, pending_count, point_count, waiting, error_count, warning_count, ui_url, last_seq}`，其中 `waiting` 为等待中的请求数，`ui_url` 是项目在工作台中的地址（不含令牌），`last_seq` 为项目当前最新的事件序号。
 - `SessionRef {id, client, cwd}`。
 - `Interaction {id, kind, state, session, branch, title, created_at, closed_at, ask, review, answer}`：`kind` 为 `ASK | REVIEW`，`state` 为 `PENDING | ANSWERED | SKIPPED | CANCELLED`。
 - `AskCard {body, blocks, targets, options, default_option}`，`options` 为 `pw:compare` 的方案列表（复用 `BlockItem`）；`ReviewSpec {message, targets, sections}`，`sections` 为审阅起点的区块快照（`target`、原文、状态与待核对条目数 `point_count`）。
 - `Answer {pick, pick_title, note, reply, comment, sections, bases}`：`sections` 为 `ReviewOutcome {target, outcome, note, diff}`，`outcome` 为 `confirmed | edited | noted | untouched`；`bases` 为 `DocBase {doc_id, base}` 列表。
 - `AskRequest {session, title, body, targets, default_option}` → `AskResponse {request}`；`ReviewRequest {session, title, message, targets}` → `ReviewResponse {request}`；`WaitRequest {id, timeout_secs, cancel_on_disconnect}`（`timeout_secs` 为 0 表示不限时；`cancel_on_disconnect` 为真时调用方断开即取消请求，供 `pair mcp` 使用）→ `WaitResponse {request}`；`RespondRequest {id, pick, note, reply, skip, cancel, comment, section_notes}` → `RespondResponse {request}`，`cancel` 用于开发者取消请求；`ListRequestsRequest {include_closed}` → `ListRequestsResponse {requests}`。
 - `HookRequest {event, payload}`，`event` 仅接受 `before-tool`；`HookResponse {output}`。
-- `Event {seq, type, at, branch, ids}`，`type` 见 4.1 节。
+- `Event {seq, type, at, branch, ids, project}`，`type` 见 4.1 节；`seq` 在项目内递增，`projects_changed` 不带 `seq` 与 `project`。
 
 ### 4.8 运行态存储与迁移
 
-- `$GIT_DIR/pair/` 下存放：`pair.db`（SQLite，WAL 模式）、`bases/`、`confirmed/`、`daemon.json`、`daemon.log`。
+- 每个项目的 `$GIT_DIR/pair/` 下存放：`pair.db`（SQLite，WAL 模式）、`bases/`、`confirmed/` 与 `daemon.lock`（工作树级文件锁，见 4.1 节）。项目解耦没有改动表结构。
+- 用户级目录 `$PAIR_HOME` 下存放与项目无关的文件：`daemon.json`、`daemon.lock`、`daemon.log`、`projects.json` 与 `sessions.json`，均为 JSON 或纯文本，不使用数据库。
 - 已有两条迁移保持不变，追加第 3 条：
 
   ```sql
@@ -224,16 +250,20 @@ MCP 工具（服务名 `pair`，宿主按自身规则加前缀；每个工具仅
 
 ### 4.9 Web 工作台
 
-- **形态**：窄屏伴随视图，设计宽度 400–520px，与终端或 IDE 并排常驻；不设最小宽度。单栏布局，不设右侧整栏。
-- **顶栏**：文档切换器（⌘K，按「模块」与「流程」分组，包含待核对内容的文档带提示点）与「待回应」入口（展示等待中的请求数）。连接断开时顶栏下方展开一行状态提示，附带可一键复制的 `pair serve --open`。
-- **等待列表**：一等入口，按会话分组列出等待回应的请求，每行展示宿主、会话、请求类型（「决策」或「审阅」）、标题与已等待时长；点选即可进入对应请求视图，底部可展开查看「最近结束」。
+- **形态**：窄屏伴随视图，设计宽度 400–520px，与终端或 IDE 并排常驻；不设最小宽度。单栏布局，不设右侧整栏。一个工作台承载全部项目，地址固定，可长期打开。
+- **顶栏**：左侧为「全部项目」入口与切换器（⌘K）：切换器按钮显示当前项目与文档，浮层按「模块」与「流程」列出当前项目的文档（包含待核对内容的文档带提示点），并列出全部项目供切换。右侧为「待回应」入口，展示全部项目中等待的请求数。连接断开时顶栏下方展开一行状态提示，附带可一键复制的 `pair serve --open`。
+- **项目总览**：工作台的首页，列出登记的项目：名称、路径（放不下时从开头截断）、分支、文档数、待核对数（有待核对条目或校验错误时一并列出）与等待回应的请求数；无法打开的项目以原因代替状态。悬停可移除项目（二次确认，仍有等待中的请求时被拒绝并提示原因）。列表末行为「添加项目…」，底部展示常驻进程的版本、PID、端口与已运行时长。
+- **添加项目**：「前往文件夹」式浮层。输入路径时逐级列出匹配的目录，已初始化的目录带标记；`⇥` 进入选中的目录，`↩` 添加已初始化的目录（未初始化的目录则进入），`⌘↩` 直接添加输入的路径。既非绝对路径也不以 `~` 开头的输入按主目录下的相对路径处理。添加成功后进入该项目，失败时在浮层内显示原因与修复操作。
+- **等待列表**：一等入口，汇总全部项目，按项目与会话分组列出等待回应的请求，每组标题展示项目、宿主与会话，每行展示请求类型（「决策」或「审阅」）、标题与已等待时长；点选即可进入对应请求视图，底部可展开查看全部项目中「最近结束」的请求（带所属项目）。
+- **新请求提示**：任一项目出现新的等待请求时弹出通知，带项目名与标题，可一键打开；页面标题带等待数。
 - **决策视图（`ask`）**：展示标题、富渲染的上下文正文（Mermaid、`pw-layout`、`pw:scenarios`、`@module#sec` 引用）与方案卡片（窄屏纵向堆叠），默认方案带「默认」标记；底部提供备注输入、「确认选择」/「选择「方案」」/「发送回复」、「自定义回复」以及「使用默认方案」/「暂不决定」。
 - **审阅视图（`review`）**：Agent 的说明置顶，聚焦展示改动区块并高亮待核对条目；每个区块支持确认、就地编辑与「添加意见」；底部提供总体意见输入，以及根据是否填写意见动态呈现的「通过审阅」或「提交意见」。
 - **文档视图**：区块始终以富视觉组件渲染（Mermaid 画布、`pw-layout` 线框、`pw:compare` 对比卡、`pw:scenarios` 标签栏、`pw:workaround` 状态卡）；待核对区块与待核对条目轻高亮；
 - **大纲**：区块正文按条目树渲染。有下级的条目可展开或折叠：标题、加粗段落与冒号段落引出的条目默认展开，列表项默认折叠并在行尾显示下级数量，内部含待核对条目时展开。待核对条目左侧以橙色竖线标出，悬停时行尾出现「移除」与「接受」。条目自身文字中的行内代码可点击原地修改，回车保存，Esc 取消。「待核对」筛选下只显示待核对条目及其上级。
 顶部吸附的分段控件在「全部」「待核对」「过渡项」间切换筛选，文档无过渡项时不显示该项；字词差异仅在区块待核对且存在确认原文时可切换查看。
 - **就地编辑**：区块进入编辑态后显示 Markdown 源码编辑器，「保存并确认」调用 `Edit`（携带进入编辑时读取的 `base`，确认规则见 4.4 节）；发生冲突时在编辑器内提示，保留当前编辑并提供「复制当前内容」与「载入最新版本」。
-- **路由**：`#/waiting`（等待列表）、`#/doc/<kind>/<id>[/<sec>]` 与 `#/request/<id>`；首次打开且恰有一条等待中的请求时直达该请求，多条时进入等待列表，否则打开第一篇文档。
+- **路由**：`#/`（项目总览）、`#/waiting`（等待列表）与项目内的 `#/p/<project>`、`#/p/<project>/doc/<kind>/<id>[/<sec>]`、`#/p/<project>/request/<id>`。`#/p/<project>` 是进入项目的默认入口，也是 `pair serve` 与 `ui_url` 给出的地址：项目恰有一条等待中的请求时直达该请求，否则打开第一篇文档；没有文档而有多条请求时进入等待列表。项目未登记或无法打开时说明原因并提供返回项目总览的入口。
+- **数据与事件**：项目内的查询都以项目 ID 为键；工作台只订阅一条全部项目的事件流，按事件所属项目失效对应查询，`projects_changed` 刷新项目列表。
 
 ### 4.10 校验
 
@@ -278,9 +308,12 @@ MCP 工具（服务名 `pair`，宿主按自身规则加前缀；每个工具仅
 - 合并驱动可自动合并 Frontmatter 邻行改动与不同区块改动，同区块冲突时写入冲突标记并以非零状态码退出。
 - `check --diff` 在源码命中 `scope` 而模块文档未更新时报错并给出修复命令。
 - `before-tool` 禁止编辑工具直接写入 `.pair/**`，对其余调用不输出。
-- 同一工作树仅运行一个常驻进程；断线重连凭 `Last-Event-ID` 补发错过的事件。
+- 每个 `PAIR_HOME` 仅运行一个常驻进程，并发启动最终连接到同一个实例；同一工作树同一时刻只由一个常驻进程托管；单个项目的事件流断线重连凭 `Last-Event-ID` 补发错过的事件。
+- 一个常驻进程同时托管多个项目：项目首次使用时自动登记，登记跨重启保留；两个项目的请求编号可以相同，回应其中一个只唤醒对应项目的会话；仍有等待中请求的项目拒绝移除；工作树被删除的项目带原因列出并可按 ID 移除。
+- `pair serve` 可在任意目录执行；未初始化的工作树不拉起常驻进程。
+- 工作台会话在常驻进程重启后仍然有效。
 - 非本机 `Host`、跨站 `Origin`、无令牌或无会话 Cookie 的工作台请求均被拒绝。
-- 工作台在 400px 宽度下可完整完成等待列表浏览、决策、审阅与就地编辑。
+- 工作台在 400px 宽度下可完整完成项目总览、添加项目、等待列表浏览、决策、审阅与就地编辑。
 - 所有面向模型的成功输出附带「下一步」，失败输出附带可直接执行的「修复操作」。
 
 ## 6. 并行开发约定

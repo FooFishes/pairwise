@@ -21,6 +21,8 @@ pair init          # 初始化 .pair/ 目录、注册 Git 合并驱动并输出�
 pair serve --open  # 启动常驻进程并在浏览器中打开本地工作台
 ```
 
+常驻进程按用户唯一，不与项目绑定：在任意已初始化的仓库中执行 `pair` 命令或调用 MCP 工具时，该仓库会自动登记为项目。工作台地址固定为 `http://127.0.0.1:7247`，可以长期开着，在一处查看全部项目的文档与等待中的请求，也可以在其中添加与移除项目。
+
 已有代码的仓库无需一次性迁完，可将 `pair init` 输出的轻迁移指引交给 Agent 分步执行：
 
 1. 先为每个页面或子系统创建仅含 `id`、`scope` 与导语的模块骨架。
@@ -49,14 +51,17 @@ MCP 服务与 Hook 均直接调用 `pair`，启动 Claude Code 时需确保 `pai
 ## 常用命令
 
 - `pair init`：初始化 `.pair/` 目录、注册 Git 合并驱动并输出轻迁移指引。
-- `pair serve [--open] [--stop]`：启动、连接或停止当前工作树的常驻进程，并输出工作台地址。
+- `pair serve [--open] [--stop]`：启动、连接或停止常驻进程，并输出工作台地址；可在任意目录执行。
+- `pair project add [<dir>]`、`pair project remove [<dir>|<id>]`、`pair project list`：管理登记的项目。
 - `pair status`、`pair list`、`pair show <id[#sec]>`、`pair lookup <path...>`：查看文档概况、内容、状态与源码映射。
 - `pair update <id[#sec]> [--base <hash>] [--kind module|flow] [--baseline]`：三路合并更新文档或区块。
 - `pair confirm <id[#sec]>`：确认区块并清空待核对条目。
 - `pair ask`、`pair review <id[#sec]...>`、`pair wait <request-id>`：发起决策或审阅请求，等待开发者回应。
 - `pair check [--strict] [--diff [<base-ref>]]`：校验文档语法与引用。`--diff` 检查改动源码对应的模块文档是否同步更新，适用于 CI。
 - `pair mcp`：启动 stdio MCP 服务，供宿主调用。
-- `pair watch --jsonl`：持续输出文档、分支与请求变更的事件流。
+- `pair watch --jsonl`：持续输出当前项目文档、分支与请求变更的事件流。
+
+环境变量 `PAIR_HOME`（默认 `~/.pairwise`）指定常驻进程的数据目录，`PAIR_PORT`（默认 `7247`）指定工作台端口。
 
 执行 `pair <命令> --help` 查看完整参数说明。
 
