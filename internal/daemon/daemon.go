@@ -1,8 +1,9 @@
-// Package daemon 运行工作树常驻进程.
+// Package daemon 运行用户级常驻进程.
 //
-// 同一套 HTTP 处理逻辑同时监听工作树私有的 Unix Domain Socket (供 CLI, 不校验令牌)
-// 与 127.0.0.1 随机端口 (供界面, 校验访问令牌、Host 与 Origin). RPC 走 Connect,
-// 事件流是独立的 SSE 端点 GET /events, 界面静态资源由 web 包内嵌.
+// 常驻进程按用户唯一, 不属于任何项目: 项目登记在 $PAIR_HOME 中, 作为请求里的数据按需打开.
+// 同一套 HTTP 处理逻辑同时监听私有的 Unix Domain Socket (供 CLI 与 MCP, 不校验令牌)
+// 与 127.0.0.1 固定端口 (供工作台, 校验访问令牌、Host 与 Origin). RPC 走 Connect,
+// 事件流是独立的 SSE 端点 GET /events, 工作台静态资源由 web 包内嵌.
 package daemon
 
 import (
@@ -14,24 +15,23 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"log/slog"
 	"net"
 	"net/http"
 	"os"
 	"path/filepath"
+	"strconv"
 	"sync"
 	"syscall"
 	"time"
 
-	"github.com/fsnotify/fsnotify"
 	"github.com/gofrs/flock"
 
 	pairv1 "github.com/FooFishes/pairwise/gen/pair/v1"
 	"github.com/FooFishes/pairwise/gen/pair/v1/pairv1connect"
-	"github.com/FooFishes/pairwise/internal/gitx"
-	"github.com/FooFishes/pairwise/internal/repo"
 )
 
-// Service 是常驻进程托管的业务实现, 由 core.Workspace 提供.
+// Service 是常驻进程托管的单个项目的业务实现, 由 core.Workspace 提供.
 type Service interface {
 	pairv1connect.PairServiceHandler
 	// Subscribe 订阅此后追加的事件, cancel 后通道关闭.
@@ -42,14 +42,15 @@ type Service interface {
 	Reload(ctx context.Context)
 	// BranchChanged 在 HEAD 变化后按新分支重建索引.
 	BranchChanged(ctx context.Context)
-	// SetUIURL 告知界面地址(不含令牌), 供输出提示使用.
+	// SetUIURL 告知项目在工作台中的地址(不含令牌), 供输出提示使用.
 	SetUIURL(url string)
-	// Done 在收到 Shutdown 请求后关闭.
-	Done() <-chan struct{}
 	Close() error
 }
 
-// Info 是 $GIT_DIR/pair/daemon.json 中记录的运行信息.
+// NewService 打开 root 处的工作树, 由 core 包注册, 避免 daemon 反向依赖 core 的具体实现.
+type NewService func(ctx context.Context, root string) (Service, error)
+
+// Info 是 $PAIR_HOME/daemon.json 中记录的运行信息.
 type Info struct {
 	PID         int    `json:"pid"`
 	Socket      string `json:"socket"`
@@ -65,13 +66,34 @@ var ErrShutdown = errors.New("常驻进程正在关闭")
 // Version 由构建时 -ldflags 注入.
 var Version = "dev"
 
-// SocketPath 返回工作树的 Unix Socket 路径: 运行目录 ($PAIR_RUNTIME_DIR, 其次 $XDG_RUNTIME_DIR,
-// 再次系统临时目录) 下每用户私有目录中的 <工作树根路径 SHA-256 前 16 位>.sock.
+const (
+	// HomeEnv 指定常驻进程的用户级目录, 默认为 ~/.pairwise.
+	HomeEnv = "PAIR_HOME"
+	// PortEnv 指定工作台端口, 0 表示随机端口.
+	PortEnv = "PAIR_PORT"
+	// DefaultPort 是工作台的默认端口: 地址固定, 工作台才能长期开着或收藏.
+	DefaultPort = 7247
+)
+
+// Home 返回常驻进程的用户级目录, 其中存放项目登记、工作台会话、运行信息、文件锁与日志.
+func Home() (string, error) {
+	if dir := os.Getenv(HomeEnv); dir != "" {
+		return filepath.Abs(dir)
+	}
+	home, err := os.UserHomeDir()
+	if err != nil {
+		return "", fmt.Errorf("无法确定用户主目录：%w。\n修复操作：执行 `export %s=<目录>` 指定常驻进程的数据目录后重试", err, HomeEnv)
+	}
+	return filepath.Join(home, ".pairwise"), nil
+}
+
+// SocketPath 返回常驻进程的 Unix Socket 路径: 运行目录 ($PAIR_RUNTIME_DIR, 其次 $XDG_RUNTIME_DIR,
+// 再次系统临时目录) 下每用户私有目录中的 <home 路径 SHA-256 前 16 位>.sock.
 // 私有目录不存在时以 0700 创建, 已存在时必须通过 checkPrivate.
-func SocketPath(root string) (string, error) {
+func SocketPath(home string) (string, error) {
 	runtime := cmp.Or(os.Getenv("PAIR_RUNTIME_DIR"), os.Getenv("XDG_RUNTIME_DIR"), os.TempDir())
 	dir := filepath.Join(runtime, userDir)
-	sum := sha256.Sum256([]byte(root))
+	sum := sha256.Sum256([]byte(home))
 	sock := filepath.Join(dir, hex.EncodeToString(sum[:8])+".sock")
 	// sun_path 还要容纳结尾的空字符.
 	if limit := len(syscall.RawSockaddrUnix{}.Path); len(sock) >= limit {
@@ -93,18 +115,23 @@ func SocketPath(root string) (string, error) {
 }
 
 // InfoPath 返回 daemon.json 的路径.
-func InfoPath(stateDir string) string {
-	return filepath.Join(stateDir, "daemon.json")
+func InfoPath(home string) string {
+	return filepath.Join(home, "daemon.json")
 }
 
-// LockPath 返回保证每个工作树只有一个常驻进程的文件锁路径.
-func LockPath(stateDir string) string {
-	return filepath.Join(stateDir, "daemon.lock")
+// LockPath 返回保证每个 home 只有一个常驻进程的文件锁路径.
+func LockPath(home string) string {
+	return filepath.Join(home, "daemon.lock")
+}
+
+// LogPath 返回后台拉起的常驻进程的日志路径.
+func LogPath(home string) string {
+	return filepath.Join(home, "daemon.log")
 }
 
 // ReadInfo 读取运行信息.
-func ReadInfo(stateDir string) (*Info, error) {
-	data, err := os.ReadFile(InfoPath(stateDir))
+func ReadInfo(home string) (*Info, error) {
+	data, err := os.ReadFile(InfoPath(home))
 	if err != nil {
 		return nil, err
 	}
@@ -133,22 +160,18 @@ var fingerprint = sync.OnceValue(func() string {
 	return fmt.Sprintf("%d-%d", fi.Size(), fi.ModTime().UnixNano())
 })
 
-// NewService 由 core 包注册, 避免 daemon 反向依赖 core 的具体实现.
-type NewService func(ctx context.Context, dir string) (Service, error)
-
-// Run 在前台运行 dir 所在工作树的常驻进程, 直到 ctx 结束或收到 Shutdown.
-// 已有实例持有文件锁时立即返回错误.
-func Run(ctx context.Context, dir string, newService NewService) error {
+// Run 在前台运行常驻进程, 直到 ctx 结束或收到 Shutdown. 已有实例持有文件锁时立即返回错误.
+func Run(ctx context.Context, newService NewService) error {
 	fp := Fingerprint()
-	r, err := gitx.Open(ctx, dir)
+	home, err := Home()
 	if err != nil {
 		return err
 	}
-	stateDir := filepath.Join(r.GitDir, "pair")
-	if err := os.MkdirAll(stateDir, 0o755); err != nil {
+	// 目录中有工作台会话, 只对当前用户开放.
+	if err := os.MkdirAll(home, 0o700); err != nil {
 		return err
 	}
-	lock := flock.New(LockPath(stateDir))
+	lock := flock.New(LockPath(home))
 	locked, err := lock.TryLock()
 	if err != nil {
 		return err
@@ -156,14 +179,14 @@ func Run(ctx context.Context, dir string, newService NewService) error {
 	if !locked {
 		return errors.New("常驻进程已在运行")
 	}
-	// 释放锁放在最后: 锁一旦释放就可能有新实例启动, 此前必须已关闭业务实现.
+	// 释放锁放在最后: 锁一旦释放就可能有新实例启动, 此前必须已关闭全部项目.
 	defer func() { _ = lock.Unlock() }()
 	// 崩溃残留的运行信息指向已失效的 pid 与 socket, 拿到锁后立即清除.
-	if err := os.Remove(InfoPath(stateDir)); err != nil && !errors.Is(err, fs.ErrNotExist) {
+	if err := os.Remove(InfoPath(home)); err != nil && !errors.Is(err, fs.ErrNotExist) {
 		return err
 	}
 
-	sock, err := SocketPath(r.Root)
+	sock, err := SocketPath(home)
 	if err != nil {
 		return err
 	}
@@ -171,24 +194,32 @@ func Run(ctx context.Context, dir string, newService NewService) error {
 	if err := os.Remove(sock); err != nil && !errors.Is(err, fs.ErrNotExist) {
 		return err
 	}
-	svc, err := newService(ctx, r.Root)
-	if err != nil {
-		return err
-	}
-	defer svc.Close()
-
 	// socket 位于私有目录中, 由目录权限隔离其他用户; UnixListener 关闭时自动删除 socket 文件.
 	unixLn, err := net.Listen("unix", sock)
 	if err != nil {
 		return err
 	}
 	defer unixLn.Close()
-	tcpLn, err := net.Listen("tcp", "127.0.0.1:0")
+	tcpLn, err := listenTCP()
 	if err != nil {
 		return err
 	}
 	defer tcpLn.Close()
 	port := tcpLn.Addr().(*net.TCPAddr).Port
+
+	// baseCtx 在关闭时以 ErrShutdown 取消, 结束 SSE、阻塞等待与各项目的文件监听.
+	// 它不继承 ctx 的取消, 使请求能凭取消原因区分常驻进程关闭与客户端断开.
+	baseCtx, cancel := context.WithCancelCause(context.WithoutCancel(ctx))
+	defer cancel(ErrShutdown)
+	startedAt := time.Now()
+	hub, err := newHub(baseCtx, home, port, startedAt, newService)
+	if err != nil {
+		return err
+	}
+	handler, err := newHandler(hub, home, port)
+	if err != nil {
+		return err
+	}
 
 	info, err := json.Marshal(Info{
 		PID:         os.Getpid(),
@@ -196,37 +227,18 @@ func Run(ctx context.Context, dir string, newService NewService) error {
 		Port:        port,
 		Fingerprint: fp,
 		Version:     Version,
-		StartedAt:   time.Now().Unix(),
+		StartedAt:   startedAt.Unix(),
 	})
 	if err != nil {
 		return err
 	}
-	if err := os.WriteFile(InfoPath(stateDir), info, 0o644); err != nil {
+	if err := os.WriteFile(InfoPath(home), info, 0o644); err != nil {
 		return err
 	}
-	defer os.Remove(InfoPath(stateDir))
-	svc.SetUIURL(fmt.Sprintf("http://127.0.0.1:%d/", port))
-
-	w, err := fsnotify.NewWatcher()
-	if err != nil {
-		return err
-	}
-	defer w.Close()
-	pairDir, head := filepath.Join(r.Root, repo.Dir), r.HeadPath()
-	if err := watchPaths(w, pairDir, head); err != nil {
-		return err
-	}
-
-	// baseCtx 在关闭时以 ErrShutdown 取消, 结束 SSE、阻塞等待与文件监听; 文件监听退出后才关闭业务实现.
-	// 它不继承 ctx 的取消, 使请求能凭取消原因区分常驻进程关闭与客户端断开.
-	var wg sync.WaitGroup
-	defer wg.Wait()
-	baseCtx, cancel := context.WithCancelCause(context.WithoutCancel(ctx))
-	defer cancel(ErrShutdown)
-	wg.Go(func() { watch(baseCtx, w, pairDir, head, svc) })
+	defer os.Remove(InfoPath(home))
 
 	srv := &http.Server{
-		Handler:           newHandler(svc, port),
+		Handler:           handler,
 		ReadHeaderTimeout: 10 * time.Second,
 		BaseContext:       func(net.Listener) context.Context { return baseCtx },
 	}
@@ -236,7 +248,7 @@ func Run(ctx context.Context, dir string, newService NewService) error {
 
 	select {
 	case <-ctx.Done():
-	case <-svc.Done():
+	case <-hub.done:
 	case err = <-served:
 	}
 	cancel(ErrShutdown)
@@ -245,11 +257,33 @@ func Run(ctx context.Context, dir string, newService NewService) error {
 	if srv.Shutdown(shutdownCtx) != nil {
 		srv.Close()
 	}
+	// 请求全部结束后才关闭项目: 文件监听退出, 存储关闭, 工作树锁释放.
+	hub.close()
 	return err
 }
 
-// TokenPath 是只在 Unix Socket 上开放的端点, POST 后生成一次性界面访问令牌并返回带令牌的地址.
+// listenTCP 监听工作台端口: $PAIR_PORT, 未设置时为 DefaultPort. 端口被占用时退回随机端口,
+// 另一个 home 的常驻进程或其他程序占用端口不应使 CLI 与 MCP 不可用.
+func listenTCP() (net.Listener, error) {
+	port := DefaultPort
+	if v := os.Getenv(PortEnv); v != "" {
+		n, err := strconv.Atoi(v)
+		if err != nil || n < 0 || n > 65535 {
+			return nil, fmt.Errorf("%s 的取值 %q 不是有效端口。\n修复操作：执行 `export %s=%d` 后重试", PortEnv, v, PortEnv, DefaultPort)
+		}
+		port = n
+	}
+	ln, err := net.Listen("tcp", net.JoinHostPort("127.0.0.1", strconv.Itoa(port)))
+	if err == nil || port == 0 {
+		return ln, err
+	}
+	slog.Warn("工作台端口不可用，改用随机端口", "port", port, "err", err)
+	return net.Listen("tcp", "127.0.0.1:0")
+}
+
+// TokenPath 是只在 Unix Socket 上开放的端点, POST 后生成一次性工作台访问令牌并返回带令牌的地址.
 const TokenPath = "/token"
 
-// EventsPath 是 SSE 事件流端点.
+// EventsPath 是 SSE 事件流端点. 带 ?project=<id> 时订阅单个项目, 支持按序号补发;
+// 不带时订阅全部项目与项目登记的实时事件.
 const EventsPath = "/events"

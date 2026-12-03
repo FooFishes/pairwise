@@ -43,6 +43,9 @@ func TestScript(t *testing.T) {
 				return err
 			}
 			env.Setenv("PAIR_RUNTIME_DIR", runtime)
+			// 每个用例一个常驻进程: 用户级目录各自独立, 工作台端口随机, 并行执行互不干扰.
+			env.Setenv("PAIR_HOME", filepath.Join(runtime, "home"))
+			env.Setenv("PAIR_PORT", "0")
 			env.Setenv("PAIR_NO_NOTIFY", "1")
 			// 供用例复制出构建指纹不同的另一份可执行文件.
 			exe, err := exec.LookPath("pair")

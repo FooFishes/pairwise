@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"path/filepath"
 	"slices"
 	"strings"
 	"time"
@@ -137,7 +138,7 @@ func (w *Workspace) create(r *pairv1.Interaction) (*pairv1.Interaction, error) {
 	if r.Kind == kindReview {
 		kind = "待审阅"
 	}
-	daemon.Notify(kind, r.Title)
+	daemon.Notify(kind+" · "+filepath.Base(w.repo.Root()), r.Title)
 	return r, nil
 }
 

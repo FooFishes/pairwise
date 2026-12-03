@@ -36,10 +36,11 @@ stdout 'discover 发现页（.pair/modules/discover.md）：区块 3，待核对
 pair serve
 grab PORT 'http://127\.0\.0\.1:([0-9]+)/' stdout
 grab TOKEN '\?token=([A-Z0-9]+)' stdout
+grab PROJECT '#/p/([0-9a-f]{12})' stdout
 env UI=http://127.0.0.1:$PORT
 http GET $UI/?token=$TOKEN
 grab COOKIE 'Set-Cookie: ([^;]+);' stdout
-http -H 'Cookie: '$COOKIE -H 'Content-Type: application/json' POST $UI/pair.v1.PairService/EditPoint '{"target":"discover#stage","point":"646edd48b6e3","op":"POINT_OP_SET_VALUE","index":0,"oldValue":"60","value":"90"}'
+http -H 'Cookie: '$COOKIE -H 'Content-Type: application/json' POST $UI/pair.v1.PairService/EditPoint '{"project":"'$PROJECT'","target":"discover#stage","point":"646edd48b6e3","op":"POINT_OP_SET_VALUE","index":0,"oldValue":"60","value":"90"}'
 stdout '^status 200$'
 grep '  - 同一手机号 `90` 秒内 `1` 次' .pair/modules/discover.md
 pair show 'discover#stage'
@@ -47,7 +48,7 @@ stdout '^- #stage「舞台」：已确认$'
 stdout -count=1 '待核对条目：'
 stdout '^  - 待核对条目：超限后返回统一提示（'
 # 条目哈希即内容地址: 条目已变化后旧哈希失效.
-! http -H 'Cookie: '$COOKIE -H 'Content-Type: application/json' POST $UI/pair.v1.PairService/EditPoint '{"target":"discover#stage","point":"646edd48b6e3","op":"POINT_OP_REMOVE"}'
+! http -H 'Cookie: '$COOKIE -H 'Content-Type: application/json' POST $UI/pair.v1.PairService/EditPoint '{"project":"'$PROJECT'","target":"discover#stage","point":"646edd48b6e3","op":"POINT_OP_REMOVE"}'
 stdout '^status 409$'
 
 # 确认区块: 条目并入确认内容, pending 清空.

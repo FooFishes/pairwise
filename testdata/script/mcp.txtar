@@ -28,6 +28,7 @@ stderr '^修复操作：传入 kind=module 或 kind=flow'
 pair serve
 grab PORT 'http://127\.0\.0\.1:([0-9]+)/' stdout
 grab TOKEN '\?token=([A-Z0-9]+)' stdout
+grab PROJECT '#/p/([0-9a-f]{12})' stdout
 env UI=http://127.0.0.1:$PORT
 env RPC=$UI/pair.v1.PairService
 http GET $UI/?token=$TOKEN
@@ -36,9 +37,9 @@ grab COOKIE 'Set-Cookie: ([^;]+);' stdout
 # ask 阻塞到开发者决策; 请求记录宿主注入的会话 ID 与 initialize 中的客户端名.
 mcpcall ask title=是否分页 body=@in/card.md 'targets:=["discover#tabs"]' default_option=paged &ask&
 poll '等待开发者回应的请求：1' pair status
-http -H 'Cookie: '$COOKIE -H 'Content-Type: application/json' POST $RPC/ListRequests '{}'
+http -H 'Cookie: '$COOKIE -H 'Content-Type: application/json' POST $RPC/ListRequests '{"project":"'$PROJECT'"}'
 stdout '"session":\s*\{"id":\s*"s-mcp",\s*"client":\s*"pairtest",'
-http -H 'Cookie: '$COOKIE -H 'Content-Type: application/json' POST $RPC/Respond '{"id":"r-1","pick":"infinite","note":"先试试"}'
+http -H 'Cookie: '$COOKIE -H 'Content-Type: application/json' POST $RPC/Respond '{"project":"'$PROJECT'","id":"r-1","pick":"infinite","note":"先试试"}'
 wait ask
 stdout '^开发者选择方案 infinite（无限滚动）$'
 stdout '^备注：先试试$'
@@ -69,11 +70,12 @@ pair serve --stop
 pair serve
 grab PORT 'http://127\.0\.0\.1:([0-9]+)/' stdout
 grab TOKEN '\?token=([A-Z0-9]+)' stdout
+grab PROJECT '#/p/([0-9a-f]{12})' stdout
 env UI=http://127.0.0.1:$PORT
 env RPC=$UI/pair.v1.PairService
 http GET $UI/?token=$TOKEN
 grab COOKIE 'Set-Cookie: ([^;]+);' stdout
-http -H 'Cookie: '$COOKIE -H 'Content-Type: application/json' POST $RPC/Respond '{"id":"r-4","skip":true}'
+http -H 'Cookie: '$COOKIE -H 'Content-Type: application/json' POST $RPC/Respond '{"project":"'$PROJECT'","id":"r-4","skip":true}'
 wait a2
 stdout '^开发者选择使用默认方案 paged（分页）$'
 

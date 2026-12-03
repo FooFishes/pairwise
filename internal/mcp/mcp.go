@@ -16,6 +16,7 @@ import (
 	pairv1 "github.com/FooFishes/pairwise/gen/pair/v1"
 	"github.com/FooFishes/pairwise/internal/client"
 	"github.com/FooFishes/pairwise/internal/output"
+	"github.com/FooFishes/pairwise/internal/repo"
 )
 
 // heartbeat 是阻塞等待期间进度通知的间隔, 小于宿主的工具空闲超时.
@@ -84,8 +85,8 @@ type reviewIn struct {
 }
 
 func (s *server) status(ctx context.Context, _ *mcp.CallToolRequest, _ none) (*mcp.CallToolResult, any, error) {
-	return call(ctx, s, func(c *client.Client) (*pairv1.StatusResponse, error) {
-		return c.Status(ctx, &pairv1.StatusRequest{})
+	return call(ctx, s, func(c *client.Client, project string) (*pairv1.StatusResponse, error) {
+		return c.Status(ctx, &pairv1.StatusRequest{Project: project})
 	}, output.Status)
 }
 
@@ -95,14 +96,14 @@ func (s *server) list(ctx context.Context, _ *mcp.CallToolRequest, in listIn) (*
 	if !ok {
 		return nil, nil, errors.New("kind 仅支持 module 或 flow\n修复操作：传入 kind=module 或 kind=flow，或省略 kind 以列出全部")
 	}
-	return call(ctx, s, func(c *client.Client) (*pairv1.ListDocsResponse, error) {
-		return c.ListDocs(ctx, &pairv1.ListDocsRequest{Kind: kind})
+	return call(ctx, s, func(c *client.Client, project string) (*pairv1.ListDocsResponse, error) {
+		return c.ListDocs(ctx, &pairv1.ListDocsRequest{Project: project, Kind: kind})
 	}, func(res *pairv1.ListDocsResponse) string { return output.List(res, kind) })
 }
 
 func (s *server) show(ctx context.Context, _ *mcp.CallToolRequest, in showIn) (*mcp.CallToolResult, any, error) {
-	return call(ctx, s, func(c *client.Client) (*pairv1.ShowResponse, error) {
-		return c.Show(ctx, &pairv1.ShowRequest{Target: in.Target})
+	return call(ctx, s, func(c *client.Client, project string) (*pairv1.ShowResponse, error) {
+		return c.Show(ctx, &pairv1.ShowRequest{Project: project, Target: in.Target})
 	}, output.Show)
 }
 
@@ -114,8 +115,8 @@ func (s *server) lookup(ctx context.Context, _ *mcp.CallToolRequest, in lookupIn
 		}
 		paths[i] = p
 	}
-	return call(ctx, s, func(c *client.Client) (*pairv1.LookupResponse, error) {
-		return c.Lookup(ctx, &pairv1.LookupRequest{Paths: paths})
+	return call(ctx, s, func(c *client.Client, project string) (*pairv1.LookupResponse, error) {
+		return c.Lookup(ctx, &pairv1.LookupRequest{Project: project, Paths: paths})
 	}, output.Lookup)
 }
 
@@ -123,30 +124,48 @@ func (s *server) update(ctx context.Context, _ *mcp.CallToolRequest, in updateIn
 	if in.Kind == "" {
 		in.Kind = "module"
 	}
-	return call(ctx, s, func(c *client.Client) (*pairv1.UpdateResponse, error) {
-		return c.Update(ctx, &pairv1.UpdateRequest{Target: in.Target, Content: in.Content, Base: in.Base, Kind: in.Kind, Baseline: in.Baseline})
+	return call(ctx, s, func(c *client.Client, project string) (*pairv1.UpdateResponse, error) {
+		return c.Update(ctx, &pairv1.UpdateRequest{Project: project, Target: in.Target, Content: in.Content, Base: in.Base, Kind: in.Kind, Baseline: in.Baseline})
 	}, func(res *pairv1.UpdateResponse) string { return output.Update(in.Target, res) })
 }
 
 func (s *server) ask(ctx context.Context, req *mcp.CallToolRequest, in askIn) (*mcp.CallToolResult, any, error) {
-	return s.block(ctx, req, func(c *client.Client, ref *pairv1.SessionRef) (*pairv1.Interaction, error) {
-		res, err := c.Ask(ctx, &pairv1.AskRequest{Session: ref, Title: in.Title, Body: in.Body, Targets: in.Targets, DefaultOption: in.DefaultOption})
+	return s.block(ctx, req, func(c *client.Client, project string, ref *pairv1.SessionRef) (*pairv1.Interaction, error) {
+		res, err := c.Ask(ctx, &pairv1.AskRequest{Project: project, Session: ref, Title: in.Title, Body: in.Body, Targets: in.Targets, DefaultOption: in.DefaultOption})
 		return res.GetRequest(), err
 	})
 }
 
 func (s *server) review(ctx context.Context, req *mcp.CallToolRequest, in reviewIn) (*mcp.CallToolResult, any, error) {
-	return s.block(ctx, req, func(c *client.Client, ref *pairv1.SessionRef) (*pairv1.Interaction, error) {
-		res, err := c.Review(ctx, &pairv1.ReviewRequest{Session: ref, Title: in.Title, Message: in.Message, Targets: in.Targets})
+	return s.block(ctx, req, func(c *client.Client, project string, ref *pairv1.SessionRef) (*pairv1.Interaction, error) {
+		res, err := c.Review(ctx, &pairv1.ReviewRequest{Project: project, Session: ref, Title: in.Title, Message: in.Message, Targets: in.Targets})
 		return res.GetRequest(), err
 	})
+}
+
+// dial 连接常驻进程 (接受任意版本, 必要时拉起) 并打开工作目录所在工作树的项目, 返回项目 ID.
+// 工作树是否已初始化在本进程内先行判断, 未初始化时不拉起常驻进程.
+func (s *server) dial(ctx context.Context) (*client.Client, string, error) {
+	r, err := repo.Open(ctx, s.dir)
+	if err != nil {
+		return nil, "", err
+	}
+	c, err := client.DialAny(ctx)
+	if err != nil {
+		return nil, "", err
+	}
+	p, err := c.Project(ctx, r.Root())
+	if err != nil {
+		return nil, "", err
+	}
+	return c, p.Id, nil
 }
 
 // block 创建请求后一直等到开发者回应. 以 cancel_on_disconnect 等待: 工具调用被取消或本进程退出时
 // 常驻进程把请求标为已取消. 常驻进程自身关闭不算取消, 重新连接 (必要时拉起) 后续等同一请求.
 func (s *server) block(ctx context.Context, req *mcp.CallToolRequest,
-	create func(*client.Client, *pairv1.SessionRef) (*pairv1.Interaction, error)) (*mcp.CallToolResult, any, error) {
-	c, err := client.DialAny(ctx, s.dir)
+	create func(*client.Client, string, *pairv1.SessionRef) (*pairv1.Interaction, error)) (*mcp.CallToolResult, any, error) {
+	c, project, err := s.dial(ctx)
 	if err != nil {
 		return nil, nil, toolErr(err)
 	}
@@ -154,21 +173,21 @@ func (s *server) block(ctx context.Context, req *mcp.CallToolRequest,
 	if p := req.Session.InitializeParams(); p != nil && p.ClientInfo != nil {
 		ref.Client = p.ClientInfo.Name
 	}
-	r, err := create(c, ref)
+	r, err := create(c, project, ref)
 	if err != nil {
 		return nil, nil, toolErr(err)
 	}
 	stop := progress(ctx, req)
 	defer stop()
 	for {
-		res, err := c.Wait(ctx, &pairv1.WaitRequest{Id: r.Id, CancelOnDisconnect: true})
+		res, err := c.Wait(ctx, &pairv1.WaitRequest{Project: project, Id: r.Id, CancelOnDisconnect: true})
 		if err == nil {
 			return result(output.Request(res.Request))
 		}
 		if connect.CodeOf(err) != connect.CodeUnavailable || ctx.Err() != nil {
 			return nil, nil, toolErr(err)
 		}
-		if c, err = client.DialAny(ctx, s.dir); err != nil {
+		if c, project, err = s.dial(ctx); err != nil {
 			return nil, nil, toolErr(err)
 		}
 	}
@@ -197,13 +216,13 @@ func progress(ctx context.Context, req *mcp.CallToolRequest) (stop func()) {
 	return cancel
 }
 
-// call 连接常驻进程执行一次 RPC 并渲染结果.
-func call[Res proto.Message](ctx context.Context, s *server, rpc func(*client.Client) (Res, error), text func(Res) string) (*mcp.CallToolResult, any, error) {
-	c, err := client.DialAny(ctx, s.dir)
+// call 在工作目录所在的项目上执行一次 RPC 并渲染结果.
+func call[Res proto.Message](ctx context.Context, s *server, rpc func(c *client.Client, project string) (Res, error), text func(Res) string) (*mcp.CallToolResult, any, error) {
+	c, project, err := s.dial(ctx)
 	if err != nil {
 		return nil, nil, toolErr(err)
 	}
-	res, err := rpc(c)
+	res, err := rpc(c, project)
 	if err != nil {
 		return nil, nil, toolErr(err)
 	}

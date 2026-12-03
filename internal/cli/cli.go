@@ -20,9 +20,9 @@ import (
 	"google.golang.org/protobuf/encoding/protojson"
 	"google.golang.org/protobuf/proto"
 
-	"github.com/FooFishes/pairwise/gen/pair/v1/pairv1connect"
 	"github.com/FooFishes/pairwise/internal/client"
 	"github.com/FooFishes/pairwise/internal/daemon"
+	"github.com/FooFishes/pairwise/internal/repo"
 )
 
 // Execute 运行命令行并返回退出码. newService 用于隐藏子命令 pair daemon 启动常驻进程,
@@ -102,7 +102,7 @@ func newRoot(newService daemon.NewService) *cobra.Command {
 	pf.StringVar(&a.session, "session", os.Getenv("PAIR_SESSION_ID"), "发起 ask 与 review 的会话 ID（默认读取环境变量 PAIR_SESSION_ID）")
 	root.AddCommand(
 		a.initCmd(), a.checkCmd(), a.mergeDriverCmd(),
-		a.serveCmd(), a.statusCmd(), a.listCmd(), a.showCmd(), a.lookupCmd(),
+		a.serveCmd(), a.projectCmd(), a.statusCmd(), a.listCmd(), a.showCmd(), a.lookupCmd(),
 		a.updateCmd(), a.confirmCmd(), a.askCmd(), a.reviewCmd(), a.waitCmd(),
 		a.mcpCmd(), a.watchCmd(), a.hookCmd(), a.daemonCmd(),
 	)
@@ -217,23 +217,37 @@ func writeJSON(w io.Writer, msg proto.Message, indent bool) error {
 	return err
 }
 
-// dial 连接当前目录所在工作树的常驻进程, 未运行时自动拉起.
-func dial(cmd *cobra.Command) (*client.Client, error) {
+// dial 连接常驻进程 (未运行时自动拉起) 并打开当前目录所在工作树的项目, 返回项目 ID.
+// 工作树是否已初始化在本进程内先行判断, 未初始化时不拉起常驻进程.
+func dial(cmd *cobra.Command) (*client.Client, string, error) {
 	dir, err := os.Getwd()
 	if err != nil {
-		return nil, err
+		return nil, "", err
 	}
-	return client.Dial(cmd.Context(), dir)
+	ctx := cmd.Context()
+	r, err := repo.Open(ctx, dir)
+	if err != nil {
+		return nil, "", err
+	}
+	c, err := client.Dial(ctx)
+	if err != nil {
+		return nil, "", err
+	}
+	p, err := c.Project(ctx, r.Root())
+	if err != nil {
+		return nil, "", err
+	}
+	return c, p.Id, nil
 }
 
-// rpc 连接常驻进程调用 method, 按 --json 或 text 输出响应.
-func rpc[Req any, Res proto.Message](a *app, cmd *cobra.Command,
-	method func(pairv1connect.PairServiceClient, context.Context, Req) (Res, error), req Req, text func(Res) string) error {
-	c, err := dial(cmd)
+// rpc 在当前项目上执行 call, 按 --json 或 text 输出响应.
+func rpc[Res proto.Message](a *app, cmd *cobra.Command,
+	call func(c *client.Client, ctx context.Context, project string) (Res, error), text func(Res) string) error {
+	c, project, err := dial(cmd)
 	if err != nil {
 		return err
 	}
-	res, err := method(c, cmd.Context(), req)
+	res, err := call(c, cmd.Context(), project)
 	if err != nil {
 		return err
 	}

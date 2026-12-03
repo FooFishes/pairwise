@@ -4,10 +4,23 @@ package pair.v1;
 
 option go_package = "github.com/FooFishes/pairwise/gen/pair/v1;pairv1";
 
-// PairService 是常驻进程对 CLI、MCP Server 与界面提供的唯一接口.
+// DaemonService 是常驻进程自身的接口: 进程信息与项目登记, 不属于任何项目.
+// 常驻进程按用户唯一, 项目只是请求里的数据.
+service DaemonService {
+  rpc Ping(PingRequest) returns (PingResponse);
+  rpc Shutdown(ShutdownRequest) returns (ShutdownResponse);
+
+  // OpenProject 定位目录所在的工作树并返回其项目, 尚未登记时登记. CLI、MCP 与工作台「添加项目」共用.
+  rpc OpenProject(OpenProjectRequest) returns (OpenProjectResponse);
+  rpc ListProjects(ListProjectsRequest) returns (ListProjectsResponse);
+  rpc RemoveProject(RemoveProjectRequest) returns (RemoveProjectResponse);
+  // ListDirs 按路径前缀列出目录, 供工作台添加项目时补全路径.
+  rpc ListDirs(ListDirsRequest) returns (ListDirsResponse);
+}
+
+// PairService 是单个项目内的接口, 每个请求以 project 字段携带 OpenProject 或 ListProjects 返回的项目 ID.
 service PairService {
   // 工作区与文档
-  rpc Ping(PingRequest) returns (PingResponse);
   rpc Status(StatusRequest) returns (StatusResponse);
   rpc ListDocs(ListDocsRequest) returns (ListDocsResponse);
   rpc GetDoc(GetDocRequest) returns (GetDocResponse);
@@ -29,9 +42,31 @@ service PairService {
   rpc Respond(RespondRequest) returns (RespondResponse);
   rpc ListRequests(ListRequestsRequest) returns (ListRequestsResponse);
 
-  // 宿主与进程
+  // 宿主
   rpc Hook(HookRequest) returns (HookResponse);
-  rpc Shutdown(ShutdownRequest) returns (ShutdownResponse);
+}
+
+// ---------- 项目 ----------
+
+// Project 是登记在常驻进程中的一个工作树. 分支、文档与请求概况由该项目的 Status 提供.
+message Project {
+  // 工作树根路径 SHA-256 的前 12 位.
+  string id = 1;
+  // 工作树根目录.
+  string root = 2;
+  // 根目录名.
+  string name = 3;
+  int64 added_at = 4;
+  // 项目当前无法打开的原因 (目录已不存在、尚未初始化、被另一个常驻进程托管等), 可打开时为空.
+  string error = 5;
+}
+
+// Dir 是 ListDirs 返回的一个目录.
+message Dir {
+  string path = 1;
+  string name = 2;
+  // 目录下存在 .pair/.
+  bool initialized = 3;
 }
 
 // ---------- 文档模型 ----------
@@ -285,14 +320,49 @@ message PingRequest {}
 message PingResponse {
   string version = 1;
   string fingerprint = 2;
-  string root = 3;
-  string branch = 4;
-  int32 pid = 5;
-  // 当前最新的事件序号, watch 默认从它之后开始输出.
-  int64 last_seq = 6;
+  int32 pid = 3;
+  // 工作台监听的本机端口.
+  int32 port = 4;
+  int64 started_at = 5;
 }
 
-message StatusRequest {}
+message ShutdownRequest {}
+
+message ShutdownResponse {}
+
+message OpenProjectRequest {
+  // 工作树内的任意目录, 必须是绝对路径, 可用 ~ 表示主目录.
+  string dir = 1;
+}
+
+message OpenProjectResponse {
+  Project project = 1;
+}
+
+message ListProjectsRequest {}
+
+message ListProjectsResponse {
+  repeated Project projects = 1;
+}
+
+message RemoveProjectRequest {
+  string id = 1;
+}
+
+message RemoveProjectResponse {}
+
+message ListDirsRequest {
+  // 绝对路径前缀, 可用 ~ 表示主目录; 以分隔符结尾时列出该目录的子目录, 否则列出父目录中名称以末段开头的目录.
+  string prefix = 1;
+}
+
+message ListDirsResponse {
+  repeated Dir dirs = 1;
+}
+
+message StatusRequest {
+  string project = 15;
+}
 
 message StatusResponse {
   string root = 1;
@@ -305,9 +375,12 @@ message StatusResponse {
   int32 error_count = 7;
   int32 warning_count = 8;
   string ui_url = 9;
+  // 项目当前最新的事件序号, watch 默认从它之后开始输出.
+  int64 last_seq = 10;
 }
 
 message ListDocsRequest {
+  string project = 15;
   DocKind kind = 1;
 }
 
@@ -316,6 +389,7 @@ message ListDocsResponse {
 }
 
 message GetDocRequest {
+  string project = 15;
   string id = 1;
   DocKind kind = 2;
 }
@@ -325,6 +399,7 @@ message GetDocResponse {
 }
 
 message ShowRequest {
+  string project = 15;
   // doc 或 doc#sec.
   string target = 1;
 }
@@ -338,6 +413,7 @@ message ShowResponse {
 }
 
 message LookupRequest {
+  string project = 15;
   repeated string paths = 1;
 }
 
@@ -352,6 +428,7 @@ message LookupResponse {
 }
 
 message CheckRequest {
+  string project = 15;
   bool strict = 1;
 }
 
@@ -360,6 +437,7 @@ message CheckResponse {
 }
 
 message SectionDiffRequest {
+  string project = 15;
   // doc#sec
   string target = 1;
 }
@@ -372,6 +450,7 @@ message SectionDiffResponse {
 }
 
 message UpdateRequest {
+  string project = 15;
   // doc 或 doc#sec.
   string target = 1;
   string content = 2;
@@ -392,6 +471,7 @@ message UpdateResponse {
 }
 
 message EditRequest {
+  string project = 15;
   // doc 或 doc#sec, 输入格式与 Update 相同.
   string target = 1;
   string content = 2;
@@ -414,6 +494,7 @@ enum PointOp {
 }
 
 message EditPointRequest {
+  string project = 15;
   // doc#sec
   string target = 1;
   // 条目哈希.
@@ -431,6 +512,7 @@ message EditPointResponse {
 }
 
 message ConfirmRequest {
+  string project = 15;
   // doc 或 doc#sec.
   string target = 1;
 }
@@ -442,6 +524,7 @@ message ConfirmResponse {
 }
 
 message AskRequest {
+  string project = 15;
   SessionRef session = 1;
   string title = 2;
   string body = 3;
@@ -454,6 +537,7 @@ message AskResponse {
 }
 
 message ReviewRequest {
+  string project = 15;
   SessionRef session = 1;
   string title = 2;
   string message = 3;
@@ -465,6 +549,7 @@ message ReviewResponse {
 }
 
 message WaitRequest {
+  string project = 15;
   string id = 1;
   // 0 表示不限.
   int32 timeout_secs = 2;
@@ -477,6 +562,7 @@ message WaitResponse {
 }
 
 message RespondRequest {
+  string project = 15;
   string id = 1;
   // ask: 所选方案与备注.
   string pick = 2;
@@ -497,6 +583,7 @@ message RespondResponse {
 }
 
 message ListRequestsRequest {
+  string project = 15;
   // 为真时同时返回已结束的请求.
   bool include_closed = 1;
 }
@@ -506,6 +593,7 @@ message ListRequestsResponse {
 }
 
 message HookRequest {
+  string project = 15;
   // 只有 before-tool.
   string event = 1;
   // 宿主写入 stdin 的原始 JSON.
@@ -517,17 +605,15 @@ message HookResponse {
   bytes output = 1;
 }
 
-message ShutdownRequest {}
-
-message ShutdownResponse {}
-
-// Event 经 SSE 以 JSON 推送, seq 同时作为 SSE 的 id.
+// Event 经 SSE 以 JSON 推送. seq 在项目内递增, 按项目订阅时同时作为 SSE 的 id.
 message Event {
   int64 seq = 1;
-  // doc_changed | branch_changed | request_changed
+  // doc_changed | branch_changed | request_changed | projects_changed
   string type = 2;
   int64 at = 3;
   string branch = 4;
   // 文档 ID 或请求 ID.
   repeated string ids = 5;
+  // 事件所属的项目 ID; projects_changed 是项目登记的变化, 不属于任何项目.
+  string project = 6;
 }

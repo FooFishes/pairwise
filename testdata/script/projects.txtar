@@ -1,0 +1,105 @@
+# 一个常驻进程托管多个项目: 在项目中执行命令即登记, 请求 ID 与事件序号各项目独立, 回应只唤醒对应项目的会话;
+# 还有等待中的请求时不能移除项目, 移除不改动工作树, 目录被删除的项目带原因列出且不影响其他项目.
+
+mkdir a b
+cd a
+exec git init -q -b main
+pair init
+pair update discover --file ../in/discover.md
+pair serve
+grab PID 'PID ([0-9]+)，' stdout
+grab PA '#/p/([0-9a-f]{12})' stdout
+cd ../b
+exec git init -q -b main
+pair init
+pair update discover --file ../in/discover.md
+pair serve
+stdout 'PID '$PID'，'
+stdout '^当前项目：b（.*b）$'
+grab PORT 'http://127\.0\.0\.1:([0-9]+)/' stdout
+grab TOKEN '\?token=([A-Z0-9]+)' stdout
+grab PB '#/p/([0-9a-f]{12})' stdout
+env UI=http://127.0.0.1:$PORT
+env RPC=$UI/pair.v1.PairService
+http GET $UI/?token=$TOKEN
+grab COOKIE 'Set-Cookie: ([^;]+);' stdout
+pair project list
+stdout '^'$PA'  a  .*a$'
+stdout '^'$PB'  b  .*b$'
+http -H 'Cookie: '$COOKIE -H 'Content-Type: application/json' POST $UI/pair.v1.DaemonService/ListProjects '{}'
+stdout '"id":\s*"'$PA'",\s*"root":\s*"[^"]*a",\s*"name":\s*"a"'
+
+# 两个项目各自发起审阅, 请求 ID 都是 r-1.
+cd ../a
+pair review discover --session sa --timeout 30 &ra&
+poll '等待开发者回应的请求：1' pair status
+cd ../b
+pair review discover --session sb --timeout 30 &rb&
+poll '等待开发者回应的请求：1' pair status
+http -H 'Cookie: '$COOKIE -H 'Content-Type: application/json' POST $RPC/ListRequests '{"project":"'$PA'"}'
+stdout '"id":\s*"r-1",.*"session":\s*\{\s*"id":\s*"sa"'
+! stdout '"sb"'
+http -H 'Cookie: '$COOKIE -H 'Content-Type: application/json' POST $RPC/ListRequests '{"project":"'$PB'"}'
+stdout '"id":\s*"r-1",.*"session":\s*\{\s*"id":\s*"sb"'
+
+# 回应 b 的 r-1: 只有 b 的会话解除阻塞, a 的 r-1 仍在等待.
+http -H 'Cookie: '$COOKIE -H 'Content-Type: application/json' POST $RPC/Respond '{"project":"'$PB'","id":"r-1"}'
+wait rb
+stdout '^请求 r-1「审阅 discover」'
+cd ../a
+pair status
+stdout '等待开发者回应的请求：1'
+
+# 还有等待中的请求时拒绝移除; 取消后可移除, 工作树中的文件不受影响.
+! pair project remove
+stderr '^项目 a 还有 1 条等待回应的请求。$'
+stderr '^修复操作：在工作台回应或取消这些请求后重试$'
+http -H 'Cookie: '$COOKIE -H 'Content-Type: application/json' POST $RPC/Respond '{"project":"'$PA'","id":"r-1","cancel":true}'
+wait ra
+stdout '^请求 r-1「审阅 discover」已取消'
+pair project remove
+stdout '^已移除项目：a（.*a）$'
+exists .pair/modules/discover.md
+pair project list
+! stdout '  a  '
+! http -H 'Cookie: '$COOKIE -H 'Content-Type: application/json' POST $RPC/Status '{"project":"'$PA'"}'
+stdout '^status 404$'
+stdout '项目 \\"'$PA'\\" 未登记'
+
+# 再次在项目中执行命令: 以同一个 ID 重新登记; 也可显式登记子目录所在的工作树.
+pair status
+stdout '^文档：模块 1$'
+pair project add .pair
+stdout '^已登记项目：a（.*a），ID '$PA'$'
+! pair project add $WORK
+stderr '不在 Git 工作树中'
+
+[windows] stop '运行中的常驻进程持有项目文件, Windows 上无法删除其目录'
+
+# 目录被删除的项目: 带原因列出, 其他项目照常可用, 可按 ID 移除.
+cd $WORK
+rm b
+pair project list
+stdout '^'$PA'  a  '
+stdout '^  无法打开：项目目录 .*b 已不存在。$'
+stdout '^  修复操作：执行 `pair project remove '$PB'` 移除该项目$'
+cd a
+pair status
+stdout '^文档：模块 1$'
+pair project remove $PB
+stdout '^已移除项目：b（.*b）$'
+pair project list
+! stdout '无法打开'
+
+-- in/discover.md --
+---
+id: discover
+scope:
+  - "src/discover/**"
+---
+
+# 发现页
+
+## 列表 <!-- #list -->
+
+列表正文.

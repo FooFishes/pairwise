@@ -12,7 +12,7 @@ pair review discover --timeout 1
 sleep 1s
 kill live
 wait live
-stdout -count=1 '^\{"seq":"[0-9]+","type":"request_changed","at":"[0-9]+","branch":"main","ids":\["r-1"\]\}$'
+stdout -count=1 '^\{"seq":"[0-9]+","type":"request_changed","at":"[0-9]+","branch":"main","ids":\["r-1"\],"project":"[0-9a-f]{12}"\}$'
 ! stdout 'doc_changed'
 grab SEQ '"seq":"([0-9]+)"' stdout
 
@@ -25,7 +25,7 @@ sleep 1s
 kill replay
 wait replay
 ! stdout '"ids":\["r-1"\]'
-stdout '^\{"seq":"[0-9]+","type":"doc_changed","at":"[0-9]+","branch":"main","ids":\["discover"\]\}$'
+stdout '^\{"seq":"[0-9]+","type":"doc_changed","at":"[0-9]+","branch":"main","ids":\["discover"\],"project":"[0-9a-f]{12}"\}$'
 
 # 从头补发.
 ! pair watch --jsonl --since 0 &all&

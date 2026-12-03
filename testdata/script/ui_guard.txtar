@@ -1,13 +1,15 @@
-# 界面端口的访问隔离: Host 只接受本机地址, 带 Origin 的请求必须同源, 一次性令牌换取
-# HttpOnly; SameSite=Strict 的会话 Cookie 后作废; 无令牌或无 Cookie 的请求被拒绝.
+# 工作台端口的访问隔离: Host 只接受本机地址, 带 Origin 的请求必须同源, 一次性令牌换取
+# HttpOnly; SameSite=Strict 的会话 Cookie 后作废; 无令牌或无 Cookie 的请求被拒绝. 会话落盘, 常驻进程重启后仍有效.
 
 exec git init -q -b main
 pair init
 pair serve
 grab PORT 'http://127\.0\.0\.1:([0-9]+)/' stdout
 grab TOKEN '\?token=([A-Z0-9]+)' stdout
+grab PROJECT '#/p/([0-9a-f]{12})' stdout
 env UI=http://127.0.0.1:$PORT
-env PING=$UI/pair.v1.PairService/Ping
+env PING=$UI/pair.v1.DaemonService/Ping
+env STATUS=$UI/pair.v1.PairService/Status
 
 # 无令牌、无 Cookie.
 ! http -H 'Content-Type: application/json' POST $PING '{}'
@@ -26,8 +28,9 @@ stdout '^status 403$'
 http GET $UI/?token=$TOKEN
 stdout '^status 302$'
 stdout '^Location: /$'
-stdout '^Set-Cookie: pair_session_'$PORT'=[A-Z0-9]+; Path=/; HttpOnly; SameSite=Strict$'
+stdout '^Set-Cookie: pair_session_'$PORT'=[A-Z0-9]+; Path=/; Max-Age=2592000; HttpOnly; SameSite=Strict$'
 grab COOKIE 'Set-Cookie: ([^;]+);' stdout
+cp stdout cookie
 
 # 令牌已作废.
 ! http GET $UI/?token=$TOKEN
@@ -37,6 +40,8 @@ stdout '^status 401$'
 # 持 Cookie 的同源请求可调用接口; localhost 同样是本机地址.
 http -H 'Cookie: '$COOKIE -H 'Content-Type: application/json' POST $PING '{}'
 stdout '^status 200$'
+stdout '"pid":\s*[0-9]+'
+http -H 'Cookie: '$COOKIE -H 'Content-Type: application/json' POST $STATUS '{"project":"'$PROJECT'"}'
 stdout '"branch":\s*"main"'
 http -H 'Cookie: '$COOKIE -H 'Origin: '$UI -H 'Content-Type: application/json' POST $PING '{}'
 stdout '^status 200$'
@@ -58,6 +63,14 @@ stdout '^status 403$'
 stdout '^status 401$'
 ! http -H 'Cookie: '$COOKIE POST $UI/token
 stdout '^status 404$'
+
+# 常驻进程重启 (端口随机, Cookie 名随之变化): 落盘的会话仍有效, 已打开的工作台无需重新换取.
+grab SESSION 'Set-Cookie: [^=]+=([^;]+);' cookie
+pair serve --stop
+pair serve
+grab PORT 'http://127\.0\.0\.1:([0-9]+)/' stdout
+http -H 'Cookie: pair_session_'$PORT'='$SESSION -H 'Content-Type: application/json' POST http://127.0.0.1:$PORT/pair.v1.DaemonService/Ping '{}'
+stdout '^status 200$'
 
 -- .gitignore --
 .tmp/

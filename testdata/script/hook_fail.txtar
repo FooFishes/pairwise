@@ -28,11 +28,11 @@ exitcode 1 pair hook before-tool --json
 stderr '^pair hook: 需要恰好一个事件参数'
 
 # 常驻进程未运行: 自动拉起并正常处理.
-! exists .git/pair/daemon.json
+! exists $PAIR_HOME/daemon.json
 stdin hook/write.json
 exitcode 0 pair hook before-tool
 ! stdout .
-exists .git/pair/daemon.json
+exists $PAIR_HOME/daemon.json
 
 # 常驻进程不可用 (停止后按当前环境推算的 socket 路径超出系统上限): 以 1 结束, 不拉起常驻进程.
 pair serve --stop
@@ -42,7 +42,7 @@ exitcode 1 pair hook before-tool
 ! stdout .
 stderr '^pair hook: 常驻进程的 Socket 路径 .* 长 [0-9]+ 字节，含结尾空字符后超出系统上限 [0-9]+ 字节。$'
 stderr '^修复操作：执行 `export PAIR_RUNTIME_DIR=/tmp` 改用更短的运行目录后重试$'
-! exists .git/pair/daemon.json
+! exists $PAIR_HOME/daemon.json
 
 -- .gitignore --
 .tmp/

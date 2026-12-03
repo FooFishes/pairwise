@@ -63,7 +63,7 @@ stdout '^  修复操作：在所属区块结束前补充 `<!-- /pw:scenarios -->
 stdout '^  修复操作：'
 stdout '^检查未通过：错误 [0-9]+'
 stdout '^下一步：按各条「修复操作」处理后，重新执行 `pair check`$'
-! exists .git/pair/daemon.json
+! exists $PAIR_HOME/daemon.json
 
 # --json 输出结构化诊断.
 ! pair check --json

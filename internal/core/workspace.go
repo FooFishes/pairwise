@@ -30,12 +30,15 @@ const (
 	evRequestChanged = "request_changed"
 )
 
-// Workspace 是一个工作树的业务状态: 文档索引、运行态存储、事件订阅与阻塞请求的等待者.
+// Workspace 是一个项目 (工作树) 的业务状态: 文档索引、运行态存储、事件订阅与阻塞请求的等待者.
+// 请求中的 project 字段由常驻进程用来路由, Workspace 不读取它.
 type Workspace struct {
 	pairv1connect.UnimplementedPairServiceHandler
 
 	repo  *repo.Repo
 	store *store.Store
+	// id 是常驻进程中的项目 ID, 写入每条事件.
+	id string
 
 	// mu 保护 ix、cfg、branch、head 与 uiURL; ix 是只读快照, 取出后无需持锁读取.
 	// cfg 随 .pair/config.toml 的变化重新读取, repo.Config 只是启动时的值.
@@ -57,14 +60,11 @@ type Workspace struct {
 	// subMu 同时串行化事件持久化与扇出, 保证订阅者按序号递增收到事件.
 	subMu sync.Mutex
 	subs  map[chan *pairv1.Event]struct{}
-
-	done     chan struct{}
-	doneOnce sync.Once
 }
 
 var _ daemon.Service = (*Workspace)(nil)
 
-// New 打开 dir 所在工作树, 供 daemon.Run 使用.
+// New 打开 dir 所在工作树, 供常驻进程打开项目时使用.
 func New(ctx context.Context, dir string) (daemon.Service, error) {
 	r, err := repo.Open(ctx, dir)
 	if err != nil {
@@ -89,13 +89,13 @@ func New(ctx context.Context, dir string) (daemon.Service, error) {
 	return &Workspace{
 		repo:   r,
 		store:  st,
+		id:     daemon.ProjectID(r.Root()),
 		ix:     ix,
 		cfg:    r.Config,
 		branch: branch,
 		head:   head,
 		subs:   map[chan *pairv1.Event]struct{}{},
 		closed: map[string]chan struct{}{},
-		done:   make(chan struct{}),
 	}, nil
 }
 
@@ -206,6 +206,7 @@ func errString(err error) string {
 
 // emit 持久化事件后非阻塞地扇出给订阅者. 事件已是操作的附带通知, 持久化失败只记日志.
 func (w *Workspace) emit(e *pairv1.Event) {
+	e.Project = w.id
 	w.subMu.Lock()
 	defer w.subMu.Unlock()
 	saved, err := w.store.AppendEvent(e)
@@ -258,7 +259,7 @@ func (w *Workspace) BranchChanged(ctx context.Context) {
 	}
 }
 
-// SetUIURL 记录界面地址.
+// SetUIURL 记录项目在工作台中的地址.
 func (w *Workspace) SetUIURL(url string) {
 	w.mu.Lock()
 	defer w.mu.Unlock()
@@ -278,37 +279,9 @@ func (w *Workspace) uiURLValue() string {
 	return w.uiURL
 }
 
-// Done 在收到 Shutdown 请求后关闭.
-func (w *Workspace) Done() <-chan struct{} {
-	return w.done
-}
-
 // Close 释放存储.
 func (w *Workspace) Close() error {
 	return w.store.Close()
-}
-
-// Shutdown 通知常驻进程退出.
-func (w *Workspace) Shutdown(context.Context, *pairv1.ShutdownRequest) (*pairv1.ShutdownResponse, error) {
-	w.doneOnce.Do(func() { close(w.done) })
-	return &pairv1.ShutdownResponse{}, nil
-}
-
-// Ping 返回进程与工作树信息, 供 CLI 校验构建指纹.
-func (w *Workspace) Ping(context.Context, *pairv1.PingRequest) (*pairv1.PingResponse, error) {
-	_, branch := w.snapshot()
-	seq, err := w.store.LastSeq()
-	if err != nil {
-		return nil, err
-	}
-	return &pairv1.PingResponse{
-		LastSeq:     seq,
-		Version:     daemon.Version,
-		Fingerprint: daemon.Fingerprint(),
-		Root:        w.repo.Root(),
-		Branch:      branch,
-		Pid:         int32(os.Getpid()),
-	}, nil
 }
 
 // Status 汇总文档、待核对计数、等待中的请求与诊断.
@@ -317,7 +290,11 @@ func (w *Workspace) Status(ctx context.Context, _ *pairv1.StatusRequest) (*pairv
 	if err != nil {
 		return nil, err
 	}
-	resp := &pairv1.StatusResponse{Root: w.repo.Root(), Branch: branch, UiUrl: w.uiURLValue()}
+	seq, err := w.store.LastSeq()
+	if err != nil {
+		return nil, err
+	}
+	resp := &pairv1.StatusResponse{Root: w.repo.Root(), Branch: branch, UiUrl: w.uiURLValue(), LastSeq: seq}
 	for _, e := range ix.Entries {
 		s := summary(e)
 		resp.Docs = append(resp.Docs, s)

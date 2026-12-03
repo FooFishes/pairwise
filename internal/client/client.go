@@ -1,5 +1,5 @@
-// Package client 是 CLI 侧对常驻进程的访问: 发现或拉起当前工作树的常驻进程,
-// 经 Unix Socket 调用 Connect 接口并订阅 SSE 事件流.
+// Package client 是 CLI 侧对常驻进程的访问: 发现或拉起用户级常驻进程,
+// 经 Unix Socket 调用 Connect 接口并订阅 SSE 事件流. 项目是请求里的数据, 连接本身不属于任何项目.
 package client
 
 import (
@@ -9,9 +9,9 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"io/fs"
 	"net"
 	"net/http"
+	"net/url"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -28,8 +28,6 @@ import (
 	pairv1 "github.com/FooFishes/pairwise/gen/pair/v1"
 	"github.com/FooFishes/pairwise/gen/pair/v1/pairv1connect"
 	"github.com/FooFishes/pairwise/internal/daemon"
-	"github.com/FooFishes/pairwise/internal/gitx"
-	"github.com/FooFishes/pairwise/internal/repo"
 )
 
 // baseURL 只用于构造请求, 连接实际经 Unix Socket 建立.
@@ -52,28 +50,24 @@ var repoLocalEnv = []string{
 	"GIT_COMMON_DIR",
 }
 
-// Client 是到常驻进程的连接.
+// Client 是到常驻进程的连接: DaemonService 管理进程与项目, PairService 的每个请求以 project 字段指定项目.
 type Client struct {
+	pairv1connect.DaemonServiceClient
 	pairv1connect.PairServiceClient
-	// Root 是工作树根目录.
-	Root string
 
-	stateDir string
-	http     *http.Client
+	// home 是常驻进程的用户级目录.
+	home string
+	http *http.Client
 }
 
-// open 定位 dir 所在工作树并构造客户端, 不检查常驻进程是否在运行.
-func open(ctx context.Context, dir string) (*Client, error) {
-	r, err := gitx.Open(ctx, dir)
+// open 构造客户端, 不检查常驻进程是否在运行.
+func open() (*Client, error) {
+	home, err := daemon.Home()
 	if err != nil {
 		return nil, err
 	}
-	return newClient(r.Root, filepath.Join(r.GitDir, "pair")), nil
-}
-
-func newClient(root, stateDir string) *Client {
-	c := &Client{Root: root, stateDir: stateDir}
-	// 不设整体超时: ask --wait 长轮询与 SSE 都是长连接.
+	c := &Client{home: home}
+	// 不设整体超时: Wait 长轮询与 SSE 都是长连接.
 	c.http = &http.Client{Transport: &http.Transport{
 		DialContext: func(ctx context.Context, _, _ string) (net.Conn, error) {
 			sock, err := c.socket()
@@ -84,17 +78,28 @@ func newClient(root, stateDir string) *Client {
 			return d.DialContext(ctx, "unix", sock)
 		},
 	}}
-	c.PairServiceClient = pairv1connect.NewPairServiceClient(connect.NewClient(connecthttp.NewTransport(c.http, baseURL)))
-	return c
+	cc := connect.NewClient(connecthttp.NewTransport(c.http, baseURL))
+	c.DaemonServiceClient = pairv1connect.NewDaemonServiceClient(cc)
+	c.PairServiceClient = pairv1connect.NewPairServiceClient(cc)
+	return c, nil
 }
 
 // socket 返回 daemon.json 记录的 socket 路径, 没有记录时按当前环境推算. 每次建立连接时重新读取,
 // 使运行目录环境变量与常驻进程不同的 CLI 也能连上, 且不会被崩溃后残留的旧记录固定在失效的路径上.
 func (c *Client) socket() (string, error) {
-	if info, err := daemon.ReadInfo(c.stateDir); err == nil && info.Socket != "" {
+	if info, err := daemon.ReadInfo(c.home); err == nil && info.Socket != "" {
 		return info.Socket, nil
 	}
-	return daemon.SocketPath(c.Root)
+	return daemon.SocketPath(c.home)
+}
+
+// Project 打开 dir 所在工作树的项目, 尚未登记时登记, 返回的 ID 用于 PairService 请求的 project 字段.
+func (c *Client) Project(ctx context.Context, dir string) (*pairv1.Project, error) {
+	res, err := c.OpenProject(ctx, &pairv1.OpenProjectRequest{Dir: dir})
+	if err != nil {
+		return nil, err
+	}
+	return res.Project, nil
 }
 
 func (c *Client) ping(ctx context.Context) (*pairv1.PingResponse, error) {
@@ -103,22 +108,22 @@ func (c *Client) ping(ctx context.Context) (*pairv1.PingResponse, error) {
 	return c.Ping(ctx, &pairv1.PingRequest{})
 }
 
-// Dial 连接 dir 所在工作树的常驻进程. 未运行时以 `pair daemon` 在后台拉起,
+// Dial 连接常驻进程. 未运行时以 `pair daemon` 在后台拉起,
 // 构建指纹与当前可执行文件不一致时请求旧进程退出、等它释放文件锁后再拉起.
 // 多个 CLI 并发执行时各自循环到连上同一个指纹一致的实例为止.
-func Dial(ctx context.Context, dir string) (*Client, error) {
-	return dial(ctx, dir, true)
+func Dial(ctx context.Context) (*Client, error) {
+	return dial(ctx, true)
 }
 
 // DialAny 与 Dial 相同, 但连上任意版本的实例都接受, 不请求它退出. 供与宿主会话同生命周期的
 // pair mcp 使用: 它可能比常驻进程旧, 按指纹重启会与新版 CLI 来回重启常驻进程.
-func DialAny(ctx context.Context, dir string) (*Client, error) {
-	return dial(ctx, dir, false)
+func DialAny(ctx context.Context) (*Client, error) {
+	return dial(ctx, false)
 }
 
 // dial 实现 Dial 与 DialAny, exact 为真时只接受指纹一致的实例.
-func dial(ctx context.Context, dir string, exact bool) (*Client, error) {
-	c, err := open(ctx, dir)
+func dial(ctx context.Context, exact bool) (*Client, error) {
+	c, err := open()
 	if err != nil {
 		return nil, err
 	}
@@ -161,31 +166,28 @@ func (c *Client) unreachable() error {
 		return err
 	}
 	pid := "<pid>"
-	if info, err := daemon.ReadInfo(c.stateDir); err == nil {
+	if info, err := daemon.ReadInfo(c.home); err == nil {
 		pid = strconv.Itoa(info.PID)
 	}
 	return fmt.Errorf("常驻进程持有 %s，但无法通过 %s 连接（Socket 文件可能已被清理）。\n修复操作：执行 `kill %s` 结束该进程后重试",
-		daemon.LockPath(c.stateDir), sock, pid)
+		daemon.LockPath(c.home), sock, pid)
 }
 
 // spawn 以脱离终端的子进程拉起 `pair daemon` 并等待它可用. 多个 CLI 同时拉起时,
-// 后到的实例因文件锁退出, 轮询会连上先到的实例. 工作树未初始化时不拉起, 也不写运行态文件.
+// 后到的实例因文件锁退出, 轮询会连上先到的实例.
 func (c *Client) spawn(ctx context.Context) error {
-	if _, err := os.Stat(filepath.Join(c.Root, repo.Dir)); errors.Is(err, fs.ErrNotExist) {
-		return repo.ErrNotInitialized
-	}
 	// 常驻进程继承当前环境推算 socket 路径, 推算失败时直接报错而不拉起注定失败的进程.
-	if _, err := daemon.SocketPath(c.Root); err != nil {
+	if _, err := daemon.SocketPath(c.home); err != nil {
 		return err
 	}
 	exe, err := executable()
 	if err != nil {
 		return err
 	}
-	if err := os.MkdirAll(c.stateDir, 0o755); err != nil {
+	if err := os.MkdirAll(c.home, 0o700); err != nil {
 		return err
 	}
-	logPath := filepath.Join(c.stateDir, "daemon.log")
+	logPath := daemon.LogPath(c.home)
 	log, err := os.OpenFile(logPath, os.O_CREATE|os.O_WRONLY|os.O_APPEND, 0o644)
 	if err != nil {
 		return err
@@ -197,7 +199,8 @@ func (c *Client) spawn(ctx context.Context) error {
 	}
 	// 不用 CommandContext: ctx 结束不应杀死常驻进程.
 	cmd := exec.Command(exe, "daemon")
-	cmd.Dir = c.Root
+	// 常驻进程不属于任何项目, 不停留在拉起它的命令所在的目录.
+	cmd.Dir = c.home
 	cmd.Env = slices.DeleteFunc(os.Environ(), func(kv string) bool {
 		name, _, _ := strings.Cut(kv, "=")
 		return slices.Contains(repoLocalEnv, name)
@@ -234,9 +237,9 @@ func (c *Client) spawn(ctx context.Context) error {
 	return nil
 }
 
-// locked 报告是否有常驻进程持有工作树的文件锁. 运行态目录尚不存在等无法加锁的情况视为没有.
+// locked 报告是否有常驻进程持有文件锁. 目录尚不存在等无法加锁的情况视为没有.
 func (c *Client) locked() bool {
-	lock := flock.New(daemon.LockPath(c.stateDir))
+	lock := flock.New(daemon.LockPath(c.home))
 	ok, err := lock.TryLock()
 	if ok {
 		_ = lock.Unlock()
@@ -276,9 +279,9 @@ func waitUntil(ctx context.Context, cond func() bool) bool {
 	return true
 }
 
-// Events 订阅 SSE 事件流, 从序号 since 之后开始, 断线时凭最后的序号自动重连.
+// Events 订阅项目的 SSE 事件流, 从序号 since 之后开始, 断线时凭最后的序号自动重连.
 // ctx 结束后两个通道都关闭.
-func (c *Client) Events(ctx context.Context, since int64) (<-chan *pairv1.Event, <-chan error) {
+func (c *Client) Events(ctx context.Context, project string, since int64) (<-chan *pairv1.Event, <-chan error) {
 	events := make(chan *pairv1.Event)
 	// 断线错误只保留最近一条, 调用方不读错误通道时不阻塞事件投递.
 	errs := make(chan error, 1)
@@ -288,7 +291,7 @@ func (c *Client) Events(ctx context.Context, since int64) (<-chan *pairv1.Event,
 		backoff := minBackoff
 		for {
 			prev := since
-			err := c.stream(ctx, &since, events)
+			err := c.stream(ctx, project, &since, events)
 			if ctx.Err() != nil {
 				return
 			}
@@ -312,8 +315,8 @@ func (c *Client) Events(ctx context.Context, since int64) (<-chan *pairv1.Event,
 
 // stream 读取一次 SSE 连接直到断开, 每投递一条事件就推进 since.
 // 服务端每条事件只有一行 data, 因此按行解析即可.
-func (c *Client) stream(ctx context.Context, since *int64, out chan<- *pairv1.Event) error {
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, baseURL+daemon.EventsPath, nil)
+func (c *Client) stream(ctx context.Context, project string, since *int64, out chan<- *pairv1.Event) error {
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, baseURL+daemon.EventsPath+"?project="+url.QueryEscape(project), nil)
 	if err != nil {
 		return err
 	}
@@ -346,7 +349,7 @@ func (c *Client) stream(ctx context.Context, since *int64, out chan<- *pairv1.Ev
 	return cmp.Or(sc.Err(), errors.New("事件流已断开"))
 }
 
-// UIURL 申请一次性访问令牌并返回带令牌的界面地址.
+// UIURL 申请一次性访问令牌并返回带令牌的工作台地址.
 func (c *Client) UIURL(ctx context.Context) (string, error) {
 	req, err := http.NewRequestWithContext(ctx, http.MethodPost, baseURL+daemon.TokenPath, nil)
 	if err != nil {
@@ -369,9 +372,9 @@ func (c *Client) UIURL(ctx context.Context) (string, error) {
 	return body.URL, nil
 }
 
-// Stop 停止 dir 所在工作树的常驻进程, 报告此前是否在运行. 持有文件锁却无法连接时返回带修复命令的错误.
-func Stop(ctx context.Context, dir string) (bool, error) {
-	c, err := open(ctx, dir)
+// Stop 停止常驻进程, 报告此前是否在运行. 持有文件锁却无法连接时返回带修复命令的错误.
+func Stop(ctx context.Context) (bool, error) {
+	c, err := open()
 	if err != nil {
 		return false, err
 	}
@@ -382,14 +385,14 @@ func Stop(ctx context.Context, dir string) (bool, error) {
 		}
 		return false, nil
 	}
-	// socket 在关闭 HTTP 服务时就已不可连接, 但锁要到业务实现关闭后才释放, 此前拉起的新实例会因锁被占用而退出.
+	// socket 在关闭 HTTP 服务时就已不可连接, 但锁要到全部项目关闭后才释放, 此前拉起的新实例会因锁被占用而退出.
 	// 等待中的 pair mcp 会在锁释放后立即拉起新实例, 因此锁被另一个 pid 持有也算旧实例已退出.
 	_, _ = c.Shutdown(ctx, &pairv1.ShutdownRequest{})
 	if !waitUntil(ctx, func() bool {
 		if !c.locked() {
 			return true
 		}
-		info, err := daemon.ReadInfo(c.stateDir)
+		info, err := daemon.ReadInfo(c.home)
 		return err == nil && info.PID != int(res.Pid)
 	}) {
 		return true, fmt.Errorf("常驻进程未能在 %s 内退出", waitTimeout)

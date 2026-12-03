@@ -10,44 +10,52 @@ import (
 	"runtime"
 	"testing"
 	"time"
+
+	"connectrpc.com/connect/v2"
+	"connectrpc.com/connect/v2/connecthttp"
+
+	pairv1 "github.com/FooFishes/pairwise/gen/pair/v1"
+	"github.com/FooFishes/pairwise/gen/pair/v1/pairv1connect"
 )
 
-// runStub 在真实 Git 仓库中以 stubService 运行 Run, 返回工作树根目录与 stub.
-func runStub(t *testing.T, ctx context.Context) (string, *stubService, <-chan error) {
+// isolate 隔离用户与系统级 git 配置, 并把常驻进程的用户级目录与运行目录指向临时目录, 返回用户级目录.
+func isolate(t *testing.T) string {
+	t.Helper()
+	// Socket 路径受系统长度上限约束, 不用很深的 t.TempDir().
 	runtime, err := os.MkdirTemp("", "pair")
 	if err != nil {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { os.RemoveAll(runtime) })
-	t.Setenv("PAIR_RUNTIME_DIR", runtime)
-	t.Setenv("GIT_CONFIG_GLOBAL", os.DevNull)
-	t.Setenv("GIT_CONFIG_NOSYSTEM", "1")
-	// 关闭提交后在后台运行的 git maintenance, 它会与临时目录的清理竞争.
-	t.Setenv("GIT_CONFIG_COUNT", "1")
-	t.Setenv("GIT_CONFIG_KEY_0", "maintenance.auto")
-	t.Setenv("GIT_CONFIG_VALUE_0", "false")
-	root := t.TempDir()
+	home := t.TempDir()
+	for k, v := range map[string]string{
+		"PAIR_RUNTIME_DIR":    runtime,
+		HomeEnv:               home,
+		PortEnv:               "0",
+		"GIT_CONFIG_GLOBAL":   os.DevNull,
+		"GIT_CONFIG_NOSYSTEM": "1",
+		// 关闭提交后在后台运行的 git maintenance, 它会与临时目录的清理竞争.
+		"GIT_CONFIG_COUNT":   "1",
+		"GIT_CONFIG_KEY_0":   "maintenance.auto",
+		"GIT_CONFIG_VALUE_0": "false",
+	} {
+		t.Setenv(k, v)
+	}
+	return home
+}
+
+// newRepo 创建已初始化 Pairwise 的真实 Git 仓库, 返回解析过符号链接的工作树根目录.
+func newRepo(t *testing.T) string {
+	t.Helper()
+	root, err := filepath.EvalSymlinks(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
 	git(t, root, "init", "-q", "-b", "main")
 	if err := os.MkdirAll(filepath.Join(root, ".pair", "modules"), 0o755); err != nil {
 		t.Fatal(err)
 	}
-	svc := &stubService{reloaded: make(chan struct{}, 8), branched: make(chan struct{}, 8), done: make(chan struct{})}
-	ran := make(chan error, 1)
-	go func() {
-		ran <- Run(ctx, root, func(context.Context, string) (Service, error) { return svc, nil })
-	}()
-	stateDir := filepath.Join(root, ".git", "pair")
-	deadline := time.Now().Add(5 * time.Second)
-	for {
-		if _, err := ReadInfo(stateDir); err == nil {
-			break
-		}
-		if time.Now().After(deadline) {
-			t.Fatal("常驻进程未写出 daemon.json")
-		}
-		time.Sleep(10 * time.Millisecond)
-	}
-	return root, svc, ran
+	return root
 }
 
 func git(t *testing.T, dir string, args ...string) {
@@ -66,22 +74,43 @@ func expect(t *testing.T, ch <-chan struct{}, what string) {
 	}
 }
 
+// TestRun 以 stubService 作为项目的业务实现运行常驻进程: 单实例、打开项目后的文件监听与退出时的清理.
 func TestRun(t *testing.T) {
-	ctx, cancel := context.WithCancel(context.Background())
-	defer cancel()
-	root, svc, ran := runStub(t, ctx)
-	stateDir := filepath.Join(root, ".git", "pair")
-	info, err := ReadInfo(stateDir)
-	if err != nil {
-		t.Fatal(err)
+	home := isolate(t)
+	root := newRepo(t)
+	svc := newStub()
+	ctx := context.Background()
+	ran := make(chan error, 1)
+	go func() {
+		ran <- Run(ctx, func(context.Context, string) (Service, error) { return svc, nil })
+	}()
+	var info *Info
+	for deadline := time.Now().Add(5 * time.Second); ; time.Sleep(10 * time.Millisecond) {
+		var err error
+		if info, err = ReadInfo(home); err == nil {
+			break
+		}
+		if time.Now().After(deadline) {
+			t.Fatal("常驻进程未写出 daemon.json")
+		}
 	}
 	// Windows 上访问控制交给 ACL, 目录没有权限位.
 	if fi, err := os.Stat(filepath.Dir(info.Socket)); err != nil || runtime.GOOS != "windows" && fi.Mode().Perm() != 0o700 {
 		t.Fatalf("socket 目录 %s: %v, %v", filepath.Dir(info.Socket), fi, err)
 	}
-
-	if err := Run(ctx, root, nil); err == nil || err.Error() != "常驻进程已在运行" {
+	if err := Run(ctx, nil); err == nil || err.Error() != "常驻进程已在运行" {
 		t.Fatalf("第二个实例: %v", err)
+	}
+
+	// 项目不随进程启动绑定, 打开后才开始监听它的 .pair/ 与 HEAD.
+	unix := unixClient(info.Socket)
+	daemon := pairv1connect.NewDaemonServiceClient(connect.NewClient(connecthttp.NewTransport(unix, "http://pair")))
+	opened, err := daemon.OpenProject(ctx, &pairv1.OpenProjectRequest{Dir: filepath.Join(root, ".pair")})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if p := opened.Project; p.Id != ProjectID(root) || p.Root != root || p.Name != filepath.Base(root) {
+		t.Fatalf("项目 = %v", p)
 	}
 
 	pairDir := filepath.Join(root, ".pair")
@@ -116,12 +145,14 @@ func TestRun(t *testing.T) {
 	}
 
 	// 有 SSE 连接未断开时也能及时退出.
-	res, err := unixClient(info.Socket).Get("http://pair" + EventsPath)
+	res, err := unix.Get("http://pair" + EventsPath)
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer res.Body.Close()
-	close(svc.done)
+	if _, err := daemon.Shutdown(ctx, &pairv1.ShutdownRequest{}); err != nil {
+		t.Fatal(err)
+	}
 	select {
 	case err := <-ran:
 		if err != nil {
@@ -130,12 +161,12 @@ func TestRun(t *testing.T) {
 	case <-time.After(2 * time.Second):
 		t.Fatal("有 SSE 连接时未能及时退出")
 	}
-	for _, p := range []string{info.Socket, InfoPath(stateDir)} {
+	for _, p := range []string{info.Socket, InfoPath(home)} {
 		if _, err := os.Stat(p); !errors.Is(err, fs.ErrNotExist) {
 			t.Errorf("退出后 %s 仍存在: %v", p, err)
 		}
 	}
-	if !svc.closed {
-		t.Error("退出时未关闭业务实现")
+	if !svc.closed.Load() {
+		t.Error("退出时未关闭项目的业务实现")
 	}
 }

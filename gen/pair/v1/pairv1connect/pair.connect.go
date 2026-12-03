@@ -12,6 +12,8 @@ import (
 )
 
 const (
+	// DaemonServiceName is the fully-qualified name of the DaemonService service.
+	DaemonServiceName = "pair.v1.DaemonService"
 	// PairServiceName is the fully-qualified name of the PairService service.
 	PairServiceName = "pair.v1.PairService"
 )
@@ -24,8 +26,19 @@ const (
 // reflection-formatted method names, remove the leading slash and convert the remaining slash to a
 // period.
 const (
-	// PairServicePingProcedure is the procedure name of the PairService's Ping RPC.
-	PairServicePingProcedure = "/pair.v1.PairService/Ping"
+	// DaemonServicePingProcedure is the procedure name of the DaemonService's Ping RPC.
+	DaemonServicePingProcedure = "/pair.v1.DaemonService/Ping"
+	// DaemonServiceShutdownProcedure is the procedure name of the DaemonService's Shutdown RPC.
+	DaemonServiceShutdownProcedure = "/pair.v1.DaemonService/Shutdown"
+	// DaemonServiceOpenProjectProcedure is the procedure name of the DaemonService's OpenProject RPC.
+	DaemonServiceOpenProjectProcedure = "/pair.v1.DaemonService/OpenProject"
+	// DaemonServiceListProjectsProcedure is the procedure name of the DaemonService's ListProjects RPC.
+	DaemonServiceListProjectsProcedure = "/pair.v1.DaemonService/ListProjects"
+	// DaemonServiceRemoveProjectProcedure is the procedure name of the DaemonService's RemoveProject
+	// RPC.
+	DaemonServiceRemoveProjectProcedure = "/pair.v1.DaemonService/RemoveProject"
+	// DaemonServiceListDirsProcedure is the procedure name of the DaemonService's ListDirs RPC.
+	DaemonServiceListDirsProcedure = "/pair.v1.DaemonService/ListDirs"
 	// PairServiceStatusProcedure is the procedure name of the PairService's Status RPC.
 	PairServiceStatusProcedure = "/pair.v1.PairService/Status"
 	// PairServiceListDocsProcedure is the procedure name of the PairService's ListDocs RPC.
@@ -60,18 +73,250 @@ const (
 	PairServiceListRequestsProcedure = "/pair.v1.PairService/ListRequests"
 	// PairServiceHookProcedure is the procedure name of the PairService's Hook RPC.
 	PairServiceHookProcedure = "/pair.v1.PairService/Hook"
-	// PairServiceShutdownProcedure is the procedure name of the PairService's Shutdown RPC.
-	PairServiceShutdownProcedure = "/pair.v1.PairService/Shutdown"
 )
 
 var (
-	pairServicePingSpec = sync.OnceValue(func() connect.Spec {
+	daemonServicePingSpec = sync.OnceValue(func() connect.Spec {
 		return connect.Spec{
 			StreamType: connect.StreamTypeUnary,
-			Schema:     v1.File_pair_v1_pair_proto.Services().ByName("PairService").Methods().ByName("Ping"),
-			Procedure:  PairServicePingProcedure,
+			Schema:     v1.File_pair_v1_pair_proto.Services().ByName("DaemonService").Methods().ByName("Ping"),
+			Procedure:  DaemonServicePingProcedure,
 		}
 	})
+	daemonServiceShutdownSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_pair_v1_pair_proto.Services().ByName("DaemonService").Methods().ByName("Shutdown"),
+			Procedure:  DaemonServiceShutdownProcedure,
+		}
+	})
+	daemonServiceOpenProjectSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_pair_v1_pair_proto.Services().ByName("DaemonService").Methods().ByName("OpenProject"),
+			Procedure:  DaemonServiceOpenProjectProcedure,
+		}
+	})
+	daemonServiceListProjectsSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_pair_v1_pair_proto.Services().ByName("DaemonService").Methods().ByName("ListProjects"),
+			Procedure:  DaemonServiceListProjectsProcedure,
+		}
+	})
+	daemonServiceRemoveProjectSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_pair_v1_pair_proto.Services().ByName("DaemonService").Methods().ByName("RemoveProject"),
+			Procedure:  DaemonServiceRemoveProjectProcedure,
+		}
+	})
+	daemonServiceListDirsSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_pair_v1_pair_proto.Services().ByName("DaemonService").Methods().ByName("ListDirs"),
+			Procedure:  DaemonServiceListDirsProcedure,
+		}
+	})
+)
+
+// DaemonServiceClient is a client for the pair.v1.DaemonService service.
+type DaemonServiceClient interface {
+	Ping(context.Context, *v1.PingRequest) (*v1.PingResponse, error)
+	Shutdown(context.Context, *v1.ShutdownRequest) (*v1.ShutdownResponse, error)
+	// OpenProject 定位目录所在的工作树并返回其项目, 尚未登记时登记. CLI、MCP 与工作台「添加项目」共用.
+	OpenProject(context.Context, *v1.OpenProjectRequest) (*v1.OpenProjectResponse, error)
+	ListProjects(context.Context, *v1.ListProjectsRequest) (*v1.ListProjectsResponse, error)
+	RemoveProject(context.Context, *v1.RemoveProjectRequest) (*v1.RemoveProjectResponse, error)
+	// ListDirs 按路径前缀列出目录, 供工作台添加项目时补全路径.
+	ListDirs(context.Context, *v1.ListDirsRequest) (*v1.ListDirsResponse, error)
+}
+
+// NewDaemonServiceClient constructs a client for the pair.v1.DaemonService service. Multiple
+// service clients may share a single connect.Client.
+func NewDaemonServiceClient(client *connect.Client) DaemonServiceClient {
+	return &daemonServiceClient{client: client}
+}
+
+// DaemonServiceHandler is an implementation of the pair.v1.DaemonService service.
+type DaemonServiceHandler interface {
+	Ping(context.Context, *v1.PingRequest) (*v1.PingResponse, error)
+	Shutdown(context.Context, *v1.ShutdownRequest) (*v1.ShutdownResponse, error)
+	// OpenProject 定位目录所在的工作树并返回其项目, 尚未登记时登记. CLI、MCP 与工作台「添加项目」共用.
+	OpenProject(context.Context, *v1.OpenProjectRequest) (*v1.OpenProjectResponse, error)
+	ListProjects(context.Context, *v1.ListProjectsRequest) (*v1.ListProjectsResponse, error)
+	RemoveProject(context.Context, *v1.RemoveProjectRequest) (*v1.RemoveProjectResponse, error)
+	// ListDirs 按路径前缀列出目录, 供工作台添加项目时补全路径.
+	ListDirs(context.Context, *v1.ListDirsRequest) (*v1.ListDirsResponse, error)
+}
+
+// RegisterDaemonServiceHandler registers svc as the pair.v1.DaemonService implementation on server.
+func RegisterDaemonServiceHandler(server *connect.Server, svc DaemonServiceHandler) {
+	adapter := daemonServiceHandler{svc: svc}
+	server.Register(
+		connect.Method{Spec: daemonServicePingSpec(), Handler: adapter.ping},
+		connect.Method{Spec: daemonServiceShutdownSpec(), Handler: adapter.shutdown},
+		connect.Method{Spec: daemonServiceOpenProjectSpec(), Handler: adapter.openProject},
+		connect.Method{Spec: daemonServiceListProjectsSpec(), Handler: adapter.listProjects},
+		connect.Method{Spec: daemonServiceRemoveProjectSpec(), Handler: adapter.removeProject},
+		connect.Method{Spec: daemonServiceListDirsSpec(), Handler: adapter.listDirs},
+	)
+}
+
+// UnimplementedDaemonServiceHandler returns CodeUnimplemented from all methods.
+type UnimplementedDaemonServiceHandler struct{}
+
+func (UnimplementedDaemonServiceHandler) Ping(context.Context, *v1.PingRequest) (*v1.PingResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "pair.v1.DaemonService.Ping is not implemented")
+}
+
+func (UnimplementedDaemonServiceHandler) Shutdown(context.Context, *v1.ShutdownRequest) (*v1.ShutdownResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "pair.v1.DaemonService.Shutdown is not implemented")
+}
+
+func (UnimplementedDaemonServiceHandler) OpenProject(context.Context, *v1.OpenProjectRequest) (*v1.OpenProjectResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "pair.v1.DaemonService.OpenProject is not implemented")
+}
+
+func (UnimplementedDaemonServiceHandler) ListProjects(context.Context, *v1.ListProjectsRequest) (*v1.ListProjectsResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "pair.v1.DaemonService.ListProjects is not implemented")
+}
+
+func (UnimplementedDaemonServiceHandler) RemoveProject(context.Context, *v1.RemoveProjectRequest) (*v1.RemoveProjectResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "pair.v1.DaemonService.RemoveProject is not implemented")
+}
+
+func (UnimplementedDaemonServiceHandler) ListDirs(context.Context, *v1.ListDirsRequest) (*v1.ListDirsResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "pair.v1.DaemonService.ListDirs is not implemented")
+}
+
+type daemonServiceClient struct {
+	client *connect.Client
+}
+
+func (c *daemonServiceClient) Ping(ctx context.Context, req *v1.PingRequest) (*v1.PingResponse, error) {
+	var res v1.PingResponse
+	if err := c.client.CallUnary(ctx, daemonServicePingSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *daemonServiceClient) Shutdown(ctx context.Context, req *v1.ShutdownRequest) (*v1.ShutdownResponse, error) {
+	var res v1.ShutdownResponse
+	if err := c.client.CallUnary(ctx, daemonServiceShutdownSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *daemonServiceClient) OpenProject(ctx context.Context, req *v1.OpenProjectRequest) (*v1.OpenProjectResponse, error) {
+	var res v1.OpenProjectResponse
+	if err := c.client.CallUnary(ctx, daemonServiceOpenProjectSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *daemonServiceClient) ListProjects(ctx context.Context, req *v1.ListProjectsRequest) (*v1.ListProjectsResponse, error) {
+	var res v1.ListProjectsResponse
+	if err := c.client.CallUnary(ctx, daemonServiceListProjectsSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *daemonServiceClient) RemoveProject(ctx context.Context, req *v1.RemoveProjectRequest) (*v1.RemoveProjectResponse, error) {
+	var res v1.RemoveProjectResponse
+	if err := c.client.CallUnary(ctx, daemonServiceRemoveProjectSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *daemonServiceClient) ListDirs(ctx context.Context, req *v1.ListDirsRequest) (*v1.ListDirsResponse, error) {
+	var res v1.ListDirsResponse
+	if err := c.client.CallUnary(ctx, daemonServiceListDirsSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+type daemonServiceHandler struct{ svc DaemonServiceHandler }
+
+func (h daemonServiceHandler) ping(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.PingRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.Ping(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h daemonServiceHandler) shutdown(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.ShutdownRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.Shutdown(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h daemonServiceHandler) openProject(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.OpenProjectRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.OpenProject(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h daemonServiceHandler) listProjects(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.ListProjectsRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.ListProjects(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h daemonServiceHandler) removeProject(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.RemoveProjectRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.RemoveProject(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h daemonServiceHandler) listDirs(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.ListDirsRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.ListDirs(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+var (
 	pairServiceStatusSpec = sync.OnceValue(func() connect.Spec {
 		return connect.Spec{
 			StreamType: connect.StreamTypeUnary,
@@ -191,19 +436,11 @@ var (
 			Procedure:  PairServiceHookProcedure,
 		}
 	})
-	pairServiceShutdownSpec = sync.OnceValue(func() connect.Spec {
-		return connect.Spec{
-			StreamType: connect.StreamTypeUnary,
-			Schema:     v1.File_pair_v1_pair_proto.Services().ByName("PairService").Methods().ByName("Shutdown"),
-			Procedure:  PairServiceShutdownProcedure,
-		}
-	})
 )
 
 // PairServiceClient is a client for the pair.v1.PairService service.
 type PairServiceClient interface {
 	// 工作区与文档
-	Ping(context.Context, *v1.PingRequest) (*v1.PingResponse, error)
 	Status(context.Context, *v1.StatusRequest) (*v1.StatusResponse, error)
 	ListDocs(context.Context, *v1.ListDocsRequest) (*v1.ListDocsResponse, error)
 	GetDoc(context.Context, *v1.GetDocRequest) (*v1.GetDocResponse, error)
@@ -222,9 +459,8 @@ type PairServiceClient interface {
 	Wait(context.Context, *v1.WaitRequest) (*v1.WaitResponse, error)
 	Respond(context.Context, *v1.RespondRequest) (*v1.RespondResponse, error)
 	ListRequests(context.Context, *v1.ListRequestsRequest) (*v1.ListRequestsResponse, error)
-	// 宿主与进程
+	// 宿主
 	Hook(context.Context, *v1.HookRequest) (*v1.HookResponse, error)
-	Shutdown(context.Context, *v1.ShutdownRequest) (*v1.ShutdownResponse, error)
 }
 
 // NewPairServiceClient constructs a client for the pair.v1.PairService service. Multiple service
@@ -236,7 +472,6 @@ func NewPairServiceClient(client *connect.Client) PairServiceClient {
 // PairServiceHandler is an implementation of the pair.v1.PairService service.
 type PairServiceHandler interface {
 	// 工作区与文档
-	Ping(context.Context, *v1.PingRequest) (*v1.PingResponse, error)
 	Status(context.Context, *v1.StatusRequest) (*v1.StatusResponse, error)
 	ListDocs(context.Context, *v1.ListDocsRequest) (*v1.ListDocsResponse, error)
 	GetDoc(context.Context, *v1.GetDocRequest) (*v1.GetDocResponse, error)
@@ -255,16 +490,14 @@ type PairServiceHandler interface {
 	Wait(context.Context, *v1.WaitRequest) (*v1.WaitResponse, error)
 	Respond(context.Context, *v1.RespondRequest) (*v1.RespondResponse, error)
 	ListRequests(context.Context, *v1.ListRequestsRequest) (*v1.ListRequestsResponse, error)
-	// 宿主与进程
+	// 宿主
 	Hook(context.Context, *v1.HookRequest) (*v1.HookResponse, error)
-	Shutdown(context.Context, *v1.ShutdownRequest) (*v1.ShutdownResponse, error)
 }
 
 // RegisterPairServiceHandler registers svc as the pair.v1.PairService implementation on server.
 func RegisterPairServiceHandler(server *connect.Server, svc PairServiceHandler) {
 	adapter := pairServiceHandler{svc: svc}
 	server.Register(
-		connect.Method{Spec: pairServicePingSpec(), Handler: adapter.ping},
 		connect.Method{Spec: pairServiceStatusSpec(), Handler: adapter.status},
 		connect.Method{Spec: pairServiceListDocsSpec(), Handler: adapter.listDocs},
 		connect.Method{Spec: pairServiceGetDocSpec(), Handler: adapter.getDoc},
@@ -282,16 +515,11 @@ func RegisterPairServiceHandler(server *connect.Server, svc PairServiceHandler) 
 		connect.Method{Spec: pairServiceRespondSpec(), Handler: adapter.respond},
 		connect.Method{Spec: pairServiceListRequestsSpec(), Handler: adapter.listRequests},
 		connect.Method{Spec: pairServiceHookSpec(), Handler: adapter.hook},
-		connect.Method{Spec: pairServiceShutdownSpec(), Handler: adapter.shutdown},
 	)
 }
 
 // UnimplementedPairServiceHandler returns CodeUnimplemented from all methods.
 type UnimplementedPairServiceHandler struct{}
-
-func (UnimplementedPairServiceHandler) Ping(context.Context, *v1.PingRequest) (*v1.PingResponse, error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, "pair.v1.PairService.Ping is not implemented")
-}
 
 func (UnimplementedPairServiceHandler) Status(context.Context, *v1.StatusRequest) (*v1.StatusResponse, error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, "pair.v1.PairService.Status is not implemented")
@@ -361,20 +589,8 @@ func (UnimplementedPairServiceHandler) Hook(context.Context, *v1.HookRequest) (*
 	return nil, connect.NewError(connect.CodeUnimplemented, "pair.v1.PairService.Hook is not implemented")
 }
 
-func (UnimplementedPairServiceHandler) Shutdown(context.Context, *v1.ShutdownRequest) (*v1.ShutdownResponse, error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, "pair.v1.PairService.Shutdown is not implemented")
-}
-
 type pairServiceClient struct {
 	client *connect.Client
-}
-
-func (c *pairServiceClient) Ping(ctx context.Context, req *v1.PingRequest) (*v1.PingResponse, error) {
-	var res v1.PingResponse
-	if err := c.client.CallUnary(ctx, pairServicePingSpec(), req, &res); err != nil {
-		return nil, err
-	}
-	return &res, nil
 }
 
 func (c *pairServiceClient) Status(ctx context.Context, req *v1.StatusRequest) (*v1.StatusResponse, error) {
@@ -513,27 +729,7 @@ func (c *pairServiceClient) Hook(ctx context.Context, req *v1.HookRequest) (*v1.
 	return &res, nil
 }
 
-func (c *pairServiceClient) Shutdown(ctx context.Context, req *v1.ShutdownRequest) (*v1.ShutdownResponse, error) {
-	var res v1.ShutdownResponse
-	if err := c.client.CallUnary(ctx, pairServiceShutdownSpec(), req, &res); err != nil {
-		return nil, err
-	}
-	return &res, nil
-}
-
 type pairServiceHandler struct{ svc PairServiceHandler }
-
-func (h pairServiceHandler) ping(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
-	var req v1.PingRequest
-	if err := stream.Receive(&req); err != nil {
-		return err
-	}
-	res, err := h.svc.Ping(ctx, &req)
-	if err != nil {
-		return err
-	}
-	return stream.Send(res)
-}
 
 func (h pairServiceHandler) status(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
 	var req v1.StatusRequest
@@ -733,18 +929,6 @@ func (h pairServiceHandler) hook(ctx context.Context, _ connect.Spec, stream con
 		return err
 	}
 	res, err := h.svc.Hook(ctx, &req)
-	if err != nil {
-		return err
-	}
-	return stream.Send(res)
-}
-
-func (h pairServiceHandler) shutdown(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
-	var req v1.ShutdownRequest
-	if err := stream.Receive(&req); err != nil {
-		return err
-	}
-	res, err := h.svc.Shutdown(ctx, &req)
 	if err != nil {
 		return err
 	}

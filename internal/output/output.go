@@ -414,3 +414,55 @@ func cmpOrList(items []string, def string) []string {
 	}
 	return items
 }
+
+// Serve 渲染 pair serve: 常驻进程信息、当前目录所在的项目 (不在已初始化的工作树中时为 nil) 与工作台地址.
+func Serve(ping *pairv1.PingResponse, project *pairv1.Project, url string) string {
+	var t Text
+	t.Line("常驻进程运行中：PID %d，版本 %s", ping.Pid, ping.Version)
+	if project != nil {
+		t.Line("当前项目：%s（%s）", project.Name, project.Root)
+	}
+	t.Line("工作台地址：%s", url)
+	t.Line("下一步：在浏览器中打开该地址；地址包含一次性访问令牌，首次打开后即作废，如需新地址请重新执行 `pair serve`")
+	return t.String()
+}
+
+// ProjectAdded 渲染 pair project add.
+func ProjectAdded(p *pairv1.Project) string {
+	var t Text
+	t.Line("已登记项目：%s（%s），ID %s", p.Name, p.Root, p.Id)
+	t.Line("下一步：执行 `pair serve --open` 在工作台中查看")
+	return t.String()
+}
+
+// ProjectRemoved 渲染 pair project remove.
+func ProjectRemoved(p *pairv1.Project) string {
+	var t Text
+	t.Line("已移除项目：%s（%s）", p.Name, p.Root)
+	t.Line("下一步：无需处理，工作树中的文件未被改动；在该项目中再次执行 pair 命令时将重新登记")
+	return t.String()
+}
+
+// Projects 渲染 pair project list.
+func Projects(res *pairv1.ListProjectsResponse) string {
+	var t Text
+	if len(res.Projects) == 0 {
+		t.Line("项目：无")
+		t.Line("下一步：在已初始化的工作树中执行 `pair project add` 登记项目")
+		return t.String()
+	}
+	var broken bool
+	for _, p := range res.Projects {
+		t.Line("%s  %s  %s", p.Id, p.Name, p.Root)
+		if p.Error != "" {
+			broken = true
+			t.Line("  无法打开：%s", strings.ReplaceAll(p.Error, "\n", "\n  "))
+		}
+	}
+	if broken {
+		t.Line("下一步：按各项目的修复操作处理无法打开的项目")
+	} else {
+		t.Line("下一步：执行 `pair serve --open` 在工作台中查看全部项目")
+	}
+	return t.String()
+}

@@ -7,6 +7,7 @@ pair update discover --file in/discover.md
 pair serve
 grab PORT 'http://127\.0\.0\.1:([0-9]+)/' stdout
 grab TOKEN '\?token=([A-Z0-9]+)' stdout
+grab PROJECT '#/p/([0-9a-f]{12})' stdout
 env UI=http://127.0.0.1:$PORT
 env RPC=$UI/pair.v1.PairService
 http GET $UI/?token=$TOKEN
@@ -19,14 +20,14 @@ poll '等待开发者回应的请求：1' pair status
 stdin in/card-early.md
 pair ask --session s2 --timeout 30 &s2&
 poll '等待开发者回应的请求：2' pair status
-http -H 'Cookie: '$COOKIE -H 'Content-Type: application/json' POST $RPC/ListRequests '{}'
+http -H 'Cookie: '$COOKIE -H 'Content-Type: application/json' POST $RPC/ListRequests '{"project":"'$PROJECT'"}'
 stdout '"id":\s*"r-1",\s*"kind":\s*"INTERACTION_KIND_ASK",\s*"state":\s*"INTERACTION_STATE_PENDING",\s*"session":\s*\{\s*"id":\s*"s1",\s*"client":\s*"cli"'
 stdout '"id":\s*"r-2",.*"session":\s*\{\s*"id":\s*"s2"'
 stdout '"title":\s*"歇业门店如何展示"'
 stdout '"defaultOption":\s*"opt-a"'
 
 # 先回应 s2 (跳过, 卡片没有默认方案即暂不决定), s1 仍在等待.
-http -H 'Cookie: '$COOKIE -H 'Content-Type: application/json' POST $RPC/Respond '{"id":"r-2","skip":true}'
+http -H 'Cookie: '$COOKIE -H 'Content-Type: application/json' POST $RPC/Respond '{"project":"'$PROJECT'","id":"r-2","skip":true}'
 wait s2
 stdout '^请求 r-2「早期取舍」$'
 stdout '^开发者暂不决定$'
@@ -35,7 +36,7 @@ pair status
 stdout '等待开发者回应的请求：1'
 
 # 再回应 s1: 选方案并附备注.
-http -H 'Cookie: '$COOKIE -H 'Content-Type: application/json' POST $RPC/Respond '{"id":"r-1","pick":"opt-b","note":"先保留, 下版再议"}'
+http -H 'Cookie: '$COOKIE -H 'Content-Type: application/json' POST $RPC/Respond '{"project":"'$PROJECT'","id":"r-1","pick":"opt-b","note":"先保留, 下版再议"}'
 wait s1
 stdout '^请求 r-1「歇业门店如何展示」$'
 stdout '^开发者选择方案 opt-b（全部保留）$'
@@ -46,20 +47,20 @@ stdout '^下一步：按开发者结论继续执行'
 ! stdout '等待开发者回应的请求'
 
 # 已结束的请求不能再回应; 不合法的回应被拒绝.
-! http -H 'Cookie: '$COOKIE -H 'Content-Type: application/json' POST $RPC/Respond '{"id":"r-1","skip":true}'
+! http -H 'Cookie: '$COOKIE -H 'Content-Type: application/json' POST $RPC/Respond '{"project":"'$PROJECT'","id":"r-1","skip":true}'
 stdout '请求「r-1」已结束'
 stdin in/card.md
 pair ask --timeout 1
-! http -H 'Cookie: '$COOKIE -H 'Content-Type: application/json' POST $RPC/Respond '{"id":"r-3","pick":"opt-c"}'
+! http -H 'Cookie: '$COOKIE -H 'Content-Type: application/json' POST $RPC/Respond '{"project":"'$PROJECT'","id":"r-3","pick":"opt-c"}'
 stdout '决策卡片中不存在方案「opt-c」'
 
 # 自定义回复; 开发者也可以取消.
-http -H 'Cookie: '$COOKIE -H 'Content-Type: application/json' POST $RPC/Respond '{"id":"r-3","reply":"两种都不要, 改为置灰"}'
+http -H 'Cookie: '$COOKIE -H 'Content-Type: application/json' POST $RPC/Respond '{"project":"'$PROJECT'","id":"r-3","reply":"两种都不要, 改为置灰"}'
 pair wait r-3
 stdout '^开发者回复：两种都不要, 改为置灰$'
 stdin in/card.md
 pair ask --timeout 1
-http -H 'Cookie: '$COOKIE -H 'Content-Type: application/json' POST $RPC/Respond '{"id":"r-4","cancel":true}'
+http -H 'Cookie: '$COOKIE -H 'Content-Type: application/json' POST $RPC/Respond '{"project":"'$PROJECT'","id":"r-4","cancel":true}'
 pair wait r-4
 stdout '^请求 r-4「歇业门店如何展示」已取消，未收到开发者回应$'
 stdout '^下一步：如实告知开发者该请求未收到回应，不要自行假定结论$'

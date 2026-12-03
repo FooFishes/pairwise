@@ -18,7 +18,7 @@ func TestSocketPath(t *testing.T) {
 	t.Cleanup(func() { os.RemoveAll(runtime) })
 	t.Setenv("PAIR_RUNTIME_DIR", runtime)
 
-	sock, err := SocketPath("/repo")
+	sock, err := SocketPath("/home")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -33,7 +33,7 @@ func TestSocketPath(t *testing.T) {
 	if err := os.Chmod(dir, 0o755); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := SocketPath("/repo"); err == nil || !strings.Contains(err.Error(), "`chmod 700 "+dir+"`") {
+	if _, err := SocketPath("/home"); err == nil || !strings.Contains(err.Error(), "`chmod 700 "+dir+"`") {
 		t.Errorf("权限过宽: %v", err)
 	}
 	if err := os.Remove(dir); err != nil {
@@ -43,12 +43,12 @@ func TestSocketPath(t *testing.T) {
 	if err := os.Symlink(filepath.Join(runtime, "missing"), dir); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := SocketPath("/repo"); err == nil || !strings.Contains(err.Error(), "不属于当前用户") {
+	if _, err := SocketPath("/home"); err == nil || !strings.Contains(err.Error(), "不属于当前用户") {
 		t.Errorf("符号链接: %v", err)
 	}
 
 	t.Setenv("PAIR_RUNTIME_DIR", filepath.Join(runtime, strings.Repeat("d", 100)))
-	if _, err := SocketPath("/repo"); err == nil || !strings.Contains(err.Error(), "`export PAIR_RUNTIME_DIR=/tmp`") {
+	if _, err := SocketPath("/home"); err == nil || !strings.Contains(err.Error(), "`export PAIR_RUNTIME_DIR=/tmp`") {
 		t.Errorf("路径超长: %v", err)
 	}
 }

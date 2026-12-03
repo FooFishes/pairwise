@@ -1,16 +1,19 @@
 package cli
 
 import (
+	"cmp"
+	"context"
 	"fmt"
 	"io"
 	"os"
 	"path/filepath"
+	"slices"
+	"strings"
 
 	"github.com/cli/browser"
 	"github.com/spf13/cobra"
 
 	pairv1 "github.com/FooFishes/pairwise/gen/pair/v1"
-	"github.com/FooFishes/pairwise/gen/pair/v1/pairv1connect"
 	"github.com/FooFishes/pairwise/internal/client"
 	"github.com/FooFishes/pairwise/internal/daemon"
 	"github.com/FooFishes/pairwise/internal/doc"
@@ -23,22 +26,16 @@ import (
 
 // 本文件中的命令经 Unix Socket 调用常驻进程, 未运行时自动拉起.
 
-type svc = pairv1connect.PairServiceClient
-
 func (a *app) serveCmd() *cobra.Command {
 	var open, stop bool
 	cmd := &cobra.Command{
 		Use:   "serve [--open] [--stop]",
-		Short: "启动或连接当前工作树的常驻进程并输出工作台地址",
+		Short: "启动或连接常驻进程并输出工作台地址（可在任意目录执行）",
 		Args:  cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			ctx, out := cmd.Context(), cmd.OutOrStdout()
-			dir, err := os.Getwd()
-			if err != nil {
-				return err
-			}
 			if stop {
-				stopped, err := client.Stop(ctx, dir)
+				stopped, err := client.Stop(ctx)
 				if err != nil {
 					return err
 				}
@@ -52,7 +49,7 @@ func (a *app) serveCmd() *cobra.Command {
 				_, err = fmt.Fprintf(out, "%s\n下一步：无需处理，下次执行依赖常驻进程的 pair 命令时将自动拉起\n", msg)
 				return err
 			}
-			c, err := client.Dial(ctx, dir)
+			c, err := client.Dial(ctx)
 			if err != nil {
 				return err
 			}
@@ -64,14 +61,20 @@ func (a *app) serveCmd() *cobra.Command {
 			if err != nil {
 				return err
 			}
-			var t output.Text
-			t.Line("常驻进程运行中：PID %d，版本 %s，工作树 %s（分支 %s）", ping.Pid, ping.Version, ping.Root, ping.Branch)
-			t.Line("工作台地址：%s", url)
-			t.Line("下一步：在浏览器中打开该地址；地址包含一次性访问令牌，首次打开后即作废，如需新地址请重新执行 `pair serve`")
+			// 在已初始化的工作树中执行时顺带登记项目, 工作台直接打开它; 其余目录只打开工作台.
+			var project *pairv1.Project
+			if dir, err := os.Getwd(); err == nil {
+				if r, err := repo.Open(ctx, dir); err == nil {
+					if project, err = c.Project(ctx, r.Root()); err != nil {
+						return err
+					}
+					url += "#/p/" + project.Id
+				}
+			}
 			if a.json {
-				err = writeObject(out, "daemon", ping, "url", url)
+				err = writeObject(out, "daemon", ping, "project", project, "url", url)
 			} else {
-				_, err = io.WriteString(out, t.String())
+				_, err = io.WriteString(out, output.Serve(ping, project, url))
 			}
 			if err != nil || !open {
 				return err
@@ -83,9 +86,105 @@ func (a *app) serveCmd() *cobra.Command {
 		},
 	}
 	cmd.Flags().BoolVar(&open, "open", false, "在系统默认浏览器中打开工作台")
-	cmd.Flags().BoolVar(&stop, "stop", false, "停止当前工作树的常驻进程")
+	cmd.Flags().BoolVar(&stop, "stop", false, "停止常驻进程")
 	cmd.MarkFlagsMutuallyExclusive("open", "stop")
 	return cmd
+}
+
+func (a *app) projectCmd() *cobra.Command {
+	cmd := &cobra.Command{
+		Use:   "project",
+		Short: "管理登记在常驻进程中的项目",
+	}
+	cmd.AddCommand(
+		&cobra.Command{
+			Use:   "add [<dir>]",
+			Short: "登记目录所在的工作树（默认当前目录；在项目中执行其他命令时也会自动登记）",
+			Args:  cobra.MaximumNArgs(1),
+			RunE: func(cmd *cobra.Command, args []string) error {
+				ctx := cmd.Context()
+				dir, err := filepath.Abs(strings.Join(args, ""))
+				if err != nil {
+					return err
+				}
+				r, err := repo.Open(ctx, dir)
+				if err != nil {
+					return err
+				}
+				c, err := client.Dial(ctx)
+				if err != nil {
+					return err
+				}
+				p, err := c.Project(ctx, r.Root())
+				if err != nil {
+					return err
+				}
+				return a.reply(cmd, p, output.ProjectAdded(p))
+			},
+		},
+		&cobra.Command{
+			Use:   "remove [<dir>|<id>]",
+			Short: "取消登记项目（默认当前目录所在的项目），不改动工作树中的任何文件",
+			Args:  cobra.MaximumNArgs(1),
+			RunE: func(cmd *cobra.Command, args []string) error {
+				ctx := cmd.Context()
+				c, err := client.Dial(ctx)
+				if err != nil {
+					return err
+				}
+				list, err := c.ListProjects(ctx, &pairv1.ListProjectsRequest{})
+				if err != nil {
+					return err
+				}
+				p, err := findProject(ctx, list.Projects, strings.Join(args, ""))
+				if err != nil {
+					return err
+				}
+				if _, err := c.RemoveProject(ctx, &pairv1.RemoveProjectRequest{Id: p.Id}); err != nil {
+					return err
+				}
+				return a.reply(cmd, p, output.ProjectRemoved(p))
+			},
+		},
+		&cobra.Command{
+			Use:   "list",
+			Short: "列出已登记的项目",
+			Args:  cobra.NoArgs,
+			RunE: func(cmd *cobra.Command, _ []string) error {
+				ctx := cmd.Context()
+				c, err := client.Dial(ctx)
+				if err != nil {
+					return err
+				}
+				res, err := c.ListProjects(ctx, &pairv1.ListProjectsRequest{})
+				if err != nil {
+					return err
+				}
+				return a.reply(cmd, res, output.Projects(res))
+			},
+		},
+	)
+	return cmd
+}
+
+// findProject 按项目 ID 或目录在已登记的项目中查找; arg 为空时取当前目录.
+// 目录按所在工作树的根目录匹配, 目录已不存在时按路径本身匹配, 使失效的项目也能被移除.
+func findProject(ctx context.Context, projects []*pairv1.Project, arg string) (*pairv1.Project, error) {
+	byID := func(p *pairv1.Project) bool { return p.Id == arg }
+	if i := slices.IndexFunc(projects, byID); arg != "" && i >= 0 {
+		return projects[i], nil
+	}
+	dir, err := filepath.Abs(arg)
+	if err != nil {
+		return nil, err
+	}
+	if g, err := gitx.Open(ctx, dir); err == nil {
+		dir = g.Root
+	}
+	if i := slices.IndexFunc(projects, func(p *pairv1.Project) bool { return p.Root == dir }); i >= 0 {
+		return projects[i], nil
+	}
+	return nil, fmt.Errorf("%s 不是已登记的项目。\n修复操作：执行 `pair project list` 查看已登记的项目及其 ID", cmp.Or(arg, dir))
 }
 
 func (a *app) statusCmd() *cobra.Command {
@@ -94,7 +193,9 @@ func (a *app) statusCmd() *cobra.Command {
 		Short: "查看文档概况、待核对计数与等待中的请求",
 		Args:  cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
-			return rpc(a, cmd, svc.Status, &pairv1.StatusRequest{}, output.Status)
+			return rpc(a, cmd, func(c *client.Client, ctx context.Context, project string) (*pairv1.StatusResponse, error) {
+				return c.Status(ctx, &pairv1.StatusRequest{Project: project})
+			}, output.Status)
 		},
 	}
 }
@@ -115,9 +216,9 @@ func (a *app) listCmd() *cobra.Command {
 			if len(args) > 0 {
 				kind = listKinds[args[0]]
 			}
-			return rpc(a, cmd, svc.ListDocs, &pairv1.ListDocsRequest{Kind: kind}, func(res *pairv1.ListDocsResponse) string {
-				return output.List(res, kind)
-			})
+			return rpc(a, cmd, func(c *client.Client, ctx context.Context, project string) (*pairv1.ListDocsResponse, error) {
+				return c.ListDocs(ctx, &pairv1.ListDocsRequest{Project: project, Kind: kind})
+			}, func(res *pairv1.ListDocsResponse) string { return output.List(res, kind) })
 		},
 	}
 }
@@ -128,7 +229,9 @@ func (a *app) showCmd() *cobra.Command {
 		Short: "查看文档或区块原文、状态标注与整文件基准哈希",
 		Args:  cobra.ExactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
-			return rpc(a, cmd, svc.Show, &pairv1.ShowRequest{Target: args[0]}, output.Show)
+			return rpc(a, cmd, func(c *client.Client, ctx context.Context, project string) (*pairv1.ShowResponse, error) {
+				return c.Show(ctx, &pairv1.ShowRequest{Project: project, Target: args[0]})
+			}, output.Show)
 		},
 	}
 }
@@ -147,7 +250,9 @@ func (a *app) lookupCmd() *cobra.Command {
 				}
 				paths[i] = abs
 			}
-			return rpc(a, cmd, svc.Lookup, &pairv1.LookupRequest{Paths: paths}, output.Lookup)
+			return rpc(a, cmd, func(c *client.Client, ctx context.Context, project string) (*pairv1.LookupResponse, error) {
+				return c.Lookup(ctx, &pairv1.LookupRequest{Project: project, Paths: paths})
+			}, output.Lookup)
 		},
 	}
 }
@@ -172,8 +277,9 @@ func (a *app) updateCmd() *cobra.Command {
 			if err != nil {
 				return err
 			}
-			req := &pairv1.UpdateRequest{Target: args[0], Content: content, Base: base, Kind: kind, Baseline: baseline}
-			return rpc(a, cmd, svc.Update, req, func(res *pairv1.UpdateResponse) string { return output.Update(req.Target, res) })
+			return rpc(a, cmd, func(c *client.Client, ctx context.Context, project string) (*pairv1.UpdateResponse, error) {
+				return c.Update(ctx, &pairv1.UpdateRequest{Project: project, Target: args[0], Content: content, Base: base, Kind: kind, Baseline: baseline})
+			}, func(res *pairv1.UpdateResponse) string { return output.Update(args[0], res) })
 		},
 	}
 	f := cmd.Flags()
@@ -190,7 +296,9 @@ func (a *app) confirmCmd() *cobra.Command {
 		Short: "确认区块：写入 confirmed_hash 并清空待核对条目（省略 #sec 时确认全部区块）",
 		Args:  cobra.ExactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
-			return rpc(a, cmd, svc.Confirm, &pairv1.ConfirmRequest{Target: args[0]}, output.Confirm)
+			return rpc(a, cmd, func(c *client.Client, ctx context.Context, project string) (*pairv1.ConfirmResponse, error) {
+				return c.Confirm(ctx, &pairv1.ConfirmRequest{Project: project, Target: args[0]})
+			}, output.Confirm)
 		},
 	}
 }
@@ -232,16 +340,16 @@ func (a *app) askCmd() *cobra.Command {
 					return usagef("无法解析决策卡片的 Frontmatter：%v\n修复操作：Frontmatter 仅可包含 title、targets 与 default_option", err)
 				}
 			}
-			c, err := dial(cmd)
+			c, project, err := dial(cmd)
 			if err != nil {
 				return err
 			}
-			res, err := c.Ask(cmd.Context(), &pairv1.AskRequest{Session: a.sessionRef(), Title: fm.Title, Body: in[end:],
+			res, err := c.Ask(cmd.Context(), &pairv1.AskRequest{Project: project, Session: a.sessionRef(), Title: fm.Title, Body: in[end:],
 				Targets: fm.Targets, DefaultOption: fm.DefaultOption})
 			if err != nil {
 				return err
 			}
-			return a.wait(cmd, c, res.Request.Id, timeout)
+			return a.wait(cmd, c, project, res.Request.Id, timeout)
 		},
 	}
 	cmd.Flags().StringVarP(&file, "file", "f", "", "决策卡片文件路径")
@@ -259,15 +367,15 @@ func (a *app) reviewCmd() *cobra.Command {
 		Short: "发起文档审阅并等待开发者回应，返回意见与修改差异",
 		Args:  cobra.MinimumNArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
-			c, err := dial(cmd)
+			c, project, err := dial(cmd)
 			if err != nil {
 				return err
 			}
-			res, err := c.Review(cmd.Context(), &pairv1.ReviewRequest{Session: a.sessionRef(), Title: title, Message: message, Targets: args})
+			res, err := c.Review(cmd.Context(), &pairv1.ReviewRequest{Project: project, Session: a.sessionRef(), Title: title, Message: message, Targets: args})
 			if err != nil {
 				return err
 			}
-			return a.wait(cmd, c, res.Request.Id, timeout)
+			return a.wait(cmd, c, project, res.Request.Id, timeout)
 		},
 	}
 	cmd.Flags().StringVar(&title, "title", "", "请求标题（默认按目标自动生成）")
@@ -283,11 +391,11 @@ func (a *app) waitCmd() *cobra.Command {
 		Short: "继续等待 ask 或 review 请求的回应",
 		Args:  cobra.ExactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
-			c, err := dial(cmd)
+			c, project, err := dial(cmd)
 			if err != nil {
 				return err
 			}
-			return a.wait(cmd, c, args[0], timeout)
+			return a.wait(cmd, c, project, args[0], timeout)
 		},
 	}
 	cmd.Flags().Int32Var(&timeout, "timeout", 0, "单次等待秒数（默认读取 config.toml 中的 ask_wait_timeout_secs）")
@@ -295,7 +403,7 @@ func (a *app) waitCmd() *cobra.Command {
 }
 
 // wait 等待请求结束或超时并输出结果. 超时、跳过与取消都不是错误; 中断等待不取消请求, 可再执行 pair wait 续等.
-func (a *app) wait(cmd *cobra.Command, c *client.Client, id string, timeout int32) error {
+func (a *app) wait(cmd *cobra.Command, c *client.Client, project, id string, timeout int32) error {
 	if timeout <= 0 {
 		dir, err := os.Getwd()
 		if err != nil {
@@ -307,7 +415,7 @@ func (a *app) wait(cmd *cobra.Command, c *client.Client, id string, timeout int3
 		}
 		timeout = int32(r.Config.AskWaitTimeoutSecs)
 	}
-	res, err := c.Wait(cmd.Context(), &pairv1.WaitRequest{Id: id, TimeoutSecs: timeout})
+	res, err := c.Wait(cmd.Context(), &pairv1.WaitRequest{Project: project, Id: id, TimeoutSecs: timeout})
 	if err != nil {
 		return err
 	}
@@ -338,23 +446,23 @@ func (a *app) watchCmd() *cobra.Command {
 	)
 	cmd := &cobra.Command{
 		Use:   "watch --jsonl [--since <seq>]",
-		Short: "持续输出文档、分支与请求变更的事件流（每行一个 JSON 事件）",
+		Short: "持续输出当前项目文档、分支与请求变更的事件流（每行一个 JSON 事件）",
 		Long: "持续输出事件流，断线时凭最后收到的序号自动重连并补发。\n" +
 			"默认仅输出此后的新事件；订阅方可记录最后处理的 seq，并在重启时通过 --since 补发错过的事件。",
 		Args: cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
-			c, err := dial(cmd)
+			c, project, err := dial(cmd)
 			if err != nil {
 				return err
 			}
 			if !cmd.Flags().Changed("since") {
-				ping, err := c.Ping(cmd.Context(), &pairv1.PingRequest{})
+				status, err := c.Status(cmd.Context(), &pairv1.StatusRequest{Project: project})
 				if err != nil {
 					return err
 				}
-				since = ping.LastSeq
+				since = status.LastSeq
 			}
-			events, _ := c.Events(cmd.Context(), since)
+			events, _ := c.Events(cmd.Context(), project, since)
 			for ev := range events {
 				if err := writeJSON(cmd.OutOrStdout(), ev, false); err != nil {
 					return err
@@ -385,7 +493,7 @@ func (a *app) hookCmd() *cobra.Command {
 	}
 }
 
-// runHook 把宿主 JSON 交给工作树的常驻进程, 输出其回应. 不在已初始化的工作树中时静默放行.
+// runHook 把宿主 JSON 交给常驻进程中工作树对应的项目, 输出其回应. 不在已初始化的工作树中时静默放行.
 func runHook(cmd *cobra.Command, args []string) error {
 	if len(args) != 1 || args[0] != hook.BeforeTool {
 		return fmt.Errorf("需要恰好一个事件参数：%s", hook.BeforeTool)
@@ -414,11 +522,15 @@ func runHook(cmd *cobra.Command, args []string) error {
 	if perr != nil {
 		return perr
 	}
-	c, err := client.Dial(ctx, g.Root)
+	c, err := client.Dial(ctx)
 	if err != nil {
 		return err
 	}
-	res, err := c.Hook(ctx, &pairv1.HookRequest{Event: args[0], Payload: payload})
+	p, err := c.Project(ctx, g.Root)
+	if err != nil {
+		return err
+	}
+	res, err := c.Hook(ctx, &pairv1.HookRequest{Project: p.Id, Event: args[0], Payload: payload})
 	if err != nil {
 		return err
 	}
@@ -429,15 +541,11 @@ func runHook(cmd *cobra.Command, args []string) error {
 func (a *app) daemonCmd() *cobra.Command {
 	return &cobra.Command{
 		Use:    "daemon",
-		Short:  "在前台运行当前工作树的常驻进程",
+		Short:  "在前台运行常驻进程",
 		Hidden: true,
 		Args:   cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
-			dir, err := os.Getwd()
-			if err != nil {
-				return err
-			}
-			return daemon.Run(cmd.Context(), dir, a.newService)
+			return daemon.Run(cmd.Context(), a.newService)
 		},
 	}
 }

@@ -1,9 +1,26 @@
-# 同一工作树并发执行多个命令只拉起一个常驻进程; serve 输出进程信息与带一次性令牌的界面地址;
-# serve --stop 停止后任意命令自动重新拉起.
+# 常驻进程按用户唯一, 不属于任何项目: 并发执行多个命令只拉起一个进程; serve 在任意目录可用,
+# 输出进程信息与带一次性令牌的工作台地址, 在项目中执行时地址直达该项目; serve --stop 停止后任意命令自动重新拉起.
+
+# 不在任何 Git 仓库中: 常驻进程照常启动, 没有项目.
+! exists $PAIR_HOME/daemon.json
+pair serve
+stdout '^常驻进程运行中：PID [0-9]+，版本 dev$'
+! stdout '当前项目'
+stdout '^工作台地址：http://127\.0\.0\.1:[0-9]+/\?token=[A-Z0-9]+$'
+stdout '^下一步：在浏览器中打开该地址'
+pair project list
+stdout '^项目：无$'
+pair serve --stop
+stdout '^已停止常驻进程$'
+! exists $PAIR_HOME/daemon.json
 
 exec git init -q -b main
+# 未初始化的工作树: serve 同样可用, 不登记项目; 依赖项目的命令不拉起常驻进程.
+pair serve --stop
+! pair status
+stderr '尚未初始化 Pairwise，请先执行 `pair init`'
+! exists $PAIR_HOME/daemon.json
 pair init
-! exists .git/pair/daemon.json
 
 # 冷启动时并发执行: 全部成功, 且连上同一个进程.
 pair serve &a&
@@ -11,9 +28,9 @@ pair serve &b&
 pair serve &c&
 pair status &d&
 wait a
-stdout '^常驻进程运行中：PID [0-9]+，版本 dev，工作树 .*（分支 main）$'
-stdout '^工作台地址：http://127\.0\.0\.1:[0-9]+/\?token=[A-Z0-9]+$'
-stdout '^下一步：在浏览器中打开该地址'
+stdout '^常驻进程运行中：PID [0-9]+，版本 dev$'
+stdout '^当前项目：.*（.*）$'
+stdout '^工作台地址：http://127\.0\.0\.1:[0-9]+/\?token=[A-Z0-9]+#/p/[0-9a-f]{12}$'
 grab PID 'PID ([0-9]+)，' stdout
 wait b
 stdout 'PID '$PID'，'
@@ -21,20 +38,26 @@ wait c
 stdout 'PID '$PID'，'
 wait d
 stdout '^工作树：.*，分支：main$'
-grep '"pid":'$PID',' .git/pair/daemon.json
+grep '"pid":'$PID',' $PAIR_HOME/daemon.json
 pair serve
 stdout 'PID '$PID'，'
+# 运行态仍在各项目自己的 Git 目录中, 常驻进程的文件都在用户级目录.
+exists .git/pair/pair.db
+! exists .git/pair/daemon.json
+exists $PAIR_HOME/daemon.log
 
-# 停止后再次停止: 提示未在运行; 任意命令自动重新拉起新进程.
+# 停止后再次停止: 提示未在运行; 任意命令自动重新拉起新进程, 项目登记仍在.
 pair serve --stop
 stdout '^已停止常驻进程$'
-! exists .git/pair/daemon.json
+! exists $PAIR_HOME/daemon.json
 pair serve --stop
 stdout '^常驻进程未运行$'
+pair project list
+stdout '^[0-9a-f]{12}  '
+exists $PAIR_HOME/daemon.json
+! grep '"pid":'$PID',' $PAIR_HOME/daemon.json
 pair status
 stdout '^文档：无$'
-exists .git/pair/daemon.json
-! grep '"pid":'$PID',' .git/pair/daemon.json
 
 -- .gitignore --
 .tmp/
