@@ -17,11 +17,7 @@ sections:
     confirmed_hash: "a84f21c09e12"
   tabs:
     confirmed_hash: "3b91e04d77a1"
-    assumptions:
-      - id: shared-sort
-        text: "三个分类共用同一排序状态，切换分类不重置"
-      - id: no-mealtime
-        text: "按非推荐排序请求列表时不传饭点过滤参数"
+    pending: ["aaaaaaaaaaaa", "bbbbbbbbbbbb"]
 ---
 `
 
@@ -98,10 +94,10 @@ func TestDocumentLayout(t *testing.T) {
 	if got := string(d.Text(tabs.Body)); got != "### 浮层交互\n内容\n" {
 		t.Errorf("tabs body = %q", got)
 	}
-	if tabs.Line != 25 {
+	if tabs.Line != 21 {
 		t.Errorf("tabs line = %d", tabs.Line)
 	}
-	if !slices.Equal(d.Front.SectionOrder, []string{"stage", "tabs"}) || len(d.Meta("tabs").Assumptions) != 2 {
+	if !slices.Equal(d.Front.SectionOrder, []string{"stage", "tabs"}) || len(d.Meta("tabs").Pending) != 2 {
 		t.Errorf("front = %+v", d.Front)
 	}
 	if d.Status(tabs) != StatusPending || d.Meta("tabs").ConfirmedHash == "" {
@@ -287,14 +283,14 @@ func TestRefs(t *testing.T) {
 }
 
 func TestSetMeta(t *testing.T) {
-	src := "id: discover # 模块 ID\n# 关联源码\nscope:\n  - a/**\nsections:\n  stage:\n    # 已确认\n    confirmed_hash: \"a84f21c09e12\"\n  tabs:\n    assumptions:\n      - id: x\n        text: 旧\nowner: me\n"
+	src := "id: discover # 模块 ID\n# 关联源码\nscope:\n  - a/**\nsections:\n  stage:\n    # 已确认\n    confirmed_hash: \"a84f21c09e12\"\n  tabs:\n    pending: [\"aaaaaaaaaaaa\"]\nowner: me\n"
 	f, err := ParseFront([]byte(src))
 	if err != nil {
 		t.Fatal(err)
 	}
-	f.SetMeta("tabs", &SectionMeta{ConfirmedHash: "123456789012", Assumptions: []Assumption{{"x", "旧"}, {"y", "新"}}})
-	f.SetMeta("list", &SectionMeta{Assumptions: []Assumption{{"z", "新增"}}})
-	want := "---\nid: discover # 模块 ID\n# 关联源码\nscope:\n  - a/**\nsections:\n  stage:\n    # 已确认\n    confirmed_hash: \"a84f21c09e12\"\n  tabs:\n    confirmed_hash: \"123456789012\"\n    assumptions:\n      - id: x\n        text: 旧\n      - id: y\n        text: \"新\"\n  list:\n    assumptions:\n      - id: z\n        text: \"新增\"\nowner: me\n---\n"
+	f.SetMeta("tabs", &SectionMeta{ConfirmedHash: "123456789012", Pending: []string{"aaaaaaaaaaaa"}})
+	f.SetMeta("list", &SectionMeta{Pending: []string{"111111111111", "cccccccccccc"}})
+	want := "---\nid: discover # 模块 ID\n# 关联源码\nscope:\n  - a/**\nsections:\n  stage:\n    # 已确认\n    confirmed_hash: \"a84f21c09e12\"\n  tabs:\n    confirmed_hash: \"123456789012\"\n    pending: [\"aaaaaaaaaaaa\"]\n  list:\n    pending: [\"111111111111\", \"cccccccccccc\"]\nowner: me\n---\n"
 	if got := string(f.Encode()); got != want {
 		t.Errorf("encode =\n%s\nwant\n%s", got, want)
 	}
@@ -364,29 +360,27 @@ func TestAssemble(t *testing.T) {
 
 func TestParseSectionInput(t *testing.T) {
 	tests := []struct {
-		in        string
-		hasAssume bool
-		assume    int
-		heading   string
-		id        string
-		body      string
+		in      string
+		heading string
+		id      string
+		body    string
 	}{
-		{"正文\n", false, 0, "", "", "正文\n"},
-		{"## 新标题 <!-- #tabs -->\n正文\n", false, 0, "## 新标题 <!-- #tabs -->\n", "tabs", "正文\n"},
-		{"---\nassumptions:\n  - id: a\n    text: t\n---\n\n## 标题 <!-- #s -->", true, 1, "## 标题 <!-- #s -->\n", "s", ""},
-		{"---\nassumptions: []\n---\n### 小标题\n", true, 0, "", "", "### 小标题\n"},
+		{"正文\n", "", "", "正文\n"},
+		{"## 新标题 <!-- #tabs -->\n正文\n", "## 新标题 <!-- #tabs -->\n", "tabs", "正文\n"},
+		{"\n## 标题 <!-- #s -->", "## 标题 <!-- #s -->\n", "s", ""},
+		{"### 小标题\n", "", "", "### 小标题\n"},
 	}
 	for _, tt := range tests {
 		in, err := ParseSectionInput([]byte(tt.in))
 		if err != nil {
 			t.Fatal(err)
 		}
-		if in.HasAssumptions != tt.hasAssume || len(in.Assumptions) != tt.assume || string(in.Heading) != tt.heading || in.HeadingID != tt.id || string(in.Body) != tt.body {
+		if string(in.Heading) != tt.heading || in.HeadingID != tt.id || string(in.Body) != tt.body {
 			t.Errorf("ParseSectionInput(%q) = %+v", tt.in, in)
 		}
 	}
-	if _, err := ParseSectionInput([]byte("---\nconfirmed_hash: x\n---\n")); err == nil {
-		t.Error("只允许 assumptions")
+	if _, err := ParseSectionInput([]byte("---\npending: []\n---\n正文\n")); err == nil {
+		t.Error("区块输入不接受 Frontmatter")
 	}
 }
 

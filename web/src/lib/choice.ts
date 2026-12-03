@@ -12,3 +12,6 @@ export type Choice = {
 }
 
 export const ChoiceContext = createContext<Choice | null>(null)
+
+/** CodeEditContext 提供改写行内代码的操作 (序号、旧值、新值); 为空时行内代码只读. */
+export const CodeEditContext = createContext<((index: number, old: string, value: string) => Promise<unknown>) | null>(null)

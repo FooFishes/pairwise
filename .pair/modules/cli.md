@@ -6,6 +6,7 @@ scope:
 sections:
   commands:
     confirmed_hash: "7c0a59145d96"
+    pending: ["80bd8d65a896"]
   output:
     confirmed_hash: "a1269292f2ef"
   input:
@@ -49,7 +50,7 @@ flowchart LR
 | 进程内 | `check [--strict] [--diff [<base-ref>]]` | 校验文档，`--diff` 供 CI 使用 |
 | 进程内 | `merge-driver [--virtual --marker-size <n>] <base> <ours> <theirs>` | Git 合并驱动 |
 | 读 | `status`、`list [modules\|flows]`、`show <id[#sec]>`、`lookup <path...>` | 概况、列表、原文与源码反查 |
-| 写 | `update <id[#sec]>`、`confirm <id[#sec]>` | 三路合并更新、确认区块 |
+| 写 | `update <id[#sec]>`、`confirm <id[#sec]>` | 三路合并更新、确认区块并清空待核对条目 |
 | 阻塞请求 | `ask`、`review <id[#sec]>...`、`wait <request-id>` | 发起决策与审阅并等待回应 |
 | 进程管理 | `serve [--open] [--stop]`、`watch --jsonl [--since <seq>]` | 工作台地址、停止进程、事件流 |
 | 宿主接入 | `mcp`、`hook before-tool` | stdio MCP 服务与 `PreToolUse` Hook |

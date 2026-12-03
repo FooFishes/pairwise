@@ -4,49 +4,20 @@ import { markdown } from "@codemirror/lang-markdown"
 import { HighlightStyle, syntaxHighlighting } from "@codemirror/language"
 import { tags as t } from "@lezer/highlight"
 import { AnimatePresence, motion } from "motion/react"
-import { CopyIcon, PlusIcon, RotateCcwIcon, XIcon } from "lucide-react"
+import { CopyIcon, RotateCcwIcon } from "lucide-react"
 import { useQueryClient } from "@tanstack/react-query"
 import { toast } from "sonner"
 
 import { Button } from "@/components/ui/button"
 import { Kbd } from "@/components/ui/kbd"
-import { Textarea } from "@/components/ui/textarea"
 import { type Doc, type Section } from "@/gen/pair/v1/pair_pb"
 import { keys, useEdit } from "@/lib/queries"
 import { client, errorText, isConflict } from "@/lib/rpc"
 import { useDark } from "@/lib/theme"
 
-type Draft = { id: string; text: string }
-
-/** source 是区块的可编辑原文: 带锚点的标题行加正文, 去掉末尾空行; 保存时由 input 补回末尾换行. */
+/** source 是区块的可编辑原文: 带锚点的标题行加正文, 去掉末尾空行. */
 function source(s: Section): string {
   return `## ${s.title} <!-- #${s.id} -->\n${s.markdown.trimEnd()}`
-}
-
-/** sameAssumptions 判断编辑后的假设列表 (忽略空行) 与原列表是否一致. */
-function sameAssumptions(drafts: Draft[], original: Section): boolean {
-  const list = drafts.filter((a) => a.text.trim() !== "")
-  return (
-    list.length === original.assumptions.length &&
-    list.every((a, i) => a.id === original.assumptions[i].id && a.text.trim() === original.assumptions[i].text)
-  )
-}
-
-/** input 按 Edit 的区块输入格式组装: 假设有改动或非空时以只含 assumptions 的 Frontmatter 开头, 整体替换假设列表. */
-function input(text: string, drafts: Draft[], original: Section): string {
-  text = `${text.trimEnd()}\n`
-  const list = drafts.filter((a) => a.text.trim() !== "")
-  if (list.length === 0 && sameAssumptions(drafts, original)) return text
-  // JSON 字符串即 YAML 双引号标量, 任意文本都能原样表达.
-  const items = list.map((a) => `\n  - id: ${a.id}\n    text: ${JSON.stringify(a.text.trim())}`).join("")
-  return `---\nassumptions:${items || " []"}\n---\n${text}`
-}
-
-/** nextId 为新假设生成区块内唯一的 ID. */
-function nextId(drafts: Draft[]): string {
-  for (let n = drafts.length + 1; ; n++) {
-    if (!drafts.some((a) => a.id === `a${n}`)) return `a${n}`
-  }
 }
 
 // 克制的语法高亮: 标题与强调只加粗, 注释与引用用次要文字色, 链接用强调色, 不加下划线与彩色.
@@ -70,18 +41,17 @@ const editorTheme = Prec.highest(EditorView.theme({
   ".cm-scroller": { overflow: "auto", maxHeight: "60vh" },
 }))
 
-/** SectionEditor 就地编辑区块的 Markdown 源码与假设列表, 以读取时的 base 保存; 冲突时保留编辑内容并提供重新载入. */
+/** SectionEditor 就地编辑区块的 Markdown 源码, 以读取时的 base 保存; 冲突时保留编辑内容并提供重新载入. */
 export function SectionEditor({ doc, section, onDone }: { doc: Doc; section: Section; onDone: () => void }) {
   const qc = useQueryClient()
   const edit = useEdit()
   const dark = useDark()
   const [base, setBase] = useState(doc.base)
-  const [origin, setOrigin] = useState(section)
   const [text, setText] = useState(() => source(section))
-  const [drafts, setDrafts] = useState<Draft[]>(() => section.assumptions.map((a) => ({ id: a.id, text: a.text })))
   const [error, setError] = useState<{ conflict: boolean; message: string } | null>(null)
   const target = `${doc.id}#${section.id}`
-  const content = input(text, drafts, origin)
+  // 末尾补回换行.
+  const content = `${text.trimEnd()}\n`
 
   // 未改动也调用 Edit: 「保存并确认」始终确认目标区块.
   const save = () => {
@@ -114,14 +84,12 @@ export function SectionEditor({ doc, section, onDone }: { doc: Doc; section: Sec
       return
     }
     setBase(latest.base)
-    setOrigin(s)
     setText(source(s))
-    setDrafts(s.assumptions.map((a) => ({ id: a.id, text: a.text })))
     setError(null)
   }
 
   return (
-    // ⌘S 与 ⌘↩ 在编辑器与假设输入框中都保存.
+    // ⌘S 与 ⌘↩ 保存.
     <div
       className="flex flex-col gap-3"
       onKeyDownCapture={(e) => {
@@ -147,53 +115,6 @@ export function SectionEditor({ doc, section, onDone }: { doc: Doc; section: Sec
             syntaxHighlighting: false,
           }}
         />
-      </div>
-
-      <div className="flex flex-col gap-1.5">
-        <div className="flex items-center justify-between">
-          <span className="text-[13px] text-muted-foreground">假设</span>
-          <Button
-            variant="plain"
-            size="sm"
-            className="-mr-2.5"
-            onClick={() => setDrafts((d) => [...d, { id: nextId(d), text: "" }])}
-          >
-            <PlusIcon />
-            添加
-          </Button>
-        </div>
-        <AnimatePresence initial={false}>
-          {drafts.map((a, i) => (
-            <motion.div
-              key={a.id}
-              initial={{ opacity: 0, height: 0 }}
-              animate={{ opacity: 1, height: "auto" }}
-              exit={{ opacity: 0, height: 0 }}
-              className="overflow-hidden"
-            >
-              <div className="flex items-start gap-2 pb-2">
-                <Textarea
-                  value={a.text}
-                  rows={1}
-                  autoFocus={a.text === ""}
-                  placeholder="输入假设内容…"
-                  className="min-h-9 flex-1 py-2 text-[14px] leading-5"
-                  onChange={(e) => setDrafts((d) => d.map((x, j) => (j === i ? { ...x, text: e.target.value } : x)))}
-                />
-                <Button
-                  variant="ghost"
-                  size="icon-sm"
-                  aria-label="删除假设"
-                  className="-mr-1.5 mt-1"
-                  onClick={() => setDrafts((d) => d.filter((_, j) => j !== i))}
-                >
-                  <XIcon />
-                </Button>
-              </div>
-            </motion.div>
-          ))}
-        </AnimatePresence>
-        
       </div>
 
       <AnimatePresence initial={false}>

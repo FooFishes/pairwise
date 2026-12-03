@@ -159,23 +159,23 @@ func TestMergeConflicts(t *testing.T) {
 
 func TestMergeFrontAdjacent(t *testing.T) {
 	ours := strings.Replace(baseDoc, "confirmed_hash: \"a84f21c09e12\"", "confirmed_hash: \"000000000001\"", 1)
-	theirs := strings.Replace(baseDoc, "    confirmed_hash: '3b91e04d77a1'\n", "    confirmed_hash: '3b91e04d77a1'\n    assumptions:\n      - id: shared-sort\n        text: 共用排序\n", 1)
+	theirs := strings.Replace(baseDoc, "    confirmed_hash: '3b91e04d77a1'\n", "    confirmed_hash: '3b91e04d77a1'\n    pending: [\"aaaaaaaaaaaa\"]\n", 1)
 	r := merge3(t, baseDoc, ours, theirs)
 	if len(r.Conflicts) != 0 {
 		t.Fatalf("conflicts = %q", wheres(r))
 	}
-	want := strings.Replace(ours, "    confirmed_hash: '3b91e04d77a1'\n", "    confirmed_hash: '3b91e04d77a1'\n    assumptions:\n      - id: shared-sort\n        text: 共用排序\n", 1)
+	want := strings.Replace(ours, "    confirmed_hash: '3b91e04d77a1'\n", "    confirmed_hash: '3b91e04d77a1'\n    pending: [\"aaaaaaaaaaaa\"]\n", 1)
 	// 只有 sections 重新编码, id 行注释前的对齐空白与 scope 的引号风格原样保留.
 	if string(r.Raw) != want {
 		t.Errorf("raw =\n%s\nwant\n%s", r.Raw, want)
 	}
 }
 
-func TestMergeAssumptionsByID(t *testing.T) {
+func TestMergeSequenceByID(t *testing.T) {
 	front := func(items string) string {
-		return "---\nid: m\nsections:\n  tabs:\n    assumptions:\n" + items + "---\n## t <!-- #tabs -->\n"
+		return "---\nid: m\nlinks:\n" + items + "---\n## t <!-- #tabs -->\n"
 	}
-	item := func(id, text string) string { return "      - id: " + id + "\n        text: " + text + "\n" }
+	item := func(id, text string) string { return "  - id: " + id + "\n    text: " + text + "\n" }
 	base := front(item("a", "甲") + item("b", "乙") + item("c", "丙"))
 	ours := front(item("a", "甲改") + item("b", "乙") + item("o", "新o") + item("c", "丙"))
 	theirs := front(item("a", "甲") + item("t", "新t") + item("c", "丙改"))
@@ -183,23 +183,44 @@ func TestMergeAssumptionsByID(t *testing.T) {
 	if len(r.Conflicts) != 0 {
 		t.Fatalf("conflicts = %q", wheres(r))
 	}
-	d := parse(t, string(r.Raw))
-	var got []string
-	for _, a := range d.Meta("tabs").Assumptions {
-		got = append(got, a.ID+"="+a.Text)
+	if want := front(item("a", "甲改") + item("t", "新t") + item("o", "新o") + item("c", "丙改")); string(r.Raw) != want {
+		t.Errorf("raw =\n%s\nwant\n%s", r.Raw, want)
 	}
-	if want := []string{"a=甲改", "t=新t", "o=新o", "c=丙改"}; !slices.Equal(got, want) {
-		t.Errorf("assumptions = %q, want %q", got, want)
+	r = merge3(t, front(item("a", "甲")), front(item("a", "甲1")), front(item("a", "甲2")))
+	if got := wheres(r); !slices.Equal(got, []string{"frontmatter:links.a.text"}) {
+		t.Errorf("where = %q", got)
 	}
 }
 
-func TestMergeAssumptionConflict(t *testing.T) {
-	front := func(text string) string {
-		return "---\nsections:\n  tabs:\n    assumptions:\n      - id: a\n        text: " + text + "\n---\n"
+// 两侧各自增删待核对条目不冲突: 一侧新增的保留, 一侧移除的移除.
+func TestMergePendingSet(t *testing.T) {
+	front := func(pending string) string {
+		return "---\nid: m\nsections:\n  tabs:\n    confirmed_hash: \"3b91e04d77a1\"\n" + pending + "---\n## t <!-- #tabs -->\n"
 	}
-	r := merge3(t, front("甲"), front("甲1"), front("甲2"))
-	if got := wheres(r); !slices.Equal(got, []string{"frontmatter:sections.tabs.assumptions.a.text"}) {
-		t.Errorf("where = %q", got)
+	tests := []struct {
+		base, ours, theirs string
+		want               []string
+	}{
+		{`["a", "b"]`, `["a", "b", "o"]`, `["b", "t"]`, []string{"b", "o", "t"}},
+		{`["a"]`, "", `["a", "t"]`, []string{"t"}},
+		{"", `["o"]`, `["t"]`, []string{"o", "t"}},
+		{`["a"]`, "", `["b"]`, []string{"b"}},
+		{`["a", "b"]`, `["a"]`, `["b"]`, nil},
+	}
+	list := func(s string) string {
+		if s == "" {
+			return ""
+		}
+		return "    pending: " + s + "\n"
+	}
+	for _, tt := range tests {
+		r := merge3(t, front(list(tt.base)), front(list(tt.ours)), front(list(tt.theirs)))
+		if len(r.Conflicts) != 0 {
+			t.Fatalf("conflicts = %q", wheres(r))
+		}
+		if got := parse(t, string(r.Raw)).Meta("tabs").Pending; !slices.Equal(got, tt.want) {
+			t.Errorf("pending(%s, %s, %s) = %q, want %q", tt.base, tt.ours, tt.theirs, got, tt.want)
+		}
 	}
 }
 
@@ -249,7 +270,7 @@ func TestMergeTakesTheirsBytes(t *testing.T) {
 	crlf := "---\r\nid: m\r\n---\r\n# T\r\n\r\n## A <!-- #a -->\r\na1\r\n\r\n## B <!-- #b -->\r\nb1\r\n"
 	compact := "# T\n## A <!-- #a -->\na1\n## B <!-- #b -->\nb1\n"
 	abc := "# T\n\n## A <!-- #a -->\na1\n\n## B <!-- #b -->\nb1\n\n## C <!-- #c -->\nc1\n"
-	indented := "---\nid: m   # 模块\nscope:\n    - src/a/**\nsections:\n    a:\n        assumptions:\n            -   id: x1\n                text: 'one'\n---\n# T\n"
+	indented := "---\nid: m   # 模块\nscope:\n    - src/a/**\nsections:\n    a:\n        pending:\n            -   'aaaaaaaaaaaa'\n---\n# T\n"
 	tests := []struct{ name, base, theirs string }{
 		{"CRLF 改正文", crlf, strings.Replace(crlf, "a1", "a2", 1)},
 		{"CRLF 删除区块", crlf, strings.Replace(crlf, "## B <!-- #b -->\r\nb1\r\n", "", 1)},

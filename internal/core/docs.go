@@ -259,7 +259,7 @@ func (w *Workspace) confirmedText(ctx context.Context, e *repo.Entry, secID, has
 			return false
 		}
 		if s := d.Section(secID); s != nil && s.Hash == hash {
-			text = doc.Normalize(d.Text(s.Span))
+			text = doc.Normalize(d.Covered(s, metaOf(d, secID).Pending))
 			return true
 		}
 		return false
@@ -285,7 +285,7 @@ func (w *Workspace) walkHistory(ctx context.Context, rel string, match func(raw 
 	return store.ErrNotFound
 }
 
-// Confirm 把区块 (省略 #sec 时为全部区块) 的当前哈希写入 confirmed_hash, 并清空其假设.
+// Confirm 把区块 (省略 #sec 时为全部区块) 的全文哈希写入 confirmed_hash, 并清空 pending (接受全部待核对条目).
 // 只改 Frontmatter, 正文字节不变.
 func (w *Workspace) Confirm(ctx context.Context, req *pairv1.ConfirmRequest) (*pairv1.ConfirmResponse, error) {
 	t, err := parseTarget(req.Target)
@@ -322,10 +322,10 @@ func (w *Workspace) Confirm(ctx context.Context, req *pairv1.ConfirmRequest) (*p
 		if s.ID == "" {
 			continue
 		}
-		if err := w.store.PutConfirmed(s.Hash, doc.Normalize(d.Text(s.Span))); err != nil {
+		if err := w.store.PutConfirmed(s.Full, doc.Normalize(d.Text(s.Span))); err != nil {
 			return nil, err
 		}
-		dirty = setMeta(d.Front, s.ID, doc.SectionMeta{ConfirmedHash: s.Hash}) || dirty
+		dirty = setMeta(d.Front, s.ID, doc.SectionMeta{ConfirmedHash: s.Full}) || dirty
 		resp.Sections = append(resp.Sections, s.ID)
 	}
 	raw, err := w.writeFront(e, d, dirty)

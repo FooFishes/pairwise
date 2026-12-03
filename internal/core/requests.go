@@ -73,7 +73,7 @@ func (w *Workspace) Ask(ctx context.Context, req *pairv1.AskRequest) (*pairv1.As
 	return &pairv1.AskResponse{Request: r}, nil
 }
 
-// Review 创建过目请求后立即返回: 记录各目标区块的原文、状态与假设作为过目起点.
+// Review 创建过目请求后立即返回: 记录各目标区块的原文、状态与待核对条目数作为过目起点.
 // 目标是文档 ID 时取整篇的全部区块.
 func (w *Workspace) Review(ctx context.Context, req *pairv1.ReviewRequest) (*pairv1.ReviewResponse, error) {
 	if len(req.Targets) == 0 {
@@ -108,10 +108,10 @@ func (w *Workspace) Review(ctx context.Context, req *pairv1.ReviewRequest) (*pai
 				continue
 			}
 			spec.Sections = append(spec.Sections, &pairv1.ReviewSection{
-				Target:      st,
-				Content:     string(e.Doc.Text(s.Span)),
-				Status:      pairv1.SectionStatus(e.Doc.Status(s)),
-				Assumptions: toAssumptions(metaOf(e.Doc, s.ID).Assumptions),
+				Target:     st,
+				Content:    string(e.Doc.Text(s.Span)),
+				Status:     pairv1.SectionStatus(e.Doc.Status(s)),
+				PointCount: int32(len(e.Doc.Pending(s))),
 			})
 		}
 	}
@@ -310,7 +310,8 @@ func (w *Workspace) reviewAnswer(ctx context.Context, spec *pairv1.ReviewSpec, r
 			out.Outcome = outcomeNoted
 		case edited:
 			out.Outcome = outcomeEdited
-		case s.Status != pairv1.SectionStatus_SECTION_STATUS_CONFIRMED && cur != nil && e.Doc.Status(cur) == doc.StatusConfirmed:
+		case (s.Status != pairv1.SectionStatus_SECTION_STATUS_CONFIRMED || s.PointCount > 0) && cur != nil &&
+			e.Doc.Status(cur) == doc.StatusConfirmed && len(e.Doc.Pending(cur)) == 0:
 			out.Outcome = outcomeConfirmed
 		}
 		answer.Sections = append(answer.Sections, out)

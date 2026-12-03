@@ -19,7 +19,7 @@ import (
 
 // Conflict 描述一处无法自动合并的改动.
 type Conflict struct {
-	// Where 是冲突位置, 如 frontmatter:sections.tabs.assumptions、section:tabs 或 preamble.
+	// Where 是冲突位置, 如 frontmatter:scope、section:tabs 或 preamble.
 	Where              string
 	Base, Ours, Theirs []byte
 }
@@ -335,7 +335,7 @@ func (r *Result) front(base, ours, theirs *doc.Document, l Labels) []byte {
 func rendered(ours, theirs *doc.Document, m *yaml.Node) *doc.Document {
 	f := *ours.Front
 	f.Node = m
-	// theirs.Front.Node 可能已被调用方改过 (如 update 设置的假设), Render 按原文重新解析后再比较.
+	// theirs.Front.Node 可能已被调用方改过 (如 update 写入的受控字段), Render 按原文重新解析后再比较.
 	raw := f.Render(ours.Raw[:ours.FrontEnd], theirs.Raw[:theirs.FrontEnd])
 	return &doc.Document{Raw: raw, FrontEnd: len(raw)}
 }
@@ -351,13 +351,16 @@ func frontText(d *doc.Document) []byte {
 }
 
 // node 三路合并 YAML 节点, nil 表示不存在. 两侧都改的映射按键递归, 元素都带 id 的序列按 id 递归,
-// 其余记为冲突并返回 ours. 合并只构造新节点, 不修改输入.
+// 区块的 pending 按集合合并, 其余记为冲突并返回 ours. 合并只构造新节点, 不修改输入.
 func (r *Result) node(b, o, t *yaml.Node, path string) *yaml.Node {
 	switch choose(b, o, t, equal) {
 	case useOurs:
 		return o
 	case useTheirs:
 		return t
+	}
+	if strings.HasPrefix(path, "sections.") && strings.HasSuffix(path, ".pending") {
+		return set(b, o, t)
 	}
 	if o != nil && t != nil {
 		if isMap(o) && isMap(t) && (b == nil || isMap(b)) {
@@ -404,6 +407,39 @@ func (r *Result) sequence(b, o, t *yaml.Node, path string) *yaml.Node {
 		if v := r.node(bi[id], oi[id], ti[id], join(path, id)); v != nil {
 			n.Content = append(n.Content, v)
 		}
+	}
+	return &n
+}
+
+// set 按集合三路合并标量序列: 保留 ours 中未被 theirs 移除的元素, 再追加 theirs 新增的元素; 结果为空时返回 nil.
+// 待核对条目的哈希互不相干, 两侧各自增删不构成冲突.
+func set(b, o, t *yaml.Node) *yaml.Node {
+	values := func(n *yaml.Node) []*yaml.Node {
+		if n == nil || n.Kind != yaml.SequenceNode {
+			return nil
+		}
+		return n.Content
+	}
+	has := func(n *yaml.Node, v string) bool {
+		return slices.ContainsFunc(values(n), func(x *yaml.Node) bool { return x.Value == v })
+	}
+	n := yaml.Node{Kind: yaml.SequenceNode, Tag: "!!seq", Style: yaml.FlowStyle}
+	if o != nil && o.Kind == yaml.SequenceNode {
+		n = *o
+		n.Content = nil
+	}
+	for _, v := range values(o) {
+		if has(t, v.Value) || !has(b, v.Value) {
+			n.Content = append(n.Content, v)
+		}
+	}
+	for _, v := range values(t) {
+		if !has(o, v.Value) && !has(b, v.Value) {
+			n.Content = append(n.Content, v)
+		}
+	}
+	if len(n.Content) == 0 {
+		return nil
 	}
 	return &n
 }

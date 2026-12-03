@@ -5,9 +5,9 @@ import { cn } from "cn"
 
 import { Blocks } from "@/components/blocks"
 import { Group, KindTile, LargeTitle } from "@/components/kit"
+import { Outline } from "@/components/outline"
 import { CancelButton, Footer, Meta, StateChip } from "@/components/request-parts"
 import { ReviewView } from "@/components/review-view"
-import { Assumptions } from "@/components/section"
 import { Button } from "@/components/ui/button"
 import { Kbd } from "@/components/ui/kbd"
 import { Skeleton } from "@/components/ui/skeleton"
@@ -220,8 +220,7 @@ function Target({ target }: { target: string }) {
           >
             <DocContext value={q.data!}>
               <div className="flex flex-col px-4 pb-4">
-                <Blocks blocks={section.blocks} />
-                {section.assumptions.length > 0 && <Assumptions items={section.assumptions.map((a) => a.text)} />}
+                <Outline target={target} points={section.points} />
                 <Button variant="plain" size="sm" className="-mb-1.5 -ml-2.5 mt-2 w-fit" onClick={() => openTarget(target)}>
                   在文档中打开
                   <ArrowUpRightIcon strokeWidth={2.4} />

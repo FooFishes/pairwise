@@ -1,8 +1,8 @@
 # Pairwise
 
-Pairwise 让开发者与 Coding Agent 围绕仓库内的可视化产品文档实时协作。Agent 通过 MCP 工具或 `pair` 命令读写 `.pair/` 中的模块与流程文档，使用 Mermaid、页面线框与方案对比表达设计，并将自行补全的细节记为假设；遇到需要决策的设计取舍时提交决策卡片，完成一批文档改动后发起文档审阅，并阻塞等待回应。开发者在与终端并排的本地工作台中阅读、就地编辑并确认区块，实时回应 Agent 的请求。
+Pairwise 让开发者与 Coding Agent 围绕仓库内的可视化产品文档实时协作。Agent 通过 MCP 工具或 `pair` 命令读写 `.pair/` 中的模块与流程文档，使用 Mermaid、页面线框与方案对比表达设计，自行补全的细节写成要点下的条目，由常驻进程自动记为待核对；遇到需要决策的设计取舍时提交决策卡片，完成一批文档改动后发起文档审阅，并阻塞等待回应。开发者在与终端并排的本地工作台中阅读、就地编辑并确认区块，实时回应 Agent 的请求。
 
-文档分为两层状态：**已确认区块**是 Agent 必须遵守的强制规则，**待核对区块与假设**是可随时修订的草稿。
+文档分为两层状态：**已确认区块**是 Agent 必须遵守的强制规则，**待核对区块与待核对条目**是可随时修订的草稿。
 
 ## 安装
 
@@ -52,7 +52,7 @@ MCP 服务与 Hook 均直接调用 `pair`，启动 Claude Code 时需确保 `pai
 - `pair serve [--open] [--stop]`：启动、连接或停止当前工作树的常驻进程，并输出工作台地址。
 - `pair status`、`pair list`、`pair show <id[#sec]>`、`pair lookup <path...>`：查看文档概况、内容、状态与源码映射。
 - `pair update <id[#sec]> [--base <hash>] [--kind module|flow] [--baseline]`：三路合并更新文档或区块。
-- `pair confirm <id[#sec]>`：确认区块并清空待核对假设。
+- `pair confirm <id[#sec]>`：确认区块并清空待核对条目。
 - `pair ask`、`pair review <id[#sec]...>`、`pair wait <request-id>`：发起决策或审阅请求，等待开发者回应。
 - `pair check [--strict] [--diff [<base-ref>]]`：校验文档语法与引用。`--diff` 检查改动源码对应的模块文档是否同步更新，适用于 CI。
 - `pair mcp`：启动 stdio MCP 服务，供宿主调用。

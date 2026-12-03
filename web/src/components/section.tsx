@@ -1,10 +1,10 @@
 import { lazy, Suspense, useMemo, useState, type ReactNode } from "react"
 import { AnimatePresence, motion } from "motion/react"
 import { diffWords } from "diff"
-import { CheckIcon, GitCompareArrowsIcon, LightbulbIcon, PencilIcon } from "lucide-react"
+import { CheckIcon, GitCompareArrowsIcon, PencilIcon } from "lucide-react"
 import { cn } from "cn"
 
-import { Blocks } from "@/components/blocks"
+import { Outline } from "@/components/outline"
 import { Capsule } from "@/components/kit"
 import { Button } from "@/components/ui/button"
 import { Skeleton } from "@/components/ui/skeleton"
@@ -12,20 +12,23 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip
 import { SectionStatus, type Doc, type Section } from "@/gen/pair/v1/pair_pb"
 import { useConfirm, useSectionDiff } from "@/lib/queries"
 import { anchorId, errorText } from "@/lib/rpc"
-import { fade, isPending } from "@/lib/ui"
+import { fade, isPending, pendingPoints } from "@/lib/ui"
 
 // 编辑器只在进入编辑态时加载, 不拖慢首屏.
 const SectionEditor = lazy(() => import("@/components/section-editor").then((m) => ({ default: m.SectionEditor })))
 
-/** SectionView 是一个区块: 富视觉正文、待核对与假设的轻高亮、确认、按需字词差异与就地编辑. children 附在区块末尾. */
+/** SectionView 是一个区块: 大纲正文、待核对的轻高亮、确认、按需字词差异与就地编辑. children 附在区块末尾. */
 export function SectionView({
   doc,
   section: s,
   eyebrow,
+  pendingOnly,
   children,
 }: {
   doc: Doc
   section: Section
+  // pendingOnly 只显示已确认区块中的待核对条目及其上级.
+  pendingOnly?: boolean
   // eyebrow 显示在标题上方, 如过目视图中的所属文档.
   eyebrow?: ReactNode
   children?: ReactNode
@@ -35,6 +38,7 @@ export function SectionView({
   const [showDiff, setShowDiff] = useState(false)
   const target = `${doc.id}#${s.id}`
   const pending = isPending(s)
+  const points = s.status === SectionStatus.CONFIRMED ? pendingPoints(s.points) : 0
   const diffable = s.status === SectionStatus.PENDING && s.confirmedHash !== ""
   const diffing = diffable && showDiff
 
@@ -53,9 +57,9 @@ export function SectionView({
       <header className="flex h-6 items-center gap-2">
         <h2 className="min-w-0 truncate text-[17px] leading-6 font-semibold tracking-[-0.01em]">{s.title}</h2>
         <AnimatePresence initial={false}>
-          {s.status === SectionStatus.PENDING && !editing && (
+          {pending && !editing && (
             <motion.span {...fade} className="flex">
-              <Capsule tone="pending">待核对</Capsule>
+              <Capsule tone="pending">{points > 0 ? `${points} 条待核对` : "待核对"}</Capsule>
             </motion.span>
           )}
         </AnimatePresence>
@@ -106,8 +110,11 @@ export function SectionView({
           </motion.div>
         ) : (
           <motion.div key={diffing ? "diff" : "body"} {...fade} className="mt-2">
-            {diffing ? <SectionDiff target={target} hash={s.hash} /> : <Blocks blocks={s.blocks} />}
-            {s.assumptions.length > 0 && <Assumptions items={s.assumptions.map((a) => a.text)} />}
+            {diffing ? (
+              <SectionDiff target={target} hash={s.hash} />
+            ) : (
+              <Outline target={target} points={s.points} pendingOnly={pendingOnly && points > 0} />
+            )}
           </motion.div>
         )}
       </AnimatePresence>
@@ -116,25 +123,6 @@ export function SectionView({
   )
 }
 
-/** Assumptions 列出 Agent 自行补充、待开发者确认的细节. */
-export function Assumptions({ items }: { items: string[] }) {
-  return (
-    <div className="mt-3 flex flex-col gap-1.5 rounded-xl bg-pending/[0.08] px-3.5 py-3">
-      <div className="flex items-center gap-1.5 text-[13px] font-semibold text-pending">
-        <LightbulbIcon className="-ml-[3.5px] size-3.5" strokeWidth={2.4} />
-        假设
-      </div>
-      <ul className="flex flex-col gap-1">
-        {items.map((text, i) => (
-          <li key={i} className="flex gap-2 text-[14px] leading-relaxed">
-            <span className="mt-[0.6em] size-1 shrink-0 rounded-full bg-pending" />
-            <span>{text}</span>
-          </li>
-        ))}
-      </ul>
-    </div>
-  )
-}
 const segmenter = new Intl.Segmenter("zh", { granularity: "word" })
 
 // 标题行的锚点注释不属于可读内容, 对比前去掉.

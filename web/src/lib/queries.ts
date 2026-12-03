@@ -10,7 +10,7 @@ import { toast } from "sonner"
 
 import type { MessageInitShape } from "@bufbuild/protobuf"
 
-import { DocKind, InteractionState, type RespondRequestSchema } from "@/gen/pair/v1/pair_pb"
+import { DocKind, InteractionState, type EditPointRequestSchema, type RespondRequestSchema } from "@/gen/pair/v1/pair_pb"
 import { client, errorText, isNotFound } from "@/lib/rpc"
 
 export const keys = {
@@ -84,6 +84,9 @@ export const useConfirm = () => useAction((target: string) => client.confirm({ t
 
 export const useEdit = () =>
   useAction((v: { target: string; content: string; base: string }) => client.edit(v), docKeys, false)
+
+export const useEditPoint = () =>
+  useAction((v: MessageInitShape<typeof EditPointRequestSchema>) => client.editPoint(v), docKeys)
 
 export type Respond = MessageInitShape<typeof RespondRequestSchema>
 

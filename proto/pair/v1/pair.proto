@@ -19,6 +19,7 @@ service PairService {
   // 写入
   rpc Update(UpdateRequest) returns (UpdateResponse);
   rpc Edit(EditRequest) returns (EditResponse);
+  rpc EditPoint(EditPointRequest) returns (EditPointResponse);
   rpc Confirm(ConfirmRequest) returns (ConfirmResponse);
 
   // 阻塞交互
@@ -59,11 +60,6 @@ enum BlockKind {
   BLOCK_KIND_WORKAROUND = 6;
 }
 
-message Assumption {
-  string id = 1;
-  string text = 2;
-}
-
 // LayoutNode 是 pw-layout 缩进树的一个节点.
 message LayoutNode {
   string label = 1;
@@ -93,13 +89,28 @@ message Block {
   string condition = 7;
 }
 
+// Point 是区块正文大纲中的一个条目: 上层条目是要点, children 是挂在它下面的细则.
+message Point {
+  // 条目原文 (含下级条目) 的哈希, 用作条目操作的地址.
+  string hash = 1;
+  // 条目自身在 pending 中; 其下级随之待核对, 但不单独标记.
+  bool pending = 2;
+  // 列表项的标记: 无序为 •, 有序为 1. 形式, 非列表项为空.
+  string marker = 3;
+  // 条目自身的内容块; MARKDOWN 的原文已去掉缩进与列表标记.
+  Block block = 4;
+  repeated Point children = 5;
+}
+
 message Section {
   string id = 1;
   string title = 2;
+  // 区块全文的哈希, 任何改动都会变化.
   string hash = 3;
   string confirmed_hash = 4;
   SectionStatus status = 5;
-  repeated Assumption assumptions = 6;
+  // 正文的条目树.
+  repeated Point points = 6;
   // 不含标题行的正文.
   string markdown = 7;
   repeated Block blocks = 8;
@@ -132,7 +143,8 @@ message DocSummary {
   int32 section_count = 5;
   // 待核对区块数.
   int32 pending_count = 6;
-  int32 assumption_count = 7;
+  // 已确认区块内的待核对条目数.
+  int32 point_count = 7;
   int32 workaround_count = 8;
 }
 
@@ -206,7 +218,8 @@ message ReviewSection {
   // 含标题行的区块原文.
   string content = 2;
   SectionStatus status = 3;
-  repeated Assumption assumptions = 4;
+  // 待核对条目数.
+  int32 point_count = 4;
 }
 
 message ReviewSpec {
@@ -286,7 +299,7 @@ message StatusResponse {
   string branch = 2;
   repeated DocSummary docs = 3;
   int32 pending_count = 4;
-  int32 assumption_count = 5;
+  int32 point_count = 5;
   // 等待回应的阻塞请求数.
   int32 waiting = 6;
   int32 error_count = 7;
@@ -386,6 +399,33 @@ message EditRequest {
 }
 
 message EditResponse {
+  string doc_id = 1;
+  string base = 2;
+}
+
+enum PointOp {
+  POINT_OP_UNSPECIFIED = 0;
+  // 接受待核对条目.
+  POINT_OP_ACCEPT = 1;
+  // 从正文删除条目.
+  POINT_OP_REMOVE = 2;
+  // 改写条目自身文字中的一个行内代码.
+  POINT_OP_SET_VALUE = 3;
+}
+
+message EditPointRequest {
+  // doc#sec
+  string target = 1;
+  // 条目哈希.
+  string point = 2;
+  PointOp op = 3;
+  // SET_VALUE: 行内代码在条目自身文字中的序号 (从 0 开始)、旧值与新值.
+  int32 index = 4;
+  string old_value = 5;
+  string value = 6;
+}
+
+message EditPointResponse {
   string doc_id = 1;
   string base = 2;
 }

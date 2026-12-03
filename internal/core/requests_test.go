@@ -133,7 +133,7 @@ func TestReview(t *testing.T) {
 	must(w.Confirm(ctx, &pairv1.ConfirmRequest{Target: "discover#stage"}))
 	r := must(w.Review(ctx, &pairv1.ReviewRequest{Targets: []string{"discover", "discover#tabs"}, Message: "核对发现页"})).Request
 	if r.Title != "审阅 discover、discover#tabs" || len(r.Review.Sections) != 3 || r.Review.Sections[1].Target != "discover#tabs" ||
-		len(r.Review.Sections[1].Assumptions) != 2 || r.Review.Sections[0].Status != pairv1.SectionStatus_SECTION_STATUS_CONFIRMED {
+		r.Review.Sections[1].PointCount != 0 || r.Review.Sections[0].Status != pairv1.SectionStatus_SECTION_STATUS_CONFIRMED {
 		t.Fatalf("review = %v", r)
 	}
 

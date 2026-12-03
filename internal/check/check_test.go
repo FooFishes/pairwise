@@ -76,11 +76,6 @@ const (
 id: discover
 scope:
   - "src/discover/**"
-sections:
-  list:
-    assumptions:
-      - id: shared-sort
-        text: "共用排序状态"
 ---
 
 # 发现页
@@ -146,10 +141,6 @@ func TestRun(t *testing.T) {
 		{"元数据指向不存在的区块", map[string]string{
 			".pair/modules/pick-shop.md": strings.Replace(pickShop, "---\n\n", "sections:\n  gone:\n    confirmed_hash: \"abc\"\n---\n\n", 1),
 		}, false, []string{".pair/modules/pick-shop.md:stale-meta"}},
-		{"假设 id 重复", map[string]string{
-			".pair/modules/discover.md": strings.Replace(discover, "        text: \"共用排序状态\"\n",
-				"        text: \"共用排序状态\"\n      - id: shared-sort\n        text: \"重复\"\n", 1),
-		}, false, []string{".pair/modules/discover.md:duplicate-assumption"}},
 		{"模块与流程 ID 冲突", map[string]string{
 			".pair/flows/discover.md": "---\nid: discover\n---\n",
 		}, false, []string{".pair/flows/discover.md:duplicate-doc-id"}},

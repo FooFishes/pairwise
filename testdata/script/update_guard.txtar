@@ -23,8 +23,9 @@ cmp .pair/modules/m.md in/m.md
 # 确认只重写 sections, 手写的对齐、引号与缩进保持不变.
 pair confirm 'm#b'
 exec git diff --numstat
-stdout '^2\s+0\s+.pair/modules/m.md$'
+stdout '^3\s+0\s+.pair/modules/m.md$'
 exec git diff
+stdout '^\+sections:$'
 stdout '^\+  b:$'
 stdout '^\+    confirmed_hash: "[0-9a-f]{12}"$'
 
@@ -35,11 +36,9 @@ stdout '^\+    confirmed_hash: "[0-9a-f]{12}"$'
 id: m        # 模块
 scope: ['src/m/**', "lib/m/**"]
 owner:   someone
-sections:
-  a:
-    assumptions:
-      - id: x1
-        text: 'one'
+links:
+  - id: x1
+    text: 'one'
 ---
 # M
 

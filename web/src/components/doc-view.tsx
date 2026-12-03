@@ -82,7 +82,7 @@ export function DocView({ route, filter, setFilter }: { route: DocRoute; filter:
       <div className="mt-3 flex flex-col gap-3">
         <AnimatePresence initial={false}>
           {visible.map((s) => (
-            <SectionView key={s.id} doc={doc} section={s} />
+            <SectionView key={s.id} doc={doc} section={s} pendingOnly={mode === "pending"} />
           ))}
         </AnimatePresence>
       </div>

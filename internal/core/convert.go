@@ -12,7 +12,7 @@ import (
 
 // doc 包与 proto 的 Kind、Status、BlockKind、Severity 枚举取值一一对应, 直接转换.
 
-// summary 统计文档的区块状态、假设与过渡项数量.
+// summary 统计文档的区块状态、待核对条目与过渡项数量.
 func summary(e *repo.Entry) *pairv1.DocSummary {
 	s := &pairv1.DocSummary{Id: e.ID, Kind: pairv1.DocKind(e.Kind), Path: e.Rel}
 	d := e.Doc
@@ -23,11 +23,11 @@ func summary(e *repo.Entry) *pairv1.DocSummary {
 	s.SectionCount = int32(len(d.Sections))
 	s.WorkaroundCount = workarounds(d.PreambleBlocks)
 	for _, sec := range d.Sections {
+		// 待核对区块整体需要核对, 其中的条目不再单独计数.
 		if d.Status(sec) == doc.StatusPending {
 			s.PendingCount++
-		}
-		if m := d.Meta(sec.ID); m != nil {
-			s.AssumptionCount += int32(len(m.Assumptions))
+		} else {
+			s.PointCount += int32(len(d.Pending(sec)))
 		}
 		s.WorkaroundCount += workarounds(sec.Blocks)
 	}
@@ -79,26 +79,35 @@ func toSection(d *doc.Document, s *doc.Section) *pairv1.Section {
 	out := &pairv1.Section{
 		Id:       s.ID,
 		Title:    s.Title,
-		Hash:     s.Hash,
+		Hash:     s.Full,
 		Status:   pairv1.SectionStatus(d.Status(s)),
 		Markdown: string(d.Text(s.Body)),
 		Blocks:   toBlocks(d, s.Blocks),
 		Line:     int32(s.Line),
 	}
-	if m := d.Meta(s.ID); m != nil {
-		out.ConfirmedHash = m.ConfirmedHash
-		out.Assumptions = toAssumptions(m.Assumptions)
-	}
+	m := metaOf(d, s.ID)
+	out.ConfirmedHash = m.ConfirmedHash
+	out.Points = toPoints(d, s.Points, m.Pending)
 	for _, r := range s.Refs {
 		out.Refs = append(out.Refs, r.Target.String())
 	}
 	return out
 }
 
-func toAssumptions(as []doc.Assumption) []*pairv1.Assumption {
-	var out []*pairv1.Assumption
-	for _, a := range as {
-		out = append(out, &pairv1.Assumption{Id: a.ID, Text: a.Text})
+func toPoints(d *doc.Document, ps []*doc.Point, pending []string) []*pairv1.Point {
+	var out []*pairv1.Point
+	for _, p := range ps {
+		b := &pairv1.Block{Kind: pairv1.BlockKind_BLOCK_KIND_MARKDOWN, Markdown: p.Text}
+		if p.Block.Kind != doc.BlockMarkdown {
+			b = toBlocks(d, []doc.Block{p.Block})[0]
+		}
+		out = append(out, &pairv1.Point{
+			Hash:     p.Hash,
+			Pending:  slices.Contains(pending, p.Hash),
+			Marker:   p.Marker,
+			Block:    b,
+			Children: toPoints(d, p.Children, pending),
+		})
 	}
 	return out
 }

@@ -6,7 +6,7 @@ import { cn } from "cn"
 import { Markdown } from "@/components/blocks"
 import { Capsule, Group, Segmented } from "@/components/kit"
 import { Footer } from "@/components/request-parts"
-import { Assumptions, SectionView } from "@/components/section"
+import { SectionView } from "@/components/section"
 import { Button } from "@/components/ui/button"
 import { Kbd } from "@/components/ui/kbd"
 import { Skeleton } from "@/components/ui/skeleton"
@@ -25,7 +25,7 @@ import { outcomeLabels, splitTarget } from "@/lib/rpc"
 import { fade, submitOnModEnter } from "@/lib/ui"
 
 // 过目起点时待核对的区块, 过目期间确认后仍留在列表中, 便于继续附意见.
-const startedPending = (s: ReviewSection) => s.status !== SectionStatus.CONFIRMED || s.assumptions.length > 0
+const startedPending = (s: ReviewSection) => s.status !== SectionStatus.CONFIRMED || s.pointCount > 0
 
 /** ReviewView 是文档过目: 说明置顶, 逐区块确认、就地编辑或附意见, 底部「通过 / 继续」一次性带回. */
 export function ReviewView({ request: r }: { request: Interaction }) {
@@ -162,7 +162,6 @@ function Item({ snapshot, note, setNote }: { snapshot: ReviewSection; note: stri
           <Capsule tone="gray">已删除</Capsule>
         </div>
         <pre className="mt-2 rounded-xl bg-fill p-3.5 font-mono text-[12.5px] whitespace-pre-wrap text-muted-foreground">{snapshot.content}</pre>
-        {snapshot.assumptions.length > 0 && <Assumptions items={snapshot.assumptions.map((a) => a.text)} />}
         {noteField}
       </motion.section>
     )

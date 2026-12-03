@@ -1,32 +1,69 @@
-# update 忽略输入中的 confirmed_hash, 结果中的值取自磁盘当前文件; 删去的假设直接移除.
-# 区块输入以只含 assumptions 的 Frontmatter 开头时整体设置该区块的假设.
+# update 忽略输入中的受控字段: confirmed_hash 与 pending 取自磁盘当前文件.
+# Agent 在已确认区块里补充的条目自动记为待核对, 区块保持已确认; 改动已确认的文字则区块回到待核对.
 
 exec git init -q -b main
 pair init
 pair update discover --file in/discover.md
 pair confirm 'discover#stage'
 stdout '已确认 discover：stage'
-grep 'confirmed_hash: "[0-9a-f]{12}"' .pair/modules/discover.md
 grab BASE '新 base: ([0-9a-f]{12})' stdout
 
-# 整文档输入伪造 confirmed_hash, 并删去假设 shared-sort.
+# 整文档输入伪造 confirmed_hash 与 pending.
 pair update discover --base $BASE --file in/forged.md
-stdout '^已更新 discover（'
 grab BASE '新 base: ([0-9a-f]{12})' stdout
-cmp .pair/modules/discover.md want/after-forged.md
+cmp .pair/modules/discover.md want/confirmed.md
 
-# 区块输入以只含 assumptions 的 Frontmatter 开头: 整体设置该区块的假设, 新增 lazy-load, 删去 no-mealtime.
-stdin in/tabs-assumptions.md
-pair update 'discover#tabs' --base $BASE
+# 区块输入不带 Frontmatter.
+stdin in/stage-front.md
+! pair update 'discover#stage' --base $BASE
+stderr '区块输入不能以 Frontmatter（--- 行）开头'
+
+# 在已确认区块的要点下补充细则: 细则记为待核对, 区块仍为已确认.
+stdin in/stage-more.md
+pair update 'discover#stage' --base $BASE
 grab BASE '新 base: ([0-9a-f]{12})' stdout
-stdin in/tabs-body.md
-pair update 'discover#tabs' --base $BASE
-cmp .pair/modules/discover.md want/final.md
+cmp .pair/modules/discover.md want/pending.md
+pair show 'discover#stage'
+stdout '^- #stage「舞台」：已确认$'
+stdout '^  - 待核对条目：同一手机号 `60` 秒内 `1` 次（待核对：非强制规则，与实测结果或新需求冲突时可修订，必要时发起 ask 决策）$'
+stdout '^  - 待核对条目：超限后返回统一提示（'
+pair status
+stdout '^- discover：待核对区块 2，待核对条目 2$'
+pair list modules
+stdout 'discover 发现页（.pair/modules/discover.md）：区块 3，待核对 2，待核对条目 2$'
 
-# 区块输入的 Frontmatter 只能含 assumptions.
-stdin in/tabs-bad.md
-! pair update 'discover#tabs' --base $BASE
-stderr '区块输入的 Frontmatter 仅允许包含 assumptions，不能包含 confirmed_hash'
+# 工作台改条目里的值 (EditPoint): 该条目随之接受, 另一条继续待核对, 区块仍为已确认.
+pair serve
+grab PORT 'http://127\.0\.0\.1:([0-9]+)/' stdout
+grab TOKEN '\?token=([A-Z0-9]+)' stdout
+env UI=http://127.0.0.1:$PORT
+http GET $UI/?token=$TOKEN
+grab COOKIE 'Set-Cookie: ([^;]+);' stdout
+http -H 'Cookie: '$COOKIE -H 'Content-Type: application/json' POST $UI/pair.v1.PairService/EditPoint '{"target":"discover#stage","point":"646edd48b6e3","op":"POINT_OP_SET_VALUE","index":0,"oldValue":"60","value":"90"}'
+stdout '^status 200$'
+grep '  - 同一手机号 `90` 秒内 `1` 次' .pair/modules/discover.md
+pair show 'discover#stage'
+stdout '^- #stage「舞台」：已确认$'
+stdout -count=1 '待核对条目：'
+stdout '^  - 待核对条目：超限后返回统一提示（'
+# 条目哈希即内容地址: 条目已变化后旧哈希失效.
+! http -H 'Cookie: '$COOKIE -H 'Content-Type: application/json' POST $UI/pair.v1.PairService/EditPoint '{"target":"discover#stage","point":"646edd48b6e3","op":"POINT_OP_REMOVE"}'
+stdout '^status 409$'
+
+# 确认区块: 条目并入确认内容, pending 清空.
+pair confirm 'discover#stage'
+stdout '^已确认 discover：stage（已写入 confirmed_hash 并清空待核对条目）$'
+grab BASE '新 base: ([0-9a-f]{12})' stdout
+! grep pending .pair/modules/discover.md
+pair status
+stdout '^- discover：待核对区块 2$'
+
+# 改动已确认的文字: 区块回到待核对.
+stdin in/stage-changed.md
+pair update 'discover#stage' --base $BASE
+pair show 'discover#stage'
+stdout '^- #stage「舞台」：待核对（'
+stdout '^  - 待核对条目：同一手机号 `30` 秒内 `1` 次（'
 
 -- .gitignore --
 .tmp/
@@ -35,22 +72,13 @@ stderr '区块输入的 Frontmatter 仅允许包含 assumptions，不能包含 c
 id: discover
 scope:
   - "src/discover/**"
-sections:
-  tabs:
-    assumptions:
-      - id: shared-sort
-        text: "三个分类共用同一排序状态"
-      - id: no-mealtime
-        text: "非推荐排序不传饭点参数"
-      - id: keep-tab
-        text: "返回页面时保留所选分类"
 ---
 
 # 发现页
 
 ## 舞台 <!-- #stage -->
 
-舞台正文.
+- 验证码请求限流
 
 ## 分类栏 <!-- #tabs -->
 
@@ -65,14 +93,10 @@ id: discover
 scope:
   - "src/discover/**"
 sections:
-  tabs:
-    assumptions:
-      - id: no-mealtime
-        text: "非推荐排序不传饭点参数"
-      - id: keep-tab
-        text: "返回页面时保留所选分类"
   stage:
     confirmed_hash: "000000000000"
+  tabs:
+    pending: ["222222222222"]
   list:
     confirmed_hash: "111111111111"
 ---
@@ -81,7 +105,7 @@ sections:
 
 ## 舞台 <!-- #stage -->
 
-舞台正文.
+- 验证码请求限流
 
 ## 分类栏 <!-- #tabs -->
 
@@ -90,46 +114,37 @@ sections:
 ## 列表 <!-- #list -->
 
 列表正文.
--- in/tabs-assumptions.md --
+-- in/stage-front.md --
 ---
-assumptions:
-  - id: keep-tab
-    text: "返回页面时保留所选分类"
-  - id: lazy-load
-    text: "列表滚动到底再加载下一页"
+pending: ["000000000000"]
 ---
 
-分类正文.
--- in/tabs-bad.md --
----
-confirmed_hash: "000000000000"
----
+- 验证码请求限流
+-- in/stage-more.md --
 
-分类正文.
--- in/tabs-body.md --
+- 验证码请求限流
+  - 同一手机号 `60` 秒内 `1` 次
+  - 超限后返回统一提示
+-- in/stage-changed.md --
 
-分类正文, 饭点参数始终传递.
--- want/after-forged.md --
+- 验证码请求限流
+  - 同一手机号 `30` 秒内 `1` 次
+  - 超限后返回统一提示
+-- want/confirmed.md --
 ---
 id: discover
 scope:
   - "src/discover/**"
 sections:
-  tabs:
-    assumptions:
-      - id: no-mealtime
-        text: "非推荐排序不传饭点参数"
-      - id: keep-tab
-        text: "返回页面时保留所选分类"
   stage:
-    confirmed_hash: "388e36cc4281"
+    confirmed_hash: "485c6a49f972"
 ---
 
 # 发现页
 
 ## 舞台 <!-- #stage -->
 
-舞台正文.
+- 验证码请求限流
 
 ## 分类栏 <!-- #tabs -->
 
@@ -138,31 +153,28 @@ sections:
 ## 列表 <!-- #list -->
 
 列表正文.
--- want/final.md --
+-- want/pending.md --
 ---
 id: discover
 scope:
   - "src/discover/**"
 sections:
-  tabs:
-    assumptions:
-      - id: keep-tab
-        text: "返回页面时保留所选分类"
-      - id: lazy-load
-        text: "列表滚动到底再加载下一页"
   stage:
-    confirmed_hash: "388e36cc4281"
+    confirmed_hash: "485c6a49f972"
+    pending: ["646edd48b6e3", "b822e3681483"]
 ---
 
 # 发现页
 
 ## 舞台 <!-- #stage -->
 
-舞台正文.
+- 验证码请求限流
+  - 同一手机号 `60` 秒内 `1` 次
+  - 超限后返回统一提示
 
 ## 分类栏 <!-- #tabs -->
 
-分类正文, 饭点参数始终传递.
+分类正文.
 
 ## 列表 <!-- #list -->
 

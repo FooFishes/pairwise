@@ -322,7 +322,7 @@ func (w *Workspace) Status(ctx context.Context, _ *pairv1.StatusRequest) (*pairv
 		s := summary(e)
 		resp.Docs = append(resp.Docs, s)
 		resp.PendingCount += s.PendingCount
-		resp.AssumptionCount += s.AssumptionCount
+		resp.PointCount += s.PointCount
 	}
 	reqs, err := w.store.Requests(false)
 	if err != nil {

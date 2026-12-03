@@ -11,7 +11,7 @@ import (
 	pairv1 "github.com/FooFishes/pairwise/gen/pair/v1"
 )
 
-// PendingHint 是待核对区块与假设附带的固定提示.
+// PendingHint 是待核对区块与待核对条目附带的固定提示.
 const (
 	pendingNote = "非强制规则，与实测结果或新需求冲突时可修订，必要时发起 ask 决策"
 	PendingHint = "待核对：" + pendingNote
@@ -58,7 +58,7 @@ type count struct {
 	n    int32
 }
 
-// counts 把非零计数拼成 "待核对 2, 假设 3" 的形式, 全为零时返回空字符串.
+// counts 把非零计数拼成 "待核对 2, 待核对条目 3" 的形式, 全为零时返回空字符串.
 func counts(cs ...count) string {
 	var parts []string
 	for _, c := range cs {
@@ -84,7 +84,7 @@ func Status(res *pairv1.StatusResponse) string {
 	var pending []string
 	for _, d := range res.Docs {
 		n[d.Kind]++
-		if c := counts(count{"待核对区块", d.PendingCount}, count{"假设", d.AssumptionCount}); c != "" {
+		if c := counts(count{"待核对区块", d.PendingCount}, count{"待核对条目", d.PointCount}); c != "" {
 			pending = append(pending, d.Id+"："+c)
 		}
 	}
@@ -131,7 +131,7 @@ func List(res *pairv1.ListDocsResponse, kind pairv1.DocKind) string {
 				s += " " + d.Title
 			}
 			s += "（" + d.Path + "）"
-			if c := counts(count{"区块", d.SectionCount}, count{"待核对", d.PendingCount}, count{"假设", d.AssumptionCount},
+			if c := counts(count{"区块", d.SectionCount}, count{"待核对", d.PendingCount}, count{"待核对条目", d.PointCount},
 				count{"过渡项", d.WorkaroundCount}); c != "" {
 				s += "：" + c
 			}
@@ -155,7 +155,7 @@ func List(res *pairv1.ListDocsResponse, kind pairv1.DocKind) string {
 	return t.String()
 }
 
-// Show 渲染 pair show: 原文原样输出, 可直接作为 update 的输入底稿; 其后按区块顺序标注两层状态与假设.
+// Show 渲染 pair show: 原文原样输出, 可直接作为 update 的输入底稿; 其后按区块顺序标注两层状态与待核对条目.
 func Show(res *pairv1.ShowResponse) string {
 	var t Text
 	t.WriteString(res.Content)
@@ -180,8 +180,9 @@ func Show(res *pairv1.ShowResponse) string {
 		if s.Status != pairv1.SectionStatus_SECTION_STATUS_CONFIRMED {
 			line = fmt.Sprintf("#%s「%s」：待核对（%s）", s.Id, s.Title, pendingNote)
 		}
-		for _, a := range s.Assumptions {
-			line += fmt.Sprintf("\n  - 假设 %s：%s（%s）", a.Id, a.Text, PendingHint)
+		for _, p := range pendingPoints(s.Points) {
+			first, _, _ := strings.Cut(strings.TrimSpace(p.Block.GetMarkdown()), "\n")
+			line += fmt.Sprintf("\n  - 待核对条目：%s（%s）", first, PendingHint)
 		}
 		states = append(states, line)
 	}
@@ -192,8 +193,21 @@ func Show(res *pairv1.ShowResponse) string {
 		return t.String()
 	}
 	t.Line("下一步：修改后执行 `pair update %s#%s --base %s <<'EOF'` 提交；输入首行为 `## 标题 <!-- #%[2]s -->` 时整体替换区块，"+
-		"否则保留原标题仅替换正文；以仅含 `assumptions:` 的 Frontmatter 开头可整体设置该区块的假设列表", d.GetId(), res.SectionId, res.Base)
+		"否则保留原标题仅替换正文", d.GetId(), res.SectionId, res.Base)
 	return t.String()
+}
+
+// pendingPoints 返回条目树中最外层的待核对条目.
+func pendingPoints(ps []*pairv1.Point) []*pairv1.Point {
+	var out []*pairv1.Point
+	for _, p := range ps {
+		if p.Pending {
+			out = append(out, p)
+		} else {
+			out = append(out, pendingPoints(p.Children)...)
+		}
+	}
+	return out
 }
 
 // Lookup 渲染 pair lookup.
@@ -252,7 +266,7 @@ func Update(target string, res *pairv1.UpdateResponse) string {
 // Confirm 渲染 pair confirm.
 func Confirm(res *pairv1.ConfirmResponse) string {
 	var t Text
-	t.Line("已确认 %s：%s（已写入 confirmed_hash 并清空假设）", res.DocId, strings.Join(res.Sections, ", "))
+	t.Line("已确认 %s：%s（已写入 confirmed_hash 并清空待核对条目）", res.DocId, strings.Join(res.Sections, ", "))
 	t.Line("新 base: %s", res.Base)
 	t.Line("下一步：继续修改该文档时携带 `--base %s`；后续改动这些区块将重新变为待核对", res.Base)
 	return t.String()

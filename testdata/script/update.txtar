@@ -72,11 +72,9 @@ id: discover
 scope:
   - "src/discover/**"
   - "src/recommend/**"
-sections:
-  tabs:
-    assumptions:
-      - id: shared-sort
-        text: "三个分类共用同一排序状态"
+links:
+  - id: shared-sort
+    text: "三个分类共用同一排序状态"
 ---
 
 # 发现页
@@ -131,11 +129,9 @@ id: discover
 scope:
   - "src/discover/**"
   - "src/recommend/v2/**"
-sections:
-  tabs:
-    assumptions:
-      - id: shared-sort
-        text: "三个分类共用同一排序状态"
+links:
+  - id: shared-sort
+    text: "三个分类共用同一排序状态"
 ---
 
 # 发现页
@@ -172,11 +168,9 @@ id: discover
 scope:
   - "src/discover/**"
   - "src/recommend/**"
-sections:
-  tabs:
-    assumptions:
-      - id: shared-sort
-        text: "三个分类共用同一排序状态"
+links:
+  - id: shared-sort
+    text: "三个分类共用同一排序状态"
 ---
 
 # 发现页
@@ -209,11 +203,9 @@ id: discover
 scope:
   - "src/discover/**"
   - "src/recommend/**"
-sections:
-  tabs:
-    assumptions:
-      - id: shared-sort
-        text: "三个分类共用同一排序状态"
+links:
+  - id: shared-sort
+    text: "三个分类共用同一排序状态"
 ---
 
 # 发现页
@@ -246,11 +238,9 @@ id: discover
 scope:
   - "src/discover/**"
   - "src/recommend/**"
-sections:
-  tabs:
-    assumptions:
-      - id: shared-sort
-        text: "三个分类共用同一排序状态"
+links:
+  - id: shared-sort
+    text: "三个分类共用同一排序状态"
 ---
 
 # 发现页
@@ -287,11 +277,9 @@ id: discover
 scope:
   - "src/discover/**"
   - "src/recommend/v2/**"
-sections:
-  tabs:
-    assumptions:
-      - id: shared-sort
-        text: "三个分类共用同一排序状态"
+links:
+  - id: shared-sort
+    text: "三个分类共用同一排序状态"
 ---
 
 # 发现页

@@ -1,27 +1,26 @@
-# confirm 写入 confirmed_hash 并清空假设, 正文字节不变; 已确认区块再被修改时保留 confirmed_hash, 回到待核对.
-# 外部直接编辑同样如此, 且文件监听从不回写文件. show 原文之后按区块标注两层状态, 待核对区块与假设附固定提示.
+# confirm 写入 confirmed_hash 并清空待核对条目, 正文字节不变; 已确认区块再被修改时保留 confirmed_hash, 回到待核对.
+# 外部直接编辑同样如此, 且文件监听从不回写文件. show 原文之后按区块标注两层状态, 待核对区块附固定提示.
 
 exec git init -q -b main
 pair init
 pair update discover --file in/discover.md
 pair show 'discover#tabs'
 stdout '^- #tabs「分类栏」：待核对（非强制规则，与实测结果或新需求冲突时可修订，必要时发起 ask 决策）$'
-stdout '^  - 假设 shared-sort：三个分类共用同一排序状态（待核对：非强制规则，与实测结果或新需求冲突时可修订，必要时发起 ask 决策）$'
 ! stdout '#stage'
 pair show discover
 stdout '^- #stage「舞台」：待核对（'
 stdout '^- #tabs「分类栏」：待核对（'
 pair list modules
-stdout 'discover 发现页（.pair/modules/discover.md）：区块 2，待核对 2，假设 1$'
+stdout 'discover 发现页（.pair/modules/discover.md）：区块 2，待核对 2$'
 
 pair confirm 'discover#tabs'
-stdout '^已确认 discover：tabs（已写入 confirmed_hash 并清空假设）$'
+stdout '^已确认 discover：tabs（已写入 confirmed_hash 并清空待核对条目）$'
 stdout '^下一步：继续修改该文档时携带 `--base [0-9a-f]{12}`；后续改动这些区块将重新变为待核对$'
 grab BASE '新 base: ([0-9a-f]{12})' stdout
 cmp .pair/modules/discover.md want/confirmed.md
 pair show 'discover#tabs'
 stdout '^- #tabs「分类栏」：已确认$'
-! stdout '^  - 假设'
+! stdout '待核对条目：'
 
 # 小幅修改已确认区块: 保留 confirmed_hash, 回到待核对.
 stdin in/tabs-typo.md
@@ -53,11 +52,6 @@ cmp .pair/modules/discover.md in/external.md
 id: discover
 scope:
   - "src/discover/**"
-sections:
-  tabs:
-    assumptions:
-      - id: shared-sort
-        text: "三个分类共用同一排序状态"
 ---
 
 # 发现页

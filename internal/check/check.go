@@ -55,7 +55,7 @@ func Doc(ix *repo.Index, e *repo.Entry) []doc.Diagnostic {
 		c.scope()
 	}
 	c.refs()
-	c.sections(e.ID)
+	c.sections()
 	return c.sorted()
 }
 
@@ -237,32 +237,14 @@ func (c *checker) resolve(t doc.Target) (reason, fix string) {
 	return "", ""
 }
 
-// sections 校验 sections 元数据: 指向不存在区块时报警告, 同一区块内假设 id 缺失或重复时报错.
-func (c *checker) sections(docID string) {
+// sections 校验 sections 元数据: 指向不存在区块时报警告.
+func (c *checker) sections() {
 	for _, id := range c.d.Front.SectionOrder {
 		line := c.frontLine("sections", id)
 		if c.d.Section(id) == nil {
 			c.add(doc.SeverityWarning, line, "stale-meta",
 				fmt.Sprintf("Frontmatter sections 中的「%s」没有对应区块", id),
 				fmt.Sprintf("若锚点被改名或区块被误删，恢复锚点为 `<!-- #%s -->` 的区块；%s", id, c.resubmit))
-		}
-		m := c.d.Front.Sections[id]
-		if m == nil {
-			continue
-		}
-		fix := fmt.Sprintf("执行 `pair show %s#%s` 获取 base 后，以仅含 `assumptions:` 的 Frontmatter 开头执行 "+
-			"`pair update %[1]s#%[2]s --base <hash>` 整体改写假设列表", docID, id)
-		seen := map[string]bool{}
-		for _, a := range m.Assumptions {
-			switch {
-			case a.ID == "":
-				c.add(doc.SeverityError, line, "missing-assumption-id",
-					fmt.Sprintf("区块「%s」的假设「%s」缺少 id", id, a.Text), "为该假设补充区块内唯一的短 ID；"+fix)
-			case seen[a.ID]:
-				c.add(doc.SeverityError, line, "duplicate-assumption",
-					fmt.Sprintf("区块「%s」内的假设 id「%s」重复", id, a.ID), "为其中一条假设改用区块内唯一的短 ID；"+fix)
-			}
-			seen[a.ID] = true
 		}
 	}
 }

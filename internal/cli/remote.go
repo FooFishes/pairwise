@@ -161,7 +161,7 @@ func (a *app) updateCmd() *cobra.Command {
 		Use:   "update <id[#sec]> [--file <doc.md>] [--base <hash>] [--kind module|flow] [--baseline]",
 		Short: "三路合并更新文档或区块（未指定 --file 时从 stdin 读取）",
 		Long: "update <id> 接受含 Frontmatter 的完整文档；update <id#sec> 接受单个区块。\n" +
-			"区块输入首行为 `## 标题 <!-- #sec -->` 时整体替换区块，否则保留原标题仅替换正文；以仅含 assumptions 的 Frontmatter 开头可整体设置假设列表。\n" +
+			"区块输入首行为 `## 标题 <!-- #sec -->` 时整体替换区块，否则保留原标题仅替换正文。新增或改动的条目由常驻进程自动标记为待核对。\n" +
 			"更新已有文档必须携带 `pair show` 输出的 --base。使用 --baseline 可将本次新增区块以已确认状态入库，适用于首次从已有代码抽取文档。",
 		Args: cobra.ExactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
@@ -187,7 +187,7 @@ func (a *app) updateCmd() *cobra.Command {
 func (a *app) confirmCmd() *cobra.Command {
 	return &cobra.Command{
 		Use:   "confirm <id[#sec]>",
-		Short: "确认区块：写入 confirmed_hash 并清空假设（省略 #sec 时确认全部区块）",
+		Short: "确认区块：写入 confirmed_hash 并清空待核对条目（省略 #sec 时确认全部区块）",
 		Args:  cobra.ExactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			return rpc(a, cmd, svc.Confirm, &pairv1.ConfirmRequest{Target: args[0]}, output.Confirm)

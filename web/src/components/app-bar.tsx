@@ -15,7 +15,7 @@ const groups = [
   [DocKind.FLOW, "流程", WorkflowIcon],
 ] as const
 
-const needsReview = (d: DocSummary) => d.pendingCount + d.assumptionCount > 0
+const needsReview = (d: DocSummary) => d.pendingCount + d.pointCount > 0
 
 /** AppBar 是半透明材质的顶栏: 左侧文档切换器, 右侧等待列表入口. */
 export function AppBar({ connected }: { connected: boolean }) {

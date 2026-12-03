@@ -20,19 +20,21 @@ func TestRender(t *testing.T) {
 		name, got, want string
 	}{
 		{
-			name: "show 原文原样输出, 其后标注区块状态与假设",
+			name: "show 原文原样输出, 其后标注区块状态与待核对条目",
 			got: Show(&pairv1.ShowResponse{Content: "## 列表 <!-- #list -->\n正文\n", SectionId: "list", Base: "a84f21c09e12", Doc: &pairv1.Doc{
 				Id: "discover", Path: ".pair/modules/discover.md",
-				Sections: []*pairv1.Section{{Id: "list", Title: "列表", Status: pairv1.SectionStatus_SECTION_STATUS_PENDING,
-					Assumptions: []*pairv1.Assumption{{Id: "sort", Text: "共用排序"}}}},
+				Sections: []*pairv1.Section{{Id: "list", Title: "列表", Status: pairv1.SectionStatus_SECTION_STATUS_PENDING, Points: []*pairv1.Point{
+					{Hash: "1", Block: &pairv1.Block{Markdown: "已确认条目"}, Children: []*pairv1.Point{
+						{Hash: "2", Pending: true, Block: &pairv1.Block{Markdown: "共用排序\n第二行"}}}},
+				}}},
 			}}),
 			want: "## 列表 <!-- #list -->\n正文\n\n" +
 				"base: a84f21c09e12（.pair/modules/discover.md 的整文件基准哈希）\n" +
 				"区块状态（已确认规则必须遵守）：\n" +
 				"- #list「列表」：待核对（" + pendingNote + "）\n" +
-				"  - 假设 sort：共用排序（" + PendingHint + "）\n" +
+				"  - 待核对条目：共用排序（" + PendingHint + "）\n" +
 				"下一步：修改后执行 `pair update discover#list --base a84f21c09e12 <<'EOF'` 提交；输入首行为 `## 标题 <!-- #list -->` 时整体替换区块，" +
-				"否则保留原标题仅替换正文；以仅含 `assumptions:` 的 Frontmatter 开头可整体设置该区块的假设列表\n",
+				"否则保留原标题仅替换正文\n",
 		},
 		{
 			name: "ask 选方案",

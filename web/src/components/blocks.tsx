@@ -8,7 +8,7 @@ import { cn } from "cn"
 import { Mermaid } from "@/components/mermaid"
 import { Capsule, Segmented } from "@/components/kit"
 import { BlockKind, type Block, type BlockItem, type LayoutNode } from "@/gen/pair/v1/pair_pb"
-import { ChoiceContext, type Choice } from "@/lib/choice"
+import { ChoiceContext, CodeEditContext, type Choice } from "@/lib/choice"
 import { kindName } from "@/lib/rpc"
 import { routeHash, useDocCtx, useNav } from "@/lib/nav"
 import { fade } from "@/lib/ui"
@@ -73,8 +73,53 @@ function MdLink({ node, href = "", children, ...props }: ComponentProps<"a"> & E
   )
 }
 
-const remarkPlugins = [remarkGfm, remarkRefs]
-const components: Components = { a: MdLink }
+/** remarkCodeIndex 按出现顺序给行内代码编号, 与 internal/doc 中条目的行内代码序号一致. */
+function remarkCodeIndex() {
+  return (tree: MdNode) => {
+    let n = 0
+    const walk = (node: MdNode & { data?: { hProperties?: Record<string, unknown> } }) => {
+      if (node.type === "inlineCode") node.data = { hProperties: { "data-ci": n++ } }
+      node.children?.forEach(walk)
+    }
+    walk(tree)
+  }
+}
+
+/** MdCode 渲染行内代码: 可改值时点击即编辑, 回车或失焦提交, Esc 放弃. */
+function MdCode({ node, children, ...props }: ComponentProps<"code"> & ExtraProps & { "data-ci"?: number }) {
+  const edit = useContext(CodeEditContext)
+  const index = props["data-ci"]
+  if (!edit || index === undefined) return <code {...props}>{children}</code>
+  const value = String(children)
+  return (
+    <code
+      contentEditable="plaintext-only"
+      suppressContentEditableWarning
+      spellCheck={false}
+      className="cursor-text outline-none transition-[background-color,box-shadow] duration-150 hover:bg-muted focus:bg-card focus:ring-[1.5px] focus:ring-primary"
+      onFocus={(e) => getSelection()?.selectAllChildren(e.currentTarget)}
+      onKeyDown={(e) => {
+        if (e.key === "Escape") e.currentTarget.textContent = value
+        if (e.key === "Escape" || e.key === "Enter") {
+          e.preventDefault()
+          e.currentTarget.blur()
+        }
+      }}
+      onBlur={(e) => {
+        const el = e.currentTarget
+        const next = (el.textContent ?? "").trim()
+        // 先还原为旧值: 提交成功后由新文档重新渲染, 失败时保持旧值.
+        el.textContent = value
+        if (next !== "" && next !== value) void edit(index, value, next).catch(() => {})
+      }}
+    >
+      {value}
+    </code>
+  )
+}
+
+const remarkPlugins = [remarkGfm, remarkRefs, remarkCodeIndex]
+const components: Components = { a: MdLink, code: MdCode }
 
 /** Markdown 渲染普通正文; 跳过 HTML, 让 pw: 注释与锚点不显示. */
 export function Markdown({ text, className }: { text: string; className?: string }) {
@@ -97,7 +142,7 @@ export function Blocks({ blocks, className }: { blocks: Block[]; className?: str
   )
 }
 
-function BlockView({ block }: { block: Block }) {
+export function BlockView({ block }: { block: Block }) {
   switch (block.kind) {
     case BlockKind.MERMAID:
       return <DocMermaid code={block.code} />

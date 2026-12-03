@@ -44,6 +44,8 @@ const (
 	PairServiceUpdateProcedure = "/pair.v1.PairService/Update"
 	// PairServiceEditProcedure is the procedure name of the PairService's Edit RPC.
 	PairServiceEditProcedure = "/pair.v1.PairService/Edit"
+	// PairServiceEditPointProcedure is the procedure name of the PairService's EditPoint RPC.
+	PairServiceEditPointProcedure = "/pair.v1.PairService/EditPoint"
 	// PairServiceConfirmProcedure is the procedure name of the PairService's Confirm RPC.
 	PairServiceConfirmProcedure = "/pair.v1.PairService/Confirm"
 	// PairServiceAskProcedure is the procedure name of the PairService's Ask RPC.
@@ -133,6 +135,13 @@ var (
 			Procedure:  PairServiceEditProcedure,
 		}
 	})
+	pairServiceEditPointSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_pair_v1_pair_proto.Services().ByName("PairService").Methods().ByName("EditPoint"),
+			Procedure:  PairServiceEditPointProcedure,
+		}
+	})
 	pairServiceConfirmSpec = sync.OnceValue(func() connect.Spec {
 		return connect.Spec{
 			StreamType: connect.StreamTypeUnary,
@@ -205,6 +214,7 @@ type PairServiceClient interface {
 	// 写入
 	Update(context.Context, *v1.UpdateRequest) (*v1.UpdateResponse, error)
 	Edit(context.Context, *v1.EditRequest) (*v1.EditResponse, error)
+	EditPoint(context.Context, *v1.EditPointRequest) (*v1.EditPointResponse, error)
 	Confirm(context.Context, *v1.ConfirmRequest) (*v1.ConfirmResponse, error)
 	// 阻塞交互
 	Ask(context.Context, *v1.AskRequest) (*v1.AskResponse, error)
@@ -237,6 +247,7 @@ type PairServiceHandler interface {
 	// 写入
 	Update(context.Context, *v1.UpdateRequest) (*v1.UpdateResponse, error)
 	Edit(context.Context, *v1.EditRequest) (*v1.EditResponse, error)
+	EditPoint(context.Context, *v1.EditPointRequest) (*v1.EditPointResponse, error)
 	Confirm(context.Context, *v1.ConfirmRequest) (*v1.ConfirmResponse, error)
 	// 阻塞交互
 	Ask(context.Context, *v1.AskRequest) (*v1.AskResponse, error)
@@ -263,6 +274,7 @@ func RegisterPairServiceHandler(server *connect.Server, svc PairServiceHandler) 
 		connect.Method{Spec: pairServiceSectionDiffSpec(), Handler: adapter.sectionDiff},
 		connect.Method{Spec: pairServiceUpdateSpec(), Handler: adapter.update},
 		connect.Method{Spec: pairServiceEditSpec(), Handler: adapter.edit},
+		connect.Method{Spec: pairServiceEditPointSpec(), Handler: adapter.editPoint},
 		connect.Method{Spec: pairServiceConfirmSpec(), Handler: adapter.confirm},
 		connect.Method{Spec: pairServiceAskSpec(), Handler: adapter.ask},
 		connect.Method{Spec: pairServiceReviewSpec(), Handler: adapter.review},
@@ -315,6 +327,10 @@ func (UnimplementedPairServiceHandler) Update(context.Context, *v1.UpdateRequest
 
 func (UnimplementedPairServiceHandler) Edit(context.Context, *v1.EditRequest) (*v1.EditResponse, error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, "pair.v1.PairService.Edit is not implemented")
+}
+
+func (UnimplementedPairServiceHandler) EditPoint(context.Context, *v1.EditPointRequest) (*v1.EditPointResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "pair.v1.PairService.EditPoint is not implemented")
 }
 
 func (UnimplementedPairServiceHandler) Confirm(context.Context, *v1.ConfirmRequest) (*v1.ConfirmResponse, error) {
@@ -428,6 +444,14 @@ func (c *pairServiceClient) Update(ctx context.Context, req *v1.UpdateRequest) (
 func (c *pairServiceClient) Edit(ctx context.Context, req *v1.EditRequest) (*v1.EditResponse, error) {
 	var res v1.EditResponse
 	if err := c.client.CallUnary(ctx, pairServiceEditSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *pairServiceClient) EditPoint(ctx context.Context, req *v1.EditPointRequest) (*v1.EditPointResponse, error) {
+	var res v1.EditPointResponse
+	if err := c.client.CallUnary(ctx, pairServiceEditPointSpec(), req, &res); err != nil {
 		return nil, err
 	}
 	return &res, nil
@@ -613,6 +637,18 @@ func (h pairServiceHandler) edit(ctx context.Context, _ connect.Spec, stream con
 		return err
 	}
 	res, err := h.svc.Edit(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h pairServiceHandler) editPoint(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.EditPointRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.EditPoint(ctx, &req)
 	if err != nil {
 		return err
 	}

@@ -62,7 +62,7 @@ func asMapping(n *yaml.Node) *yaml.Node {
 	return n
 }
 
-// setMetaNode 按 confirmed_hash、assumptions 的顺序重排区块元数据节点,
+// setMetaNode 按 confirmed_hash、pending 的顺序重排区块元数据节点,
 // 沿用已有的键节点与未变化的值节点以保留注释与风格.
 func setMetaNode(n *yaml.Node, m *SectionMeta) {
 	old := &yaml.Node{Content: n.Content}
@@ -83,34 +83,17 @@ func setMetaNode(n *yaml.Node, m *SectionMeta) {
 		}
 		return quoted(m.ConfirmedHash)
 	})
-	put("assumptions", len(m.Assumptions) == 0, func(v *yaml.Node) *yaml.Node { return assumptionsNode(v, m.Assumptions) })
-}
-
-// assumptionsNode 构造假设列表节点, 内容不变的条目沿用原节点.
-func assumptionsNode(old *yaml.Node, list []Assumption) *yaml.Node {
-	n := &yaml.Node{Kind: yaml.SequenceNode, Tag: "!!seq"}
-	var prev []*yaml.Node
-	if old != nil && old.Kind == yaml.SequenceNode {
-		n, prev = old, old.Content
-	}
-	n.Content = nil
-	for _, a := range list {
-		var item *yaml.Node
-		for _, p := range prev {
-			var x Assumption
-			if p.Decode(&x) == nil && x == a {
-				item = p
-				break
-			}
+	put("pending", len(m.Pending) == 0, func(v *yaml.Node) *yaml.Node {
+		var old []string
+		if v != nil && v.Decode(&old) == nil && slices.Equal(old, m.Pending) {
+			return v
 		}
-		if item == nil {
-			item = &yaml.Node{Kind: yaml.MappingNode, Tag: "!!map", Content: []*yaml.Node{
-				plain("id"), plain(a.ID), plain("text"), quoted(a.Text),
-			}}
+		n := &yaml.Node{Kind: yaml.SequenceNode, Tag: "!!seq", Style: yaml.FlowStyle}
+		for _, h := range m.Pending {
+			n.Content = append(n.Content, quoted(h))
 		}
-		n.Content = append(n.Content, item)
-	}
-	return n
+		return n
+	})
 }
 
 // Render 把 Node 编码为含首尾 --- 分隔线的 Frontmatter, 尽量沿用原文字节: 顶层键的值与某份原文 srcs

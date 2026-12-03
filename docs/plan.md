@@ -77,25 +77,39 @@ testdata/script/     testscript 端到端用例
 - **前言区**：首个 `##` 之前的内容（如 `# 标题` 与导语）作为不受管的前言区参与合并，但不进入 `sections` 表，也不计算确认状态。
 - **骨架文档**：模块文档可仅包含 Frontmatter 与前言区、不含任何 `##` 区块，`check` 不报错，便于轻迁移阶段先建立骨架。
 - **引用**：正文中的 `@doc` 指整篇文档，`@doc#sec` 指区块或顶层容器，`@doc#container/item` 指容器子项；代码与 HTML 注释中的不算引用，`@` 前一个字符是字母或数字时（如邮箱）也不算。三种写法均由 `check` 校验可解析，工作台渲染为可跳转的链接。
-- **区块哈希**：从 `##` 标题行起至区块末尾，按设计文档的归一化规则（统一换行、去除行尾空白、去除首尾空行、保留行首缩进）计算 SHA-256 前 12 位；标题文字属于区块内容，修改标题同样计为改动。
-- **两层状态**：区块的 `confirmed_hash` 等于当前哈希时为「已确认」（`confirmed`），否则为「待核对」（`pending`），包括尚无 `confirmed_hash` 的新区块以及确认后又被改动的区块（保留原 `confirmed_hash` 供按需对比确认原文）。`assumptions` 中的每一条均为待核对细节。
-- **对模型的呈现**：`show` 与 MCP `show` 原样输出文档原文（可直接作为 `update` 的输入底稿），其后按区块顺序逐个标注状态，待核对区块与假设附固定提示：「待核对：非强制规则，与实测结果或新需求冲突时可修订，必要时发起 ask 决策」。
+- **大纲条目**：区块正文按 Markdown 自身的层级切成条目树，上层条目是要点，挂在它下面的条目是它的细则，层级不限。切分规则：
+  - 列表项是条目，首段为条目自身，其余内容（子列表、后续段落、代码块）为下级条目；
+  - `###` 及更深的标题是条目，其后直到下一个同级或更高级标题之前的内容为下级条目；
+  - 独占一段的加粗文字是条目，其后直到下一个同类段落或标题之前的内容为下级条目；
+  - 以冒号结尾的段落后紧跟列表、代码块、表格或预设组件时，该段落是条目，后者为下级条目；
+  - 其余段落、表格、代码块、引用块与预设组件各为一个没有下级的条目；独立成块的 HTML 注释不算条目。
+- **条目哈希**：条目原文（含下级条目）去掉所在层级的缩进与列表标记后，按归一化规则计算 SHA-256 前 12 位。有序列表的序号不计入，插入一项不会让其余各项变成新条目。
+- **待核对条目**：`sections.<id>.pending` 记录待核对条目的哈希列表。条目哈希在列表中即为待核对，内容相同的条目同时待核对；列表中找不到对应条目的哈希不起作用，下次写入时清除。该字段与 `confirmed_hash` 同为受控字段，只由常驻进程写入。
+- **区块哈希**：从 `##` 标题行起至区块末尾，去掉待核对条目所占的行（连同其后紧邻的空行；位于其他待核对条目内部的不重复去除）后，按设计文档的归一化规则（统一换行、去除行尾空白、去除首尾空行、保留行首缩进）计算 SHA-256 前 12 位；标题文字属于区块内容，修改标题同样计为改动。没有待核对条目的区块，哈希与全文哈希一致。确认原文同样不含待核对条目。
+- **两层状态**：区块的 `confirmed_hash` 等于当前区块哈希时为「已确认」（`confirmed`），否则为「待核对」（`pending`），包括尚无 `confirmed_hash` 的新区块以及确认后又被改动的区块（保留原 `confirmed_hash` 供按需对比确认原文）。已确认区块中的待核对条目不属于强制规则：在已确认的区块下新增条目，区块保持已确认，只有新条目待核对。
+- **可改的值**：条目自身文字中的行内代码视为可直接修改的值，工作台可原地改写，写回时只替换该行内代码的字节。
+- **对模型的呈现**：`show` 与 MCP `show` 原样输出文档原文（可直接作为 `update` 的输入底稿），其后按区块顺序逐个标注状态，并在区块下逐条列出待核对条目的首行；待核对区块与待核对条目附固定提示：「待核对：非强制规则，与实测结果或新需求冲突时可修订，必要时发起 ask 决策」。
 - **scope 反查**：当 `lookup` 参数为目录时，按其中已跟踪与未跟踪的文件（排除 `.gitignore` 与 `ignore_globs` 忽略项）反查并取并集；无法展开文件且未被 `.gitignore` 忽略的目录（例如新建空目录）与其余路径（含尚不存在的路径）一样直接按 Glob 匹配；文件全部被 `ignore_globs` 忽略的目录报告为已忽略。
 - **确认原文**：每次写入 `confirmed_hash` 时将区块归一化原文存入 `$GIT_DIR/pair/confirmed/<hash>`；未命中时沿 `git log -- <path>` 回溯并缓存，仍未找到时显示「未找到确认原文」。
 - **整文件基准哈希**：`--base` 为文件原始字节的 SHA-256 前 12 位，每次对外输出时将全文存入 `$GIT_DIR/pair/bases/<hash>`；缓存未命中时沿该文件的 Git 历史逐版本计算哈希回退查找。
 
 ### 4.3 更新与合并
 
-- **`update <id>`**：输入为完整文档（含 Frontmatter）。**`update <id#sec>`**：输入为单个区块，首行为 `## 标题 <!-- #sec -->` 时整体替换区块，否则保留原标题仅替换正文（沿用原区块标题后与末尾空行）；输入可以仅含 `assumptions:` 的 Frontmatter 开头，用于整体设置该区块的假设列表，省略则保持不变，此时正文为空表示保留原正文。输入为空或仅含空白时按缺少输入拒绝；区块输入导致其余区块切分变化（未闭合的代码块或 HTML 注释吞掉后续区块，或夹带其他 `##` 标题）时拒绝写入。
+- **`update <id>`**：输入为完整文档（含 Frontmatter）。**`update <id#sec>`**：输入为单个区块，首行为 `## 标题 <!-- #sec -->` 时整体替换区块，否则保留原标题仅替换正文（沿用原区块标题后与末尾空行）。区块输入不接受 Frontmatter，以 `---` 行开头时拒绝；输入为空或仅含空白时按缺少输入拒绝；区块输入导致其余区块切分变化（未闭合的代码块或 HTML 注释吞掉后续区块，或夹带其他 `##` 标题）时拒绝写入。
 - **`--base` 必填**：更新已有文档必须提供 `--base`，漏传时直接拒绝并按设计文档 7.1 节格式输出修复命令；仅新建文档时免传。
-- **合并方式**：以基准快照为 base、磁盘当前文件为 ours、按输入构造的新文档为 theirs 执行三路合并。正文按区块 ID 合并（前言区视为一个区块），Frontmatter 按键合并，`assumptions` 按条目 ID 合并；某侧是否改动按归一化内容判断，但保留行尾两个及以上空格的 Markdown 硬换行（仅差换行符、空行或行尾零星空白不计为改动），两侧均改动且仅差空白不判为冲突；同一区块或同一键两侧均改动且结果不同即判为冲突，拒绝写入并输出统一格式差异。正文区块顺序与按 id 合并的序列顺序执行三路合并：仅一侧调整顺序时采用该侧，两侧以不同方式调整时记为冲突（`order`）；YAML 映射键序不参与语义比较，仅调整键序不算改动。未改动区块的字节与其来源版本完全一致，仅在合并后新出现的相邻处按该区块换行符补充空行；Frontmatter 无改动时原样保留字节，有改动时仅重新编码值变化的顶层键，其余顶层键（含其前注释）沿用 ours 或 theirs 的原文字节，单独编码的部分展开 YAML 别名；`sections` 中任一区块元数据变化时整个 `sections` 键重新编码。
+- **合并方式**：以基准快照为 base、磁盘当前文件为 ours、按输入构造的新文档为 theirs 执行三路合并。正文按区块 ID 合并（前言区视为一个区块），Frontmatter 按键合并，`pending` 按集合合并（一侧新增的保留，一侧移除的移除，不产生冲突）；某侧是否改动按归一化内容判断，但保留行尾两个及以上空格的 Markdown 硬换行（仅差换行符、空行或行尾零星空白不计为改动），两侧均改动且仅差空白不判为冲突；同一区块或同一键两侧均改动且结果不同即判为冲突，拒绝写入并输出统一格式差异。正文区块顺序与按 id 合并的序列顺序执行三路合并：仅一侧调整顺序时采用该侧，两侧以不同方式调整时记为冲突（`order`）；YAML 映射键序不参与语义比较，仅调整键序不算改动。未改动区块的字节与其来源版本完全一致，仅在合并后新出现的相邻处按该区块换行符补充空行；Frontmatter 无改动时原样保留字节，有改动时仅重新编码值变化的顶层键，其余顶层键（含其前注释）沿用 ours 或 theirs 的原文字节，单独编码的部分展开 YAML 别名；`sections` 中任一区块元数据变化时整个 `sections` 键重新编码。
 - **无法按区块合并的已有文档**：包含未解决合并冲突（与 Git 一致，行首 `<<<<<<<` 至 `>>>>>>>`；围栏代码块内的开始标记视为示例，不计为冲突；冲突开始后的结束标记不受围栏影响）或 Frontmatter 非有效 YAML 的文档视为无法解析，区块 ID 重复的文档无法按区块对齐。两类情况均只接受整文档输入，且 `--base` 必须等于磁盘当前文件的整文件基准哈希，此时不做合并、直接覆盖；`confirmed_hash` 取自当前文件仍可读的 Frontmatter（Frontmatter 内的冲突取 ours 一侧），不可读时清空；可读时拒绝缺少 Frontmatter 的输入，原样提交的 Frontmatter 字节保持不变。`show` 与 `check` 对无法解析的文档输出该修复命令，区块 ID 重复的文档在按区块更新被拒绝时输出；无法解析的模块按可读 Frontmatter 继续参与 scope 反查，冲突解决前 `lookup` 仍可定位它。
 - **合并驱动**：同一区块或同一键两侧均改动时写入冲突标记并以非零状态码退出，stderr 输出 `pair show` 与整文档覆盖的修复命令。Frontmatter 冲突时标记两侧均为合并结果，仅在冲突键上分别取 ours 与 theirs，键序相同；键序或按 id 合并的序列顺序冲突（`(order)`）时两侧分别采用 ours 与 theirs 的顺序。仅区块顺序冲突时不写标记，按 ours 顺序写入，stderr 列出两侧顺序与整文档覆盖命令。任一版本无法解析（例如已提交冲突标记）或合并基包含任意长度冲突标记时回退 `git merge-file` 按行合并并以非零状态码退出，避免仅保留 ours 一侧；stderr 说明原因，按行合并结果仍无法解析或存在冲突（冲突落在围栏代码块内时特别注明）时输出整文档覆盖命令，无冲突标记但仍无法解析时说明原因并输出整文档覆盖命令，可解析且无冲突时仅提示核对后执行 `git add`。
 - **交叉合并**：`init` 另注册 `merge.pair-virtual`（`pair merge-driver --virtual --marker-size %L`）并设为 `merge.pair.recursive`。Git 合并多个合并基生成虚拟 base 时，可干净合并则照常按区块合并，仅区块顺序冲突时也按区块合并并以 base 的顺序为骨架（避免按行合并复制移动过的区块导致外层合并删除）；存在冲突、任一版本无法解析或含任意长度冲突标记时按行合并并以 0 退出，标记长度采用 Git 传入的 `%L`（长于外层），与 Git 文本合并生成的虚拟 base 一致。冲突处标记不等于任何一侧，外层合并检测到含标记的 base 即回退按行合并并报冲突，不会将与虚拟 base 相同的一侧误判为未改动而静默采用另一侧；`diff3` 风格下外层冲突中嵌套的内层标记更长，与外层标记区分，Frontmatter 仍按 ours 一侧可读。已初始化的仓库重新执行 `pair init` 即可生效。
 - **已知限制**：未执行 `pair init` 的克隆未注册合并驱动，Git 将回退按行合并；围栏代码块内的冲突无法与示例区分，不会触发检测。交叉合并中，若合并基之间仅有区块顺序冲突且一侧将顺序还原为原样，外层合并将采用另一侧顺序（不丢失内容）。
 - **内容输入**：`update` 与 `ask` 支持从 `--file` 或 stdin 读取，MCP 工具直接从参数读取；面向模型的提示优先提供 heredoc（`<<'EOF'`）写法，宿主禁止创建临时文件时仍可直接提交；整文档与决策卡片提示另注明 `--file` 备选，区块输入较短仅提供 heredoc。
-- **受控字段**：`update` 一律忽略输入中的 `confirmed_hash`，结果中的值取自磁盘当前文件；Agent 仅能通过 `--baseline` 写入。
-- **`--baseline`**：本次 `update` 新增的区块（新建文档时为全部区块，向骨架或已有文档追加时为新出现的区块 ID）写入 `confirmed_hash`，用于将首次从已有代码抽取的文档以基线确认态入库；本次改动的既有区块仍保持待核对。
+- **受控字段**：`update` 一律忽略输入中的 `confirmed_hash` 与 `pending`，结果中的 `confirmed_hash` 取自磁盘当前文件；Agent 仅能通过 `--baseline` 写入 `confirmed_hash`。
+- **自动标记待核对条目**：`update` 写入时逐区块对比合并结果与磁盘当前文件的条目树，把 Agent 新增或改动的条目记入 `pending`，Agent 无需也无法手工标记。仅对磁盘上已有 `confirmed_hash` 的区块标记（尚未确认过的区块整体待核对，不再逐条记录）；`--baseline` 新增的区块不标记。对比规则：
+  - 条目哈希在当前文件该区块中已存在（且原先不在待核对条目内部）的视为未变；原先待核对的仍然待核对；
+  - 条目自身文字与当前文件同一层级的某个条目相同、只是下级有变化时，逐级向下对比，只标记变化的下级条目；与之对应的原条目本身待核对时，整条继续待核对；
+  - 其余条目（新增，或自身文字被改动）整条标记，其下级不再单独标记。
+  - Agent 删除或改动已确认的内容时，区块哈希随之变化，区块整体转为待核对，可对比确认原文；有序列表插入一项会改变其后各项的序号，同样使区块转为待核对。
+- **`--baseline`**：本次 `update` 新增的区块（新建文档时为全部区块，向骨架或已有文档追加时为新出现的区块 ID）写入 `confirmed_hash`，用于将首次从已有代码抽取的文档以基线确认态入库；本次改动的既有区块仍保持待核对，其中新增或改动的条目照常记入 `pending`。
 - **新建文档**：文件不存在时免传 `--base`，仅接受整文档输入，通过 `--kind module|flow` 指定目录（默认 `module`）。
 - **成功输出**：写入采用临时文件加原子重命名；成功后输出新的整文件基准哈希（`base`），供连续更新使用。
 
@@ -103,8 +117,13 @@ testdata/script/     testscript 端到端用例
 
 写入 `confirmed_hash` 的途径均为直接写回文件的同步操作，不进入任何队列：
 
-- **确认**（`pair confirm <id[#sec]>` 与工作台「确认」）：将区块的 `confirmed_hash` 设为当前哈希并清空其 `assumptions`；省略 `#sec` 时确认文档的全部区块。成功后输出新 `base`。
-- **工作台就地编辑**（RPC `Edit`，工作台「保存并确认」）：输入格式与 `update` 相同，携带读取时的 `base` 并走同一套三路合并；编辑的目标区块（`id#sec`，即使正文未变化）以及正文或 `assumptions` 发生变化的区块均写入新的 `confirmed_hash` 并缓存确认原文，假设列表按输入更新。同区块冲突时拒绝写入，工作台给出冲突提示并支持复制当前内容后载入最新版本，不覆盖他人写入。
+- **确认**（`pair confirm <id[#sec]>` 与工作台「确认」）：清空区块的 `pending`（即接受其全部待核对条目，内容保留在正文中），并将 `confirmed_hash` 设为区块全文哈希；省略 `#sec` 时确认文档的全部区块。成功后输出新 `base`。
+- **工作台就地编辑**（RPC `Edit`，工作台「保存并确认」）：输入格式与 `update` 相同，携带读取时的 `base` 并走同一套三路合并；编辑的目标区块（`id#sec`，即使正文未变化）以及正文发生变化的区块均清空 `pending`、写入新的 `confirmed_hash` 并缓存确认原文。同区块冲突时拒绝写入，工作台给出冲突提示并支持复制当前内容后载入最新版本，不覆盖他人写入。
+- **条目操作**（RPC `EditPoint`，仅工作台）：以 `id#sec` 加条目哈希定位条目，哈希即内容地址，无需 `base`；条目已变化而找不到时拒绝并提示重新载入。三种操作：
+  - **接受**：把该待核对条目移出 `pending`，正文字节不变；
+  - **移除**：从正文删除该条目所占的行（连同其后紧邻的空行）；
+  - **改值**：把条目自身文字中第 n 个行内代码的内容替换为新值，同时提交旧值供校验；新值不得为空、不得含换行或反引号。改值即接受：该条目或包含它的最近一个待核对条目移出 `pending`。
+  - 操作前区块为已确认时，操作后按新的区块哈希刷新 `confirmed_hash` 并缓存确认原文；操作前区块为待核对时不动 `confirmed_hash`（其余未核对的改动仍需确认区块）。包含被操作条目的其他待核对条目，哈希随内容更新后继续待核对。
 - **`update --baseline`**：见 4.3 节。
 - **外部编辑器直接修改 `.pair/*.md`**：文件监听无法区分人工修改与 Agent 写入，外部改动区块一律标记为待核对，可在工作台确认或执行 `pair confirm`。文件监听回调中绝不写入 `.pair/*.md`。
 
@@ -119,8 +138,8 @@ testdata/script/     testscript 端到端用例
 - **CLI 等待**：`pair ask` 与 `pair review` 同样先创建再等待，单次等待默认取 `ask_wait_timeout_secs`，可通过 `--timeout` 覆盖。超时后以退出码 0 返回「仍在等待开发者回应」及续等命令 `pair wait <request-id>`，请求保持 `pending`；开发者在此期间提交的回应由下一次 `wait` 立即取回。
 - **`ask` 校验**：标题非空；正文按文档引擎解析，必须包含 `pw:compare` 容器，可包含 Mermaid、`pw-layout`、`pw:scenarios`；正文中的引用（`@module` 或 `@module#sec`）必须可解析；`targets`（不带 `@` 的 `module#sec`）与 `default_option` 均可省略，以兼容尚无模块文档的早期阶段，非空时 `targets` 必须可解析且 `default_option` 必须为 `pw:compare` 中的方案 ID。CLI 输入为带 Frontmatter 的 Markdown（`title`、`targets`、`default_option`），MCP 输入为同名参数加 `body`。
 - **`ask` 回应**：开发者可在三种方式中任选其一——选择方案（可附备注）、发送自定义回复、选择「使用默认方案」或「暂不决定」。返回给 Agent 的结果包含状态、方案 ID 与标题、备注、自定义回复、`default_option` 与 `targets`；「下一步」：已回应时按开发者结论继续执行；选择使用默认方案时按 `default_option` 继续执行；无默认方案时跳过表示「暂不决定」，Agent 暂不就此取舍做决定并继续推进无关工作；被取消时如实告知开发者未收到回应。
-- **`review` 范围**：`targets` 至少包含一项，可为文档 ID 或 `id#sec`，文档 ID 表示整篇文档。创建时记录各文档的整文件基准哈希与各目标区块原文作为审阅起点。
-- **`review` 回应**：审阅视图聚焦展示目标中的改动区块（待核对区块）并高亮假设。开发者对每个区块可执行确认、就地编辑或添加意见，另可填写总体意见，最后点击「通过审阅」（无意见时）或「提交意见」（已填写意见时）；提交本身不改动文档。服务端为每个目标区块计算判定结果：`noted`（已附意见，若同时被编辑则一并返回差异）、`edited`（审阅期间被编辑，返回相对审阅起点的统一格式差异）、`confirmed`（审阅期间被确认）、`untouched`（未改动）。返回结果包含各区块的判定、意见、差异、总体意见与各文档的最新 `base`；「下一步」：存在意见时按意见修改并以最新 `base` 调用 `update`。
+- **`review` 范围**：`targets` 至少包含一项，可为文档 ID 或 `id#sec`，文档 ID 表示整篇文档。创建时记录各文档的整文件基准哈希与各目标区块原文作为审阅起点。审阅期间接受条目计为确认类操作，移除条目与改值计为编辑，差异随结果返回。
+- **`review` 回应**：审阅视图聚焦展示目标中的改动区块（待核对区块）并高亮待核对条目。开发者对每个区块可执行确认、就地编辑或添加意见，另可填写总体意见，最后点击「通过审阅」（无意见时）或「提交意见」（已填写意见时）；提交本身不改动文档。服务端为每个目标区块计算判定结果：`noted`（已附意见，若同时被编辑则一并返回差异）、`edited`（审阅期间被编辑，返回相对审阅起点的统一格式差异）、`confirmed`（审阅期间被确认）、`untouched`（未改动）。返回结果包含各区块的判定、意见、差异、总体意见与各文档的最新 `base`；「下一步」：存在意见时按意见修改并以最新 `base` 调用 `update`。
 - **请求不随分支隔离**：请求记录发起时的分支名供工作台展示；切换分支不影响等待中的请求。
 
 ### 4.6 CLI 与 MCP 工具清单
@@ -158,19 +177,19 @@ MCP 工具（服务名 `pair`，宿主按自身规则加前缀；每个工具仅
 `proto/pair/v1/pair.proto` 中的 `PairService` 包含以下 RPC：
 
 - **工作区与文档**：`Ping`、`Status`、`ListDocs`、`GetDoc`、`Show`、`Lookup`、`Check`、`SectionDiff`（返回确认原文与当前原文，供工作台按需切换字词差异）。
-- **写入**：`Update`（Agent）、`Edit`（工作台）、`Confirm`。
+- **写入**：`Update`（Agent）、`Edit`（工作台）、`EditPoint`（工作台条目操作）、`Confirm`。
 - **阻塞交互**：`Ask`、`Review`、`Wait`、`Respond`（工作台回应）、`ListRequests`。
 - **宿主与进程**：`Hook`（仅 `before-tool`）、`Shutdown`。
 
 主要消息结构：
 
-- `DocKind` 仅含 `MODULE`、`FLOW`；`SectionStatus` 仅含 `CONFIRMED`、`PENDING`；`DocSummary` 计数包括 `section_count`、`pending_count`、`assumption_count`、`workaround_count`。
+- `DocKind` 仅含 `MODULE`、`FLOW`；`SectionStatus` 仅含 `CONFIRMED`、`PENDING`；`DocSummary` 计数包括 `section_count`、`pending_count`、`point_count`（已确认区块内的待核对条目数，待核对区块中的条目随区块核对，不单独计数）、`workaround_count`。`Section.points` 为条目树：`Point {hash, pending, marker, block, children}`，`marker` 为列表项的标记（无序为 `•`，有序为 `1.` 形式，非列表项为空），`block` 为条目自身的内容块。
 - `UpdateRequest {target, content, base, kind, baseline}` → `UpdateResponse {doc_id, path, base, created, changed, diff}`。
-- `EditRequest {target, content, base}` → `EditResponse {doc_id, base}`；`ConfirmRequest {target}` → `ConfirmResponse {doc_id, sections, base}`。
-- `StatusResponse {root, branch, docs, pending_count, assumption_count, waiting, error_count, warning_count, ui_url}`，其中 `waiting` 为等待中的请求数。
+- `EditRequest {target, content, base}` → `EditResponse {doc_id, base}`；`EditPointRequest {target, point, op, index, old_value, value}` → `EditPointResponse {doc_id, base}`，`op` 为 `ACCEPT | REMOVE | SET_VALUE`；`ConfirmRequest {target}` → `ConfirmResponse {doc_id, sections, base}`。
+- `StatusResponse {root, branch, docs, pending_count, point_count, waiting, error_count, warning_count, ui_url}`，其中 `waiting` 为等待中的请求数。
 - `SessionRef {id, client, cwd}`。
 - `Interaction {id, kind, state, session, branch, title, created_at, closed_at, ask, review, answer}`：`kind` 为 `ASK | REVIEW`，`state` 为 `PENDING | ANSWERED | SKIPPED | CANCELLED`。
-- `AskCard {body, blocks, targets, options, default_option}`，`options` 为 `pw:compare` 的方案列表（复用 `BlockItem`）；`ReviewSpec {message, targets, sections}`，`sections` 为审阅起点的区块快照（`target`、原文、状态、假设）。
+- `AskCard {body, blocks, targets, options, default_option}`，`options` 为 `pw:compare` 的方案列表（复用 `BlockItem`）；`ReviewSpec {message, targets, sections}`，`sections` 为审阅起点的区块快照（`target`、原文、状态与待核对条目数 `point_count`）。
 - `Answer {pick, pick_title, note, reply, comment, sections, bases}`：`sections` 为 `ReviewOutcome {target, outcome, note, diff}`，`outcome` 为 `confirmed | edited | noted | untouched`；`bases` 为 `DocBase {doc_id, base}` 列表。
 - `AskRequest {session, title, body, targets, default_option}` → `AskResponse {request}`；`ReviewRequest {session, title, message, targets}` → `ReviewResponse {request}`；`WaitRequest {id, timeout_secs, cancel_on_disconnect}`（`timeout_secs` 为 0 表示不限时；`cancel_on_disconnect` 为真时调用方断开即取消请求，供 `pair mcp` 使用）→ `WaitResponse {request}`；`RespondRequest {id, pick, note, reply, skip, cancel, comment, section_notes}` → `RespondResponse {request}`，`cancel` 用于开发者取消请求；`ListRequestsRequest {include_closed}` → `ListRequestsResponse {requests}`。
 - `HookRequest {event, payload}`，`event` 仅接受 `before-tool`；`HookResponse {output}`。
@@ -209,9 +228,11 @@ MCP 工具（服务名 `pair`，宿主按自身规则加前缀；每个工具仅
 - **顶栏**：文档切换器（⌘K，按「模块」与「流程」分组，包含待核对内容的文档带提示点）与「待回应」入口（展示等待中的请求数）。连接断开时顶栏下方展开一行状态提示，附带可一键复制的 `pair serve --open`。
 - **等待列表**：一等入口，按会话分组列出等待回应的请求，每行展示宿主、会话、请求类型（「决策」或「审阅」）、标题与已等待时长；点选即可进入对应请求视图，底部可展开查看「最近结束」。
 - **决策视图（`ask`）**：展示标题、富渲染的上下文正文（Mermaid、`pw-layout`、`pw:scenarios`、`@module#sec` 引用）与方案卡片（窄屏纵向堆叠），默认方案带「默认」标记；底部提供备注输入、「确认选择」/「选择「方案」」/「发送回复」、「自定义回复」以及「使用默认方案」/「暂不决定」。
-- **审阅视图（`review`）**：Agent 的说明置顶，聚焦展示改动区块并高亮假设；每个区块支持确认、就地编辑与「添加意见」；底部提供总体意见输入，以及根据是否填写意见动态呈现的「通过审阅」或「提交意见」。
-- **文档视图**：区块始终以富视觉组件渲染（Mermaid 画布、`pw-layout` 线框、`pw:compare` 对比卡、`pw:scenarios` 标签栏、`pw:workaround` 状态卡）；待核对区块与假设轻高亮；顶部吸附的分段控件在「全部」「待核对」「过渡项」间切换筛选，文档无过渡项时不显示该项；字词差异仅在区块待核对且存在确认原文时可切换查看。
-- **就地编辑**：区块进入编辑态后显示 Markdown 源码编辑器与假设列表编辑器，「保存并确认」调用 `Edit`（携带进入编辑时读取的 `base`，确认规则见 4.4 节）；发生冲突时在编辑器内提示，保留当前编辑并提供「复制当前内容」与「载入最新版本」。
+- **审阅视图（`review`）**：Agent 的说明置顶，聚焦展示改动区块并高亮待核对条目；每个区块支持确认、就地编辑与「添加意见」；底部提供总体意见输入，以及根据是否填写意见动态呈现的「通过审阅」或「提交意见」。
+- **文档视图**：区块始终以富视觉组件渲染（Mermaid 画布、`pw-layout` 线框、`pw:compare` 对比卡、`pw:scenarios` 标签栏、`pw:workaround` 状态卡）；待核对区块与待核对条目轻高亮；
+- **大纲**：区块正文按条目树渲染。有下级的条目可展开或折叠：标题、加粗段落与冒号段落引出的条目默认展开，列表项默认折叠并在行尾显示下级数量，内部含待核对条目时展开。待核对条目左侧以橙色竖线标出，悬停时行尾出现「移除」与「接受」。条目自身文字中的行内代码可点击原地修改，回车保存，Esc 取消。「待核对」筛选下只显示待核对条目及其上级。
+顶部吸附的分段控件在「全部」「待核对」「过渡项」间切换筛选，文档无过渡项时不显示该项；字词差异仅在区块待核对且存在确认原文时可切换查看。
+- **就地编辑**：区块进入编辑态后显示 Markdown 源码编辑器，「保存并确认」调用 `Edit`（携带进入编辑时读取的 `base`，确认规则见 4.4 节）；发生冲突时在编辑器内提示，保留当前编辑并提供「复制当前内容」与「载入最新版本」。
 - **路由**：`#/waiting`（等待列表）、`#/doc/<kind>/<id>[/<sec>]` 与 `#/request/<id>`；首次打开且恰有一条等待中的请求时直达该请求，多条时进入等待列表，否则打开第一篇文档。
 
 ### 4.10 校验
@@ -226,7 +247,7 @@ MCP 工具（服务名 `pair`，宿主按自身规则加前缀；每个工具仅
 
 - **`.mcp.json`**：注册 stdio MCP 服务 `pair`，启动命令为 `pair mcp`。
 - **`hooks/hooks.json`**：仅保留 `PreToolUse` → `pair hook before-tool`，专用于禁止 `Edit` / `Write` / `MultiEdit` / `NotebookEdit` 直接写入 `.pair/**`，拒绝原因中给出 MCP `update` 工具与等价的 `pair update` 命令；其余情况不输出，交由宿主默认权限流程处理。
-- **`skills/pair/SKILL.md`**：规范文档读写、记录假设、何时发起 `ask` 与 `review`，以及两层状态的约束力（已确认规则必须遵守，待核对细节非强制规则）。
+- **`skills/pair/SKILL.md`**：规范文档读写、把自行展开的内容写成下级条目、何时发起 `ask` 与 `review`，以及两层状态的约束力（已确认规则必须遵守，待核对细节非强制规则）。
 - **失败处理**：拦截仅通过 JSON 输出表达，`pair hook` 永不以退出码 2 结束。不在已初始化工作树中时静默放行；其他失败以退出码 1 结束并将原因写入 stderr，宿主显示为非阻塞错误。
 - **实测结论**（Claude Code 2.1.334，通过 `claude -p` 挂载记录全部消息的探针 stdio 服务）：
   - **进度令牌**：`tools/call` 的 `_meta` 始终携带 `progressToken`，`-p` 模式同样携带。

@@ -29,7 +29,7 @@ const (
 	modeUpdate writeMode = iota
 	// modeBaseline 为本次新增的区块写入 confirmed_hash.
 	modeBaseline
-	// modeEdit 是工作台就地编辑, 为编辑的目标区块与正文或假设有变化的区块写入 confirmed_hash.
+	// modeEdit 是工作台就地编辑, 为编辑的目标区块与正文有变化的区块写入 confirmed_hash.
 	modeEdit
 )
 
@@ -47,7 +47,7 @@ func (w *Workspace) Update(ctx context.Context, req *pairv1.UpdateRequest) (*pai
 	return w.write(ctx, req.Target, input{req.Content, req.Base, req.Kind}, mode)
 }
 
-// Edit 是工作台的就地编辑: 与 Update 走同一套三路合并, 编辑的目标区块与正文或假设有变化的区块写入新的 confirmed_hash,
+// Edit 是工作台的就地编辑: 与 Update 走同一套三路合并, 编辑的目标区块与正文有变化的区块写入新的 confirmed_hash,
 // 与界面上的「保存并确认」一致. 只能编辑已存在的文档.
 func (w *Workspace) Edit(ctx context.Context, req *pairv1.EditRequest) (*pairv1.EditResponse, error) {
 	resp, err := w.write(ctx, req.Target, input{content: req.Content, base: req.Base}, modeEdit)
@@ -100,7 +100,7 @@ func (w *Workspace) write(ctx context.Context, target string, in input, mode wri
 		raw = render(result)
 	}
 	for _, s := range confirmed {
-		if err := w.store.PutConfirmed(s.Hash, doc.Normalize(result.Text(s.Span))); err != nil {
+		if err := w.store.PutConfirmed(s.Full, doc.Normalize(result.Text(s.Span))); err != nil {
 			return nil, err
 		}
 	}
@@ -281,19 +281,17 @@ func wholeTheirs(t doc.Target, kind doc.Kind, content string, base *doc.Document
 	}
 	for _, id := range union(order, d.Front.SectionOrder) {
 		bm := metaOf(base, id)
-		m := doc.SectionMeta{ConfirmedHash: bm.ConfirmedHash, Assumptions: metaOf(d, id).Assumptions}
-		dirty = setMeta(d.Front, id, m) || dirty
+		dirty = setMeta(d.Front, id, doc.SectionMeta{ConfirmedHash: bm.ConfirmedHash, Pending: bm.Pending}) || dirty
 	}
 	return d, dirty, nil
 }
 
-// sectionTheirs 以 base 为底替换目标区块: 输入不含标题行时保留原标题, 区块不存在时追加为新区块;
-// 输入带 assumptions 时整体替换该区块的假设.
+// sectionTheirs 以 base 为底替换目标区块: 输入不含标题行时保留原标题, 区块不存在时追加为新区块.
 func sectionTheirs(t doc.Target, base *doc.Document, content string) (*doc.Document, error) {
 	in, err := doc.ParseSectionInput([]byte(content))
 	if err != nil {
 		return nil, connect.NewError(connect.CodeInvalidArgument,
-			fmt.Sprintf("区块输入无法解析：%v。\n修复操作：区块输入仅能以只含 `assumptions:` 的 Frontmatter 开头，其后为可选的 `## 标题 <!-- #%s -->` 与正文", err, t.Section))
+			fmt.Sprintf("区块输入无法解析：%v。\n修复操作：移除开头的 Frontmatter，仅提交可选的 `## 标题 <!-- #%s -->` 与正文；自行展开的细节直接写成对应条目的下级条目，由常驻进程自动标记为待核对", err, t.Section))
 	}
 	switch {
 	case in.Heading != nil && in.HeadingID == "":
@@ -311,12 +309,8 @@ func sectionTheirs(t doc.Target, base *doc.Document, content string) (*doc.Docum
 		heading, body := in.Heading, in.Body
 		if heading == nil {
 			orig := base.Raw[s.Body.Start:s.Span.End]
-			// 只设置假设、不带正文的输入保留原正文; 什么都没有的输入多半是漏了 heredoc, 不能清空正文.
-			switch {
-			case len(bytes.TrimSpace(body)) > 0:
-			case in.HasAssumptions:
-				body = orig
-			default:
+			// 什么都没有的输入多半是漏了 heredoc, 不能清空正文.
+			if len(bytes.TrimSpace(body)) == 0 {
 				return nil, connect.NewError(connect.CodeInvalidArgument, fmt.Sprintf(
 					"区块输入为空，未写入。\n修复操作：执行 `pair show %s` 读取区块后，将修改后的正文通过 stdin（`<<'EOF'`）或 `--file` 传给 `pair update %[1]s --base <hash>`", t))
 			}
@@ -342,11 +336,6 @@ func sectionTheirs(t doc.Target, base *doc.Document, content string) (*doc.Docum
 				"输入中可能存在未闭合的 ``` 代码块或 `<!--` 注释吞掉了后续区块，或夹带了其他 `##` 标题。\n"+
 				"修复操作：闭合输入中的代码块与注释，仅提交区块 #%s 自身的内容，再重新执行 `pair update %s --base <hash>`",
 			strings.Join(want, ", "), cmp.Or(strings.Join(got, ", "), "（无）"), t.Section, t))
-	}
-	if in.HasAssumptions {
-		m := metaOf(d, t.Section)
-		m.Assumptions = in.Assumptions
-		setMeta(d.Front, t.Section, m)
 	}
 	return d, nil
 }
@@ -389,9 +378,10 @@ func blankLineAfter(b []byte) []byte {
 	return append(bytes.TrimRight(b, "\n"), "\n\n"...)
 }
 
-// control 把合并结果的 confirmed_hash 设为 ours 的值, 假设取合并结果, 丢弃已不存在区块的元数据;
-// 再按 mode 为区块写入新的 confirmed_hash: modeBaseline 为 ours 中没有的区块; modeEdit 为编辑的目标区块 sec,
-// 以及正文或假设与 ours 不同的区块 (只改假设也算, 编辑即确认). 返回新写入 confirmed_hash 的区块与 Frontmatter 是否被改动.
+// control 写入受控字段: confirmed_hash 取 ours 的值, 丢弃已不存在区块的元数据; 再按 mode 为区块写入新的
+// confirmed_hash 并清空 pending: modeBaseline 为 ours 中没有的区块; modeEdit 为编辑的目标区块 sec 以及正文与 ours
+// 不同的区块 (编辑即确认). 其余在 ours 中确认过的区块, 对比两版条目树把新增或改动的条目记入 pending.
+// 返回新写入 confirmed_hash 的区块与 Frontmatter 是否被改动.
 func control(result, ours *doc.Document, sec string, mode writeMode) (confirmed []*doc.Section, dirty bool) {
 	var order, ids []string
 	if ours != nil {
@@ -403,15 +393,18 @@ func control(result, ours *doc.Document, sec string, mode writeMode) (confirmed 
 	for _, id := range union(union(result.Front.SectionOrder, order), ids) {
 		var m doc.SectionMeta
 		if s := result.Section(id); s != nil {
-			m = doc.SectionMeta{ConfirmedHash: metaOf(ours, id).ConfirmedHash, Assumptions: metaOf(result, id).Assumptions}
+			om := metaOf(ours, id)
+			m.ConfirmedHash = om.ConfirmedHash
 			var prev *doc.Section
 			if ours != nil {
 				prev = ours.Section(id)
 			}
-			edited := prev == nil || prev.Hash != s.Hash || id == sec || !slices.Equal(metaOf(ours, id).Assumptions, m.Assumptions)
-			if mode == modeBaseline && prev == nil || mode == modeEdit && edited {
-				m.ConfirmedHash = s.Hash
+			switch {
+			case mode == modeBaseline && prev == nil, mode == modeEdit && (prev == nil || prev.Full != s.Full || id == sec):
+				m.ConfirmedHash = s.Full
 				confirmed = append(confirmed, s)
+			case prev != nil && om.ConfirmedHash != "":
+				m.Pending = doc.MarkPending(s, prev, om.Pending)
 			}
 		}
 		dirty = setMeta(result.Front, id, m) || dirty
@@ -466,7 +459,7 @@ func setMeta(f *doc.Front, id string, m doc.SectionMeta) bool {
 	if o := f.Sections[id]; o != nil {
 		old = *o
 	}
-	if old.ConfirmedHash == m.ConfirmedHash && slices.Equal(old.Assumptions, m.Assumptions) {
+	if old.ConfirmedHash == m.ConfirmedHash && slices.Equal(old.Pending, m.Pending) {
 		return false
 	}
 	f.SetMeta(id, &m)

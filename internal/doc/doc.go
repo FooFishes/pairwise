@@ -52,21 +52,16 @@ type Span struct {
 	Start, End int
 }
 
-// Assumption 是 Agent 自行补充、待开发者确认的一条默认细节.
-type Assumption struct {
-	ID   string `yaml:"id"`
-	Text string `yaml:"text"`
-}
-
 // SectionMeta 是 Frontmatter sections 表中某个区块的确认元数据.
 type SectionMeta struct {
-	ConfirmedHash string       `yaml:"confirmed_hash,omitempty"`
-	Assumptions   []Assumption `yaml:"assumptions,omitempty"`
+	ConfirmedHash string `yaml:"confirmed_hash,omitempty"`
+	// Pending 是待核对条目的哈希, 这些条目不计入区块哈希.
+	Pending []string `yaml:"pending,omitempty"`
 }
 
 // Empty 报告元数据是否没有任何内容, 空元数据写回时从 sections 表中移除.
 func (m *SectionMeta) Empty() bool {
-	return m == nil || (m.ConfirmedHash == "" && len(m.Assumptions) == 0)
+	return m == nil || (m.ConfirmedHash == "" && len(m.Pending) == 0)
 }
 
 // Front 是 Frontmatter 的结构化视图.
@@ -157,9 +152,12 @@ type Section struct {
 	// Body 是标题行之后的正文.
 	Body Span
 	// Line 是标题所在行号, 从 1 开始.
-	Line   int
-	Hash   string
-	Blocks []Block
+	Line int
+	// Hash 是区块哈希: 去掉待核对条目后的内容哈希, 与 confirmed_hash 比较; Full 是全文哈希.
+	Hash, Full string
+	Blocks     []Block
+	// Points 是正文的条目树.
+	Points []*Point
 	Refs   []Ref
 }
 
@@ -420,9 +418,6 @@ func Assemble(front []byte, chunks ...[]byte) []byte {
 
 // SectionInput 是 pair update doc#sec 的输入.
 type SectionInput struct {
-	// HasAssumptions 为真时 Assumptions 整体替换该区块的假设列表.
-	HasAssumptions bool
-	Assumptions    []Assumption
 	// Heading 是输入首行的 ## 标题行(含换行), 输入不以标题开头时为空.
 	Heading []byte
 	// HeadingID 是 Heading 中的锚点.
@@ -430,32 +425,13 @@ type SectionInput struct {
 	Body      []byte
 }
 
-// ParseSectionInput 解析区块输入: 可选的只含 assumptions 的 Frontmatter, 可选的 ## 标题行, 其后为正文.
+// ParseSectionInput 解析区块输入: 可选的 ## 标题行, 其后为正文. 区块输入不接受 Frontmatter.
 func ParseSectionInput(b []byte) (*SectionInput, error) {
-	text, end, err := SplitFront(b)
-	if err != nil {
-		return nil, err
+	if line, _ := nextLine(b, 0); string(line) == "---" {
+		return nil, errors.New("区块输入不能以 Frontmatter（--- 行）开头")
 	}
 	in := &SectionInput{}
-	if end > 0 {
-		f, err := ParseFront(text)
-		if err != nil {
-			return nil, err
-		}
-		for i := 0; i < len(f.Node.Content); i += 2 {
-			if k := f.Node.Content[i].Value; k != "assumptions" {
-				return nil, fmt.Errorf("区块输入的 Frontmatter 仅允许包含 assumptions，不能包含 %s", k)
-			}
-		}
-		var v struct {
-			Assumptions []Assumption `yaml:"assumptions"`
-		}
-		if err := f.Node.Decode(&v); err != nil {
-			return nil, fmt.Errorf("assumptions 格式无效，应为包含 id 与 text 的列表：%w", err)
-		}
-		in.HasAssumptions, in.Assumptions = len(f.Node.Content) > 0, v.Assumptions
-	}
-	rest := b[end:]
+	rest := b
 	i := 0
 	for i < len(rest) {
 		line, next := nextLine(rest, i)

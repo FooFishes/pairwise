@@ -121,8 +121,13 @@ func (p *parser) parse() {
 		} else {
 			p.claim(s.ID, s.Line)
 		}
-		s.Hash = Hash(d.Text(s.Span))
 		s.Blocks = p.blocks(nodes[hi+1:next], s.Body, true)
+		s.Points = p.points(nodes[hi+1:next], s.Blocks)
+		s.Full = Hash(d.Text(s.Span))
+		s.Hash = s.Full
+		if m := d.Meta(s.ID); m != nil && len(m.Pending) > 0 {
+			s.Hash = d.HashWith(s, m.Pending)
+		}
 		d.Sections = append(d.Sections, s)
 	}
 	p.refs(root)
