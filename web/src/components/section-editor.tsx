@@ -11,7 +11,7 @@ import { toast } from "sonner"
 import { Button } from "@/components/ui/button"
 import { Kbd } from "@/components/ui/kbd"
 import { type Doc, type Section } from "@/gen/pair/v1/pair_pb"
-import { keys, useEdit } from "@/lib/queries"
+import { keys, useEdit, useProject } from "@/lib/queries"
 import { client, errorText, isConflict } from "@/lib/rpc"
 import { useDark } from "@/lib/theme"
 
@@ -44,6 +44,7 @@ const editorTheme = Prec.highest(EditorView.theme({
 /** SectionEditor 就地编辑区块的 Markdown 源码, 以读取时的 base 保存; 冲突时保留编辑内容并提供重新载入. */
 export function SectionEditor({ doc, section, onDone }: { doc: Doc; section: Section; onDone: () => void }) {
   const qc = useQueryClient()
+  const project = useProject()
   const edit = useEdit()
   const dark = useDark()
   const [base, setBase] = useState(doc.base)
@@ -76,8 +77,8 @@ export function SectionEditor({ doc, section, onDone }: { doc: Doc; section: Sec
 
   // 重新载入最新内容覆盖编辑器, 只在开发者明确点击后执行.
   const reload = async () => {
-    const latest = (await client.getDoc({ id: doc.id, kind: doc.kind })).doc!
-    qc.setQueryData(keys.doc(doc.kind, doc.id), latest)
+    const latest = (await client.getDoc({ project, id: doc.id, kind: doc.kind })).doc!
+    qc.setQueryData(keys.doc(project, doc.kind, doc.id), latest)
     const s = latest.sections.find((x) => x.id === section.id)
     if (!s) {
       setError({ conflict: true, message: "该区块已被删除，无法载入最新内容。" })

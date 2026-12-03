@@ -2,6 +2,7 @@ import { Code, ConnectError, createClient } from "@connectrpc/connect"
 import { createConnectTransport } from "@connectrpc/connect-web"
 
 import {
+  DaemonService,
   DocKind,
   InteractionKind,
   InteractionState,
@@ -10,11 +11,14 @@ import {
   type Interaction,
 } from "@/gen/pair/v1/pair_pb"
 
-/** 同源调用常驻进程, 认证由会话 Cookie 完成. */
-export const client = createClient(
-  PairService,
-  createConnectTransport({ baseUrl: window.location.origin }),
-)
+// 同源调用常驻进程, 认证由会话 Cookie 完成.
+const transport = createConnectTransport({ baseUrl: window.location.origin })
+
+/** client 调用单个项目的业务接口, 每个请求以 project 字段指明项目. */
+export const client = createClient(PairService, transport)
+
+/** daemon 调用常驻进程自身的接口: 进程信息与项目登记. */
+export const daemon = createClient(DaemonService, transport)
 
 export type KindName = "module" | "flow"
 

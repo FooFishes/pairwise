@@ -2,13 +2,26 @@ import { useEffect, useState } from "react"
 import { AnimatePresence, motion } from "motion/react"
 import { Command } from "cmdk"
 import { Dialog } from "radix-ui"
-import { CheckIcon, ChevronDownIcon, CopyIcon, FileTextIcon, InboxIcon, SearchIcon, WorkflowIcon } from "lucide-react"
+import {
+  CheckIcon,
+  ChevronDownIcon,
+  CopyIcon,
+  FileTextIcon,
+  FolderIcon,
+  InboxIcon,
+  LayoutGridIcon,
+  SearchIcon,
+  WorkflowIcon,
+} from "lucide-react"
 import { cn } from "cn"
 
+import { PathText } from "@/components/kit"
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import { DocKind, type DocSummary } from "@/gen/pair/v1/pair_pb"
 import { useNav } from "@/lib/nav"
-import { usePending, useStatus } from "@/lib/queries"
+import { usePending, useProject, useProjects, useStatus } from "@/lib/queries"
 import { kindName } from "@/lib/rpc"
+import { dialogContent, dialogHeading, dialogItem, dialogOverlay } from "@/lib/ui"
 
 const groups = [
   [DocKind.MODULE, "模块", FileTextIcon],
@@ -17,25 +30,43 @@ const groups = [
 
 const needsReview = (d: DocSummary) => d.pendingCount + d.pointCount > 0
 
-/** AppBar 是半透明材质的顶栏: 左侧文档切换器, 右侧等待列表入口. */
+/** AppBar 是半透明材质的顶栏: 左侧项目总览入口与切换器, 右侧等待列表入口. */
 export function AppBar({ connected }: { connected: boolean }) {
   const { route, go } = useNav()
   const pending = usePending()
-  const active = route?.view === "waiting"
+  const home = route.view === "home"
+  const waiting = route.view === "waiting"
 
   return (
     <header className="material hairline-b z-20 shrink-0">
-      <div className="mx-auto flex h-[52px] w-full max-w-[44rem] items-center gap-2 px-4">
-        <DocSwitcher />
+      <div className="mx-auto flex h-[52px] w-full max-w-[44rem] items-center gap-1 px-4">
+        <Tooltip>
+          <TooltipTrigger asChild>
+            <button
+              type="button"
+              aria-label="全部项目"
+              aria-pressed={home}
+              onClick={() => go({ view: "home" })}
+              className={cn(
+                "-ml-2 inline-flex size-8 shrink-0 items-center justify-center rounded-lg transition-colors outline-none hover:bg-fill focus-visible:ring-[3px] focus-visible:ring-ring/40",
+                home ? "text-foreground" : "text-muted-foreground hover:text-foreground",
+              )}
+            >
+              <LayoutGridIcon className="size-[17px]" />
+            </button>
+          </TooltipTrigger>
+          <TooltipContent>全部项目</TooltipContent>
+        </Tooltip>
+        <Switcher />
         <button
           type="button"
-          aria-pressed={active}
+          aria-pressed={waiting}
           onClick={() => go({ view: "waiting" })}
           className={cn(
-            "ml-auto inline-flex h-8 items-center gap-1.5 rounded-full pr-3 pl-[10.5px] text-[14px] font-medium transition-colors duration-200 outline-none focus-visible:ring-[3px] focus-visible:ring-ring/40",
+            "ml-auto inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full pr-3 pl-[10.5px] text-[14px] font-medium transition-colors duration-200 outline-none focus-visible:ring-[3px] focus-visible:ring-ring/40",
             pending.length > 0
               ? "bg-primary/12 pr-1.5 text-primary hover:bg-primary/18"
-              : cn("bg-fill hover:bg-muted", active ? "text-foreground" : "text-muted-foreground hover:text-foreground"),
+              : cn("bg-fill hover:bg-muted", waiting ? "text-foreground" : "text-muted-foreground hover:text-foreground"),
           )}
         >
           <InboxIcon className="size-[17px]" />
@@ -94,12 +125,15 @@ function Disconnected() {
   )
 }
 
-/** DocSwitcher 是 Spotlight 式的文档切换: ⌘K 打开, 按模块与流程分组, 有待核对内容的文档带橙色提示点. */
-function DocSwitcher() {
+/** Switcher 是 Spotlight 式的切换器: ⌘K 打开, 列出当前项目的模块与流程以及全部项目, 有待核对内容的文档带橙色提示点. */
+function Switcher() {
   const { route, go, docs } = useNav()
+  const project = useProject()
+  const projects = useProjects().data ?? []
   const status = useStatus()
   const [open, setOpen] = useState(false)
-  const current = route?.view === "doc" ? docs.find((d) => d.id === route.id && kindName(d.kind) === route.kind) : undefined
+  const current = projects.find((p) => p.id === project)
+  const doc = route.view === "doc" ? docs.find((d) => d.id === route.id && kindName(d.kind) === route.kind) : undefined
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -117,40 +151,48 @@ function DocSwitcher() {
       <Dialog.Trigger asChild>
         <button
           type="button"
-          className="-ml-2 inline-flex h-8 min-w-0 items-center gap-1 rounded-lg px-2 text-[15px] font-semibold transition-colors outline-none hover:bg-fill focus-visible:ring-[3px] focus-visible:ring-ring/40"
+          className="inline-flex h-8 min-w-0 items-center gap-1 rounded-lg px-2 text-[15px] font-semibold transition-colors outline-none hover:bg-fill focus-visible:ring-[3px] focus-visible:ring-ring/40"
         >
-          <span className={cn("truncate", !current && "text-muted-foreground")}>{current ? current.title || current.id : "文档"}</span>
+          {current ? (
+            <>
+              <span className={cn("truncate", doc && "max-w-28 shrink-0 font-medium text-muted-foreground")}>{current.name}</span>
+              {doc && (
+                <>
+                  <span className="shrink-0 font-normal text-tertiary">/</span>
+                  <span className="truncate">{doc.title || doc.id}</span>
+                </>
+              )}
+            </>
+          ) : (
+            <span className="truncate">Pairwise</span>
+          )}
           <ChevronDownIcon className="size-4 shrink-0 text-muted-foreground" strokeWidth={2.4} />
         </button>
       </Dialog.Trigger>
       <Dialog.Portal>
-        <Dialog.Overlay className="fixed inset-0 z-50 bg-black/20 data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:animate-in data-[state=open]:fade-in-0 dark:bg-black/50" />
+        <Dialog.Overlay className={dialogOverlay} />
         <Dialog.Content
           aria-describedby={undefined}
           // 选中后视图已切换, 焦点不回到切换器按钮, 免得留下焦点环.
           onCloseAutoFocus={(e) => e.preventDefault()}
-          className="fixed top-[12vh] left-1/2 z-50 w-[min(36rem,calc(100%-1.5rem))] -translate-x-1/2 overflow-hidden rounded-2xl bg-popover/80 shadow-[0_0_0_0.5px_rgb(0_0_0/0.12),0_24px_60px_rgb(0_0_0/0.22)] backdrop-blur-2xl backdrop-saturate-200 outline-none data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=closed]:zoom-out-[0.98] data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=open]:zoom-in-[0.98] dark:shadow-[0_0_0_0.5px_rgb(255_255_255/0.12),0_24px_60px_rgb(0_0_0/0.6)]"
+          className={dialogContent}
         >
-          <Dialog.Title className="sr-only">切换文档</Dialog.Title>
+          <Dialog.Title className="sr-only">切换文档与项目</Dialog.Title>
           <Command loop>
             <div className="flex h-14 items-center gap-3 px-4">
               <SearchIcon className="size-5 shrink-0 text-muted-foreground" />
               <Command.Input
-                placeholder="搜索文档"
+                placeholder={current ? "搜索文档与项目" : "搜索项目"}
                 className="h-full min-w-0 flex-1 bg-transparent text-[20px] font-light outline-none placeholder:text-tertiary"
               />
             </div>
             <Command.List className="hairline-t max-h-[min(24rem,56vh)] overflow-y-auto p-1.5">
-              <Command.Empty className="py-8 text-center text-[13px] text-muted-foreground">未找到匹配的文档</Command.Empty>
+              <Command.Empty className="py-8 text-center text-[13px] text-muted-foreground">未找到匹配项</Command.Empty>
               {groups.map(([kind, label, Icon]) => {
                 const list = docs.filter((d) => d.kind === kind)
                 if (list.length === 0) return null
                 return (
-                  <Command.Group
-                    key={kind}
-                    heading={label}
-                    className="[&_[cmdk-group-heading]]:px-2.5 [&_[cmdk-group-heading]]:pt-2 [&_[cmdk-group-heading]]:pb-1 [&_[cmdk-group-heading]]:text-[12px] [&_[cmdk-group-heading]]:font-semibold [&_[cmdk-group-heading]]:text-muted-foreground"
-                  >
+                  <Command.Group key={kind} heading={label} className={dialogHeading}>
                     {list.map((d) => (
                       <Command.Item
                         key={d.id}
@@ -158,9 +200,9 @@ function DocSwitcher() {
                         keywords={[d.title, d.id, d.path]}
                         onSelect={() => {
                           setOpen(false)
-                          go({ view: "doc", kind: kindName(d.kind), id: d.id })
+                          go({ view: "doc", project, kind: kindName(d.kind), id: d.id })
                         }}
-                        className="group/item flex h-10 cursor-default items-center gap-2.5 rounded-lg px-2.5 text-[14px] data-[selected=true]:bg-primary data-[selected=true]:text-primary-foreground"
+                        className={dialogItem}
                       >
                         <Icon className="size-[17px] shrink-0 text-primary group-data-[selected=true]/item:text-primary-foreground" />
                         <span className="min-w-0 truncate">{d.title || d.id}</span>
@@ -178,16 +220,44 @@ function DocSwitcher() {
                   </Command.Group>
                 )
               })}
+              {projects.length > 0 && (
+                <Command.Group heading="项目" className={dialogHeading}>
+                  {projects.map((p) => (
+                    <Command.Item
+                      key={p.id}
+                      value={`project/${p.id}`}
+                      keywords={[p.name, p.root]}
+                      onSelect={() => {
+                        setOpen(false)
+                        go({ view: "project", project: p.id })
+                      }}
+                      className={dialogItem}
+                    >
+                      <FolderIcon className="size-[17px] shrink-0 text-primary group-data-[selected=true]/item:text-primary-foreground" />
+                      <span className="max-w-[50%] shrink-0 truncate">{p.name}</span>
+                      <PathText
+                        path={p.root}
+                        className="min-w-0 flex-1 group-data-[selected=true]/item:text-primary-foreground/70"
+                      />
+                      {p.id === project && (
+                        <CheckIcon className="size-4 shrink-0 text-primary group-data-[selected=true]/item:text-primary-foreground" strokeWidth={2.4} />
+                      )}
+                    </Command.Item>
+                  ))}
+                </Command.Group>
+              )}
             </Command.List>
           </Command>
-          {status.data && (
-            <div className="hairline-t flex items-center gap-2 px-4 py-2 text-[12px] text-muted-foreground">
-              <span className="font-medium text-foreground/80">{status.data.root.split("/").pop()}</span>
-              <span className="h-3 w-px bg-border" />
-              <span>{status.data.branch}</span>
-              <span className="ml-auto">⌘K</span>
-            </div>
-          )}
+          <div className="hairline-t flex items-center gap-2 px-4 py-2 text-[12px] text-muted-foreground">
+            {current && status.data && (
+              <>
+                <span className="truncate font-medium text-foreground/80">{current.name}</span>
+                <span className="h-3 w-px shrink-0 bg-border" />
+                <span className="truncate">{status.data.branch}</span>
+              </>
+            )}
+            <span className="ml-auto shrink-0">⌘K</span>
+          </div>
         </Dialog.Content>
       </Dialog.Portal>
     </Dialog.Root>

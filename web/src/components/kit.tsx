@@ -1,8 +1,9 @@
-import { useId, type ReactNode } from "react"
-import { motion } from "motion/react"
+import { useEffect, useId, useState, type ReactNode } from "react"
+import { AnimatePresence, motion } from "motion/react"
 import { EyeIcon, SignpostIcon } from "lucide-react"
 import { cn } from "cn"
 
+import { Button } from "@/components/ui/button"
 import { InteractionKind } from "@/gen/pair/v1/pair_pb"
 
 /** Segmented 是 Apple 风格的分段控件: 填充色轨道上滑动的浮起滑块. */
@@ -101,6 +102,63 @@ export function Capsule({ tone, children }: { tone: "pending" | "confirmed" | "g
       )}
     >
       {children}
+    </span>
+  )
+}
+
+/** ArmedButton 是需要二次确认的破坏性操作: 先点一下变为确认态, 三秒内再点才执行. */
+export function ArmedButton({
+  idle,
+  armed: armedLabel,
+  onConfirm,
+  disabled,
+  className,
+}: {
+  idle: string
+  armed: string
+  onConfirm: () => void
+  disabled?: boolean
+  className?: string
+}) {
+  const [armed, setArmed] = useState(false)
+  useEffect(() => {
+    if (!armed) return
+    const t = setTimeout(() => setArmed(false), 3000)
+    return () => clearTimeout(t)
+  }, [armed])
+  return (
+    <Button
+      variant={armed ? "destructive" : "gray"}
+      size="sm"
+      disabled={disabled}
+      className={cn("rounded-full px-3 transition-[color,background-color,opacity]", !armed && "text-muted-foreground", className, armed && "opacity-100!")}
+      onClick={(e) => {
+        e.stopPropagation()
+        if (armed) onConfirm()
+        else setArmed(true)
+      }}
+      onKeyDown={(e) => e.stopPropagation()}
+    >
+      <AnimatePresence mode="wait" initial={false}>
+        <motion.span
+          key={armed ? "armed" : "idle"}
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          exit={{ opacity: 0 }}
+          transition={{ duration: 0.12 }}
+        >
+          {armed ? armedLabel : idle}
+        </motion.span>
+      </AnimatePresence>
+    </Button>
+  )
+}
+
+/** PathText 显示文件系统路径: 放不下时从开头截断, 保留更有辨识度的末段. */
+export function PathText({ path, className }: { path: string; className?: string }) {
+  return (
+    <span dir="rtl" title={path} className={cn("block truncate text-left font-mono text-[12px] text-muted-foreground", className)}>
+      <bdi>{path}</bdi>
     </span>
   )
 }

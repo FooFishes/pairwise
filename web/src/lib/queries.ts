@@ -1,70 +1,160 @@
-import { useEffect, useMemo, useState } from "react"
+import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react"
 import {
+  keepPreviousData,
   useMutation,
+  useQueries,
   useQuery,
   useQueryClient,
   type QueryClient,
   type QueryKey,
+  type UseQueryResult,
 } from "@tanstack/react-query"
 import { toast } from "sonner"
 
 import type { MessageInitShape } from "@bufbuild/protobuf"
 
-import { DocKind, InteractionState, type EditPointRequestSchema, type RespondRequestSchema } from "@/gen/pair/v1/pair_pb"
-import { client, errorText, isNotFound } from "@/lib/rpc"
+import {
+  DocKind,
+  InteractionState,
+  type EditPointRequestSchema,
+  type Interaction,
+  type Project,
+  type RespondRequestSchema,
+  type StatusResponse,
+} from "@/gen/pair/v1/pair_pb"
+import { client, daemon, errorText, isNotFound } from "@/lib/rpc"
 
+/** ProjectContext 是当前子树所属的项目 ID, 项目内的查询与写操作都从它取项目; 不在任何项目中时为空串. */
+export const ProjectContext = createContext("")
+
+export const useProject = () => useContext(ProjectContext)
+
+// 项目内的查询键都以 ["p", <project>] 开头, 事件按项目失效.
 export const keys = {
-  status: ["status"],
-  docs: ["docs"],
-  doc: (kind: DocKind, id: string) => ["doc", kind, id],
+  daemon: ["daemon"],
+  projects: ["projects"],
+  dirs: (prefix: string) => ["dirs", prefix],
+  project: (project: string) => ["p", project],
+  status: (project: string) => ["p", project, "status"],
+  docs: (project: string) => ["p", project, "docs"],
+  doc: (project: string, kind: DocKind, id: string) => ["p", project, "doc", kind, id],
   // 带上区块哈希, 区块再次改动后重新取确认原文与当前内容.
-  diff: (target: string, hash: string) => ["diff", target, hash],
-  requests: ["requests"],
+  diff: (project: string, target: string, hash: string) => ["p", project, "diff", target, hash],
+  requests: (project: string) => ["p", project, "requests"],
 } as const
 
+export function useDaemon() {
+  return useQuery({ queryKey: keys.daemon, queryFn: () => daemon.ping({}) })
+}
+
+export function useProjects() {
+  return useQuery({
+    queryKey: keys.projects,
+    queryFn: async () => (await daemon.listProjects({})).projects,
+  })
+}
+
+/** useDirs 按路径前缀列出目录, 输入变化期间保留上一次的结果, 列表不闪烁. */
+export function useDirs(prefix: string) {
+  return useQuery({
+    queryKey: keys.dirs(prefix),
+    queryFn: async () => (await daemon.listDirs({ prefix })).dirs,
+    placeholderData: keepPreviousData,
+    retry: false,
+  })
+}
+
+// 未找到 (项目未登记、文档不存在) 不会因重试而改变, 其他错误重试一次.
+const retryUnlessNotFound = (count: number, err: unknown) => !isNotFound(err) && count < 1
+
+const statusQuery = (project: string) => ({
+  queryKey: keys.status(project),
+  queryFn: () => client.status({ project }),
+})
+
+// 全部请求, 新的在前; 已结束的请求供请求视图展示结论.
+const requestsQuery = (project: string) => ({
+  queryKey: keys.requests(project),
+  queryFn: async () =>
+    (await client.listRequests({ project, includeClosed: true })).requests.sort((a, b) => Number(b.createdAt - a.createdAt)),
+})
+
 export function useStatus() {
-  return useQuery({ queryKey: keys.status, queryFn: () => client.status({}) })
+  const project = useProject()
+  return useQuery({ ...statusQuery(project), retry: retryUnlessNotFound, enabled: !!project })
+}
+
+/** useStatuses 取多个项目的状态, 与 projects 一一对应. */
+export function useStatuses(projects: Project[]): UseQueryResult<StatusResponse>[] {
+  return useQueries({ queries: projects.map((p) => ({ ...statusQuery(p.id), enabled: !p.error })) })
 }
 
 export function useDocs() {
+  const project = useProject()
   return useQuery({
-    queryKey: keys.docs,
-    queryFn: async () => (await client.listDocs({})).docs,
+    queryKey: keys.docs(project),
+    queryFn: async () => (await client.listDocs({ project })).docs,
+    retry: retryUnlessNotFound,
+    enabled: !!project,
   })
 }
 
 export function useDoc(kind: DocKind, id: string, enabled = true) {
+  const project = useProject()
   return useQuery({
-    queryKey: keys.doc(kind, id),
-    queryFn: async () => (await client.getDoc({ id, kind })).doc!,
-    retry: (count, err) => !isNotFound(err) && count < 1,
+    queryKey: keys.doc(project, kind, id),
+    queryFn: async () => (await client.getDoc({ project, id, kind })).doc!,
+    retry: retryUnlessNotFound,
     enabled,
   })
 }
 
 export function useSectionDiff(target: string, hash: string) {
+  const project = useProject()
   return useQuery({
-    queryKey: keys.diff(target, hash),
-    queryFn: () => client.sectionDiff({ target }),
+    queryKey: keys.diff(project, target, hash),
+    queryFn: () => client.sectionDiff({ project, target }),
   })
 }
 
-/** useRequests 取全部请求, 新的在前; 已结束的请求供请求视图展示结论. */
+/** useRequests 取当前项目的全部请求. */
 export function useRequests() {
-  return useQuery({
-    queryKey: keys.requests,
-    queryFn: async () =>
-      (await client.listRequests({ includeClosed: true })).requests.sort((a, b) => Number(b.createdAt - a.createdAt)),
-  })
+  const project = useProject()
+  return useQuery({ ...requestsQuery(project), enabled: !!project })
 }
 
-export function usePending() {
-  const { data } = useRequests()
-  return useMemo(() => data?.filter((r) => r.state === InteractionState.PENDING) ?? [], [data])
+/** Scoped 是带所属项目的请求: 请求编号只在项目内唯一. */
+export type Scoped = { project: Project; request: Interaction }
+
+/** scopedKey 是请求跨项目的唯一标识. */
+export const scopedKey = (s: Scoped) => `${s.project.id}/${s.request.id}`
+
+/** useAllRequests 汇总全部已打开项目的请求, 新的在前; 任一项目尚未取回时 data 为 undefined. */
+export function useAllRequests(): { data: Scoped[] | undefined } {
+  const projects = useProjects()
+  const open = useMemo(() => projects.data?.filter((p) => !p.error), [projects.data])
+  const combine = useCallback(
+    (results: UseQueryResult<Interaction[]>[]) => {
+      // 取不回请求的项目不拖住其他项目.
+      if (!open || results.some((r) => r.isPending)) return { data: undefined }
+      const data = results.flatMap((r, i) => (r.data ?? []).map((request) => ({ project: open[i], request })))
+      return { data: data.sort((a, b) => Number(b.request.createdAt - a.request.createdAt)) }
+    },
+    [open],
+  )
+  return useQueries({ queries: (open ?? []).map((p) => requestsQuery(p.id)), combine })
 }
 
-const docKeys: QueryKey[] = [["doc"], keys.docs, ["diff"], keys.status]
-const requestKeys: QueryKey[] = [keys.requests, keys.status]
+const none: Scoped[] = []
+
+/** usePending 是全部项目中等待回应的请求. */
+export function usePending(): Scoped[] {
+  const { data } = useAllRequests()
+  return useMemo(() => data?.filter((s) => s.request.state === InteractionState.PENDING) ?? none, [data])
+}
+
+const docKeys = (p: string): QueryKey[] => [[...keys.project(p), "doc"], keys.docs(p), [...keys.project(p), "diff"], keys.status(p)]
+const requestKeys = (p: string): QueryKey[] => [keys.requests(p), keys.status(p)]
 
 /** useAction 包装写操作: 成功后立即失效相关查询, 不等 SSE 事件. toastErrors 为假时由调用方自行展示错误. */
 function useAction<V, R>(fn: (v: V) => Promise<R>, invalidate: QueryKey[], toastErrors = true) {
@@ -80,24 +170,47 @@ function useAction<V, R>(fn: (v: V) => Promise<R>, invalidate: QueryKey[], toast
   })
 }
 
-export const useConfirm = () => useAction((target: string) => client.confirm({ target }), docKeys)
+export function useConfirm() {
+  const project = useProject()
+  return useAction((target: string) => client.confirm({ project, target }), docKeys(project))
+}
 
-export const useEdit = () =>
-  useAction((v: { target: string; content: string; base: string }) => client.edit(v), docKeys, false)
+export function useEdit() {
+  const project = useProject()
+  return useAction(
+    (v: { target: string; content: string; base: string }) => client.edit({ project, ...v }),
+    docKeys(project),
+    false,
+  )
+}
 
-export const useEditPoint = () =>
-  useAction((v: MessageInitShape<typeof EditPointRequestSchema>) => client.editPoint(v), docKeys)
+export function useEditPoint() {
+  const project = useProject()
+  return useAction(
+    (v: MessageInitShape<typeof EditPointRequestSchema>) => client.editPoint({ ...v, project }),
+    docKeys(project),
+  )
+}
 
 export type Respond = MessageInitShape<typeof RespondRequestSchema>
 
-export const useRespond = () => useAction((v: Respond) => client.respond(v), requestKeys)
+export function useRespond() {
+  const project = useProject()
+  return useAction((v: Respond) => client.respond({ ...v, project }), requestKeys(project))
+}
+
+/** useAddProject 登记 dir 所在的工作树, 错误由调用方就地展示. */
+export const useAddProject = () =>
+  useAction(async (dir: string) => (await daemon.openProject({ dir })).project!, [keys.projects], false)
+
+export const useRemoveProject = () => useAction((id: string) => daemon.removeProject({ id }), [keys.projects])
 
 /** useEvents 订阅常驻进程的 SSE 事件流并使对应查询失效, 返回连接是否正常. */
 export function useEvents(): boolean {
   const qc = useQueryClient()
   const [connected, setConnected] = useState(true)
   useEffect(() => {
-    // 断线后浏览器自动重连并携带 Last-Event-ID, 由服务端补发错过的事件; 重连成功时整体刷新, 补齐断线期间的状态.
+    // 全部项目共用一条实时事件流, 不补发: 断线后浏览器自动重连, 重连成功时整体刷新, 补齐断线期间的状态.
     const es = new EventSource("/events")
     let lost = false
     es.onopen = () => {
@@ -110,30 +223,34 @@ export function useEvents(): boolean {
       setConnected(false)
     }
     es.onmessage = (e: MessageEvent<string>) => {
-      const ev = JSON.parse(e.data) as { type: string; ids?: string[] }
-      invalidateFor(qc, ev.type, ev.ids ?? [])
+      const ev = JSON.parse(e.data) as { type: string; project?: string; ids?: string[] }
+      invalidateFor(qc, ev.type, ev.project ?? "", ev.ids ?? [])
     }
     return () => es.close()
   }, [qc])
   return connected
 }
 
-function invalidateFor(qc: QueryClient, type: string, ids: string[]) {
+function invalidateFor(qc: QueryClient, type: string, project: string, ids: string[]) {
   const hit = (id: unknown) => ids.length === 0 || ids.includes(id as string)
   switch (type) {
+    case "projects_changed":
+      void qc.invalidateQueries({ queryKey: keys.projects })
+      return
     case "doc_changed":
-      void qc.invalidateQueries({ queryKey: keys.docs })
-      void qc.invalidateQueries({ queryKey: keys.status })
+      void qc.invalidateQueries({ queryKey: keys.docs(project) })
+      void qc.invalidateQueries({ queryKey: keys.status(project) })
       void qc.invalidateQueries({
-        predicate: ({ queryKey: [k, a, b] }) =>
+        queryKey: keys.project(project),
+        predicate: ({ queryKey: [, , k, a, b] }) =>
           (k === "doc" && hit(b)) || (k === "diff" && hit((a as string).split("#")[0])),
       })
       return
     case "request_changed":
-      void qc.invalidateQueries({ queryKey: keys.requests })
-      void qc.invalidateQueries({ queryKey: keys.status })
+      void qc.invalidateQueries({ queryKey: keys.requests(project) })
+      void qc.invalidateQueries({ queryKey: keys.status(project) })
       return
     case "branch_changed":
-      void qc.invalidateQueries()
+      void qc.invalidateQueries({ queryKey: keys.project(project) })
   }
 }

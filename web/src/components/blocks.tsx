@@ -11,6 +11,7 @@ import { BlockKind, type Block, type BlockItem, type LayoutNode } from "@/gen/pa
 import { ChoiceContext, CodeEditContext, type Choice } from "@/lib/choice"
 import { kindName } from "@/lib/rpc"
 import { routeHash, useDocCtx, useNav } from "@/lib/nav"
+import { useProject } from "@/lib/queries"
 import { fade } from "@/lib/ui"
 
 type MdNode = { type: string; value?: string; url?: string; children?: MdNode[] }
@@ -162,12 +163,13 @@ export function BlockView({ block }: { block: Block }) {
 /** DocMermaid 把与所属文档区块同名的节点连到该区块. */
 function DocMermaid({ code }: { code: string }) {
   const doc = useDocCtx()
+  const project = useProject()
   const { go } = useNav()
   return (
     <Mermaid
       code={code}
       links={doc?.sections.map((s) => s.id) ?? []}
-      onLink={(sec) => doc && go({ view: "doc", kind: kindName(doc.kind), id: doc.id, sec })}
+      onLink={(sec) => doc && go({ view: "doc", project, kind: kindName(doc.kind), id: doc.id, sec })}
     />
   )
 }

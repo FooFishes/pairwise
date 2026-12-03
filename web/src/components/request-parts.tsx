@@ -1,9 +1,8 @@
-import { useEffect, useState, type ReactNode } from "react"
-import { AnimatePresence, motion } from "motion/react"
+import type { ReactNode } from "react"
+import { motion } from "motion/react"
 import { cn } from "cn"
 
-import { Capsule } from "@/components/kit"
-import { Button } from "@/components/ui/button"
+import { ArmedButton, Capsule } from "@/components/kit"
 import { InteractionState, type Interaction } from "@/gen/pair/v1/pair_pb"
 import { useRespond } from "@/lib/queries"
 import { stateLabel } from "@/lib/rpc"
@@ -30,39 +29,17 @@ export function Meta({ items, className }: { items: [string, string][]; classNam
   )
 }
 
-/** CancelButton 取消等待中的请求, 先点一下变为确认态, 三秒内再点才执行. */
+/** CancelButton 取消等待中的请求. */
 export function CancelButton({ id, className }: { id: string; className?: string }) {
   const respond = useRespond()
-  const [armed, setArmed] = useState(false)
-  useEffect(() => {
-    if (!armed) return
-    const t = setTimeout(() => setArmed(false), 3000)
-    return () => clearTimeout(t)
-  }, [armed])
   return (
-    <Button
-      variant={armed ? "destructive" : "gray"}
-      size="sm"
+    <ArmedButton
+      idle="取消请求"
+      armed="确认取消"
       disabled={respond.isPending}
-      className={cn("rounded-full px-3 transition-[color,background-color,opacity]", !armed && "text-muted-foreground", className, armed && "opacity-100!")}
-      onClick={(e) => {
-        e.stopPropagation()
-        if (armed) respond.mutate({ id, cancel: true })
-        else setArmed(true)
-      }}
-    >
-      <AnimatePresence mode="wait" initial={false}>
-        <motion.span
-          key={armed ? "armed" : "idle"}
-          initial={{ opacity: 0 }}
-          animate={{ opacity: 1 }}
-          exit={{ opacity: 0 }}
-          transition={{ duration: 0.12 }}
-        >
-          {armed ? "确认取消" : "取消请求"}
-        </motion.span>
-      </AnimatePresence>
-    </Button>
+      className={className}
+      onConfirm={() => respond.mutate({ id, cancel: true })}
+    />
   )
 }
 
