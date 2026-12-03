@@ -6,7 +6,8 @@ SRC=$(cd "$(dirname "$0")/.." && pwd)
 A=$(mktemp -d /tmp/pair-accept-XXXX)
 mkdir -p "$A/bin" "$A/rt"
 (cd "$SRC" && go build -o "$A/bin/pair" ./cmd/pair) || exit 1
-export PATH="$A/bin:$PATH" PAIR_RUNTIME_DIR="$A/rt" PAIR_NO_NOTIFY=1
+# 独立的数据目录与随机端口: 不碰日常使用的常驻进程, 也不占用工作台的默认端口.
+export PATH="$A/bin:$PATH" PAIR_HOME="$A/home" PAIR_RUNTIME_DIR="$A/rt" PAIR_PORT=0 PAIR_NO_NOTIFY=1
 # 在 Claude Code 会话中运行本脚本时, 不让子会话继承外层会话的身份.
 unset CLAUDECODE CLAUDE_CODE_ENTRYPOINT CLAUDE_CODE_SESSION_ID CLAUDE_CODE_HOST_SESSION_ID CLAUDE_CODE_CHILD_SESSION
 
@@ -35,15 +36,19 @@ pair update discover --kind module --baseline --file "$A/discover.md" >/dev/null
 echo 'package discover' > src/discover/sort.go
 git add -A && git commit -q -m init
 
-# 工作台会话: 用 pair serve 给出的一次性地址换取 Cookie, 之后的 RPC 都带着它.
-URL=$(pair serve | grep -o 'http://127.0.0.1:[0-9]*/?token=[A-Za-z0-9_-]*')
+# 工作台会话: 用 pair serve 给出的一次性地址换取 Cookie, 之后的 RPC 都带着它与地址中的项目 ID.
+SERVE=$(pair serve)
+URL=$(grep -o 'http://127.0.0.1:[0-9]*/?token=[A-Za-z0-9_-]*' <<<"$SERVE")
+PROJECT=$(sed -n 's|.*#/p/\([0-9a-f]*\).*|\1|p' <<<"$SERVE")
 UI=${URL%%/\?*}
+[ -n "$PROJECT" ] || exit 1
 curl -s -o /dev/null -c "$A/jar" "$URL" || exit 1
 trap 'kill $(jobs -p) 2>/dev/null; pair serve --stop >/dev/null' EXIT
 
 fail=0
 check() { if eval "$2"; then echo "ok   $1"; else echo "FAIL $1"; fail=1; fi; }
-rpc() { curl -s -b "$A/jar" -H 'Content-Type: application/json' -d "$2" "$UI/pair.v1.PairService/$1"; }
+# rpc <方法> <JSON 请求>: 以工作台身份调用当前项目的 RPC, 请求体补上项目 ID.
+rpc() { curl -s -b "$A/jar" -H 'Content-Type: application/json' -d "$(jq -c --arg p "$PROJECT" '. + {project: $p}' <<<"$2")" "$UI/pair.v1.PairService/$1"; }
 # run <名称> <会话 ID> <提示>: 以指定会话 ID 运行一次 claude -p, 只放行 pair 的 MCP 工具与编辑类工具.
 run() {
   claude -p "$3" --session-id "$2" --plugin-dir "$SRC/plugin/claude-code" --model haiku --permission-mode acceptEdits \
