@@ -10,7 +10,7 @@ scope:
 
 # 接口契约
 
-ConnectRPC 契约是常驻进程对外接口的唯一事实源。`buf generate` 同时生成 Go 与 TypeScript 代码，生成代码只重新生成、不手改。
+ConnectRPC 契约是常驻进程对外接口的唯一事实源，分为两个服务：`DaemonService` 是常驻进程自身的接口（进程信息、项目登记与路径补全），`PairService` 是单个项目内的接口，每个请求消息都以 `project` 字段携带项目 ID。`buf generate` 同时生成 Go 与 TypeScript 代码，生成代码只重新生成、不手改。
 
 ## 条目 <!-- #points -->
 

@@ -6,7 +6,7 @@ scope:
 sections:
   commands:
     confirmed_hash: "7c0a59145d96"
-    pending: ["80bd8d65a896"]
+    pending: ["9ad265b06467", "9b444c93efc3", "23e46e7bede7"]
   output:
     confirmed_hash: "a1269292f2ef"
   input:
@@ -21,25 +21,28 @@ sections:
     confirmed_hash: "727ebc932ef4"
   serve:
     confirmed_hash: "1ac7958033ca"
+    pending: ["d5968dd6bffe", "c7cbc817332d", "eea9c2b9aa3c", "d1fc6b11d4f5", "030089732e43", "3cee2fdc180a"]
   hook:
     confirmed_hash: "ea1bb83cd61c"
 ---
 
 # 命令行
 
-`pair` 的 cobra 命令。`init`、`check`、`merge-driver` 在进程内直接执行，其余命令一律经常驻进程完成；默认输出面向模型阅读的文本，`--json` 输出结构化结果。
+`pair` 的 cobra 命令。`init`、`check`、`merge-driver` 在进程内直接执行，其余命令一律经用户级常驻进程完成；默认输出面向模型阅读的文本，`--json` 输出结构化结果。
 
 ## 命令总览 <!-- #commands -->
 
-命令按执行位置分为三类。进程内命令服务于 CI 与 `git merge`，这些场景不应拉起后台进程；其余命令经 `client` 模块连接当前工作树的常驻进程，未运行时自动拉起。
+命令按执行位置分为三类。进程内命令服务于 CI 与 `git merge`，这些场景不应拉起后台进程；其余命令经 `client` 模块连接用户级常驻进程，未运行时自动拉起。项目内的命令先在本地确认当前目录位于已初始化的工作树中（未初始化时直接报错，不拉起常驻进程），再把该工作树登记为项目，带上项目 ID 调用；`serve` 与 `project` 不要求身处项目中。
 
 ```mermaid
 flowchart LR
   A["pair 命令"] --> B{"执行位置"}
   B -->|"进程内"| L["init · check · merge-driver"]
-  B -->|"经常驻进程"| R["serve · status · list · show · lookup<br/>update · confirm · ask · review · wait · watch"]
+  B -->|"经常驻进程（当前项目）"| R["status · list · show · lookup<br/>update · confirm · ask · review · wait · watch"]
+  B -->|"经常驻进程（与项目无关）"| G["serve · project"]
   B -->|"宿主接入"| H["mcp · hook before-tool"]
   R --> D[("常驻进程")]
+  G --> D
   H --> D
   X["daemon（隐藏）"] -.->|"前台运行"| D
 ```
@@ -52,7 +55,8 @@ flowchart LR
 | 读 | `status`、`list [modules\|flows]`、`show <id[#sec]>`、`lookup <path...>` | 概况、列表、原文与源码反查 |
 | 写 | `update <id[#sec]>`、`confirm <id[#sec]>` | 三路合并更新、确认区块并清空待核对条目 |
 | 阻塞请求 | `ask`、`review <id[#sec]>...`、`wait <request-id>` | 发起决策与审阅并等待回应 |
-| 进程管理 | `serve [--open] [--stop]`、`watch --jsonl [--since <seq>]` | 工作台地址、停止进程、事件流 |
+| 进程管理 | `serve [--open] [--stop]`、`watch --jsonl [--since <seq>]` | 工作台地址、停止进程、当前项目的事件流 |
+| 项目管理 | `project add [<dir>]`、`project remove [<dir>\|<id>]`、`project list` | 登记、取消登记与列出项目 |
 | 宿主接入 | `mcp`、`hook before-tool` | stdio MCP 服务与 `PreToolUse` Hook |
 
 - `cmd/pair` 只调用 `cli.Execute`，并注入 `core.New` 供隐藏命令 `pair daemon` 启动常驻进程，`cli` 本身不依赖 `core`。
@@ -159,9 +163,12 @@ sequenceDiagram
 
 ## 常驻进程管理 <!-- #serve -->
 
-- `pair serve` 确保常驻进程运行，输出 PID、版本、工作树与分支，以及带一次性 `?token=` 的工作台地址；`--open` 另在默认浏览器中打开，失败时提示手动打开。
-- `pair serve --stop` 停止当前工作树的常驻进程，分别报告「已停止常驻进程」或「常驻进程未运行」；`--open` 与 `--stop` 互斥。
-- `pair watch --jsonl` 每行输出一个 JSON 事件，`--jsonl` 必填；未指定 `--since` 时从常驻进程当前的最新序号开始，只输出此后的新事件，断线时凭最后收到的序号重连补发。
+- `pair serve` 可在任意目录执行：确保常驻进程运行，输出 PID、版本与带一次性 `?token=` 的工作台地址；在已初始化的工作树中执行时顺带登记该项目，另输出项目名与路径，地址指向该项目（`#/p/<项目 ID>`）。`--open` 另在默认浏览器中打开，失败时提示手动打开。
+- `pair serve --stop` 停止常驻进程，全部项目随之关闭，分别报告「已停止常驻进程」或「常驻进程未运行」；`--open` 与 `--stop` 互斥。
+- `pair project add [<dir>]` 登记目录所在的工作树，默认当前目录；项目内的其他命令也会自动登记，无需事先执行。
+- `pair project remove [<dir>|<id>]` 取消登记，默认当前目录所在的项目；工作树已被删除的项目可按项目 ID 移除。不改动工作树中的任何文件，项目仍有等待回应的请求时被拒绝。
+- `pair project list` 每行列出项目 ID、名称与路径，无法打开的项目另起一行说明原因。
+- `pair watch --jsonl` 每行输出当前项目的一个 JSON 事件，`--jsonl` 必填；未指定 `--since` 时从项目当前的最新序号开始，只输出此后的新事件，断线时凭最后收到的序号重连补发。
 
 ## 宿主 Hook <!-- #hook -->
 

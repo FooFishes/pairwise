@@ -8,7 +8,7 @@ scope:
 
 # Claude Code 插件
 
-Claude Code 插件与插件市场清单：注册 MCP 服务 `pair mcp`，以 `PreToolUse` Hook 禁止编辑工具直接写入 `.pair/`，并以 `SKILL.md` 规范 Agent 的文档读写与请求时机。`scripts/` 中是以真实宿主会话验收插件的脚本。
+Claude Code 插件与插件市场清单：注册 MCP 服务 `pair mcp`，以 `PreToolUse` Hook 禁止编辑工具直接写入 `.pair/`，并以 `SKILL.md` 规范 Agent 的文档读写与请求时机。`scripts/` 中是以真实宿主会话验收插件的脚本，在独立的 `PAIR_HOME` 与随机工作台端口下运行，不影响日常使用的常驻进程；模拟工作台的请求带上 `pair serve` 输出地址中的项目 ID。
 
 ## 要点与细则的写法 <!-- #outline -->
 

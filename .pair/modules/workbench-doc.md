@@ -21,7 +21,7 @@ sections:
     pending: ["e37a8593d37e", "cb552de16cf8", "76e8cf0a5e68"]
   blocks:
     confirmed_hash: "2f17a722fe1f"
-    pending: ["f6b928c81252"]
+    pending: ["f6b928c81252", "4c87f08df057"]
   mermaid:
     confirmed_hash: "8d974092c4bf"
 ---
@@ -119,7 +119,7 @@ flowchart TD
 | `pw:scenarios` | 顶部分段控件切换场景，默认显示第一个场景 |
 | `pw:workaround` | 「过渡做法」状态卡，正文去掉引用开头的「过渡做法（解除条件：…）」，解除条件单独列出 |
 
-- **引用**：正文中的 `@doc`、`@doc#sec` 与 `@doc#container/item` 转为工作台内链接，点击跳转并定位区块；代码与已有链接内的引用保持原样，前一个字符是字母或数字时（如邮箱）不算引用。
+- **引用**：正文中的 `@doc`、`@doc#sec` 与 `@doc#container/item` 转为工作台内链接，在正文所属的项目内解析，点击跳转并定位区块；代码与已有链接内的引用保持原样，前一个字符是字母或数字时（如邮箱）不算引用。
 - 引用的文档不存在时按原文显示为失效样式，不可点击。
 
 ## Mermaid 画布 <!-- #mermaid -->
