@@ -1,0 +1,476 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>样例 4 · 决策的去向</title>
+<!-- 模拟工作台的样式：六个样例文件中这一段相同。 -->
+<style>
+/* 模拟工作台：配色与区块卡片沿用 web/src/index.css，草图外框（重置、当前状态、并排看、出错提示）与编号联动是阶段 3 要实现的部分。
+   各样例草图自己的样式写在样例文件里，不放在这里。 */
+
+:root {
+  color-scheme: light;
+  --background: #f2f2f7;
+  --foreground: #1d1d1f;
+  --card: #ffffff;
+  --primary: #007aff;
+  --muted: rgb(118 118 128 / 0.12);
+  --fill: rgb(118 118 128 / 0.08);
+  --muted-foreground: rgb(60 60 67 / 0.6);
+  --tertiary: rgb(60 60 67 / 0.3);
+  --destructive: #ff3b30;
+  --border: rgb(60 60 67 / 0.14);
+  --pending: #f08a00;
+  --confirmed: #28a745;
+  --shadow-card: 0 0 0 0.5px rgb(0 0 0 / 0.04), 0 1px 2px rgb(0 0 0 / 0.04), 0 2px 8px rgb(0 0 0 / 0.03);
+  /* 草图用的线框色：线、底、灰条占位、强调。 */
+  --sk-line: rgb(60 60 67 / 0.28);
+  --sk-fill: rgb(118 118 128 / 0.1);
+  --sk-ph: rgb(118 118 128 / 0.22);
+  --sk-accent: var(--primary);
+  --sk-hl: rgb(0 122 255 / 0.16);
+  --term-bg: #f6f6f8;
+  --term-fg: #1d1d1f;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    color-scheme: dark;
+    --background: #000000;
+    --foreground: #f5f5f7;
+    --card: #1c1c1e;
+    --primary: #0a84ff;
+    --muted: rgb(118 118 128 / 0.24);
+    --fill: rgb(118 118 128 / 0.16);
+    --muted-foreground: rgb(235 235 245 / 0.6);
+    --tertiary: rgb(235 235 245 / 0.3);
+    --destructive: #ff453a;
+    --border: rgb(84 84 88 / 0.65);
+    --pending: #ff9f0a;
+    --confirmed: #30d158;
+    --shadow-card: 0 0 0 0.5px rgb(255 255 255 / 0.06);
+    --sk-line: rgb(235 235 245 / 0.28);
+    --sk-fill: rgb(118 118 128 / 0.2);
+    --sk-ph: rgb(118 118 128 / 0.42);
+    --sk-hl: rgb(10 132 255 / 0.28);
+    --term-bg: #0d0d0f;
+    --term-fg: #e5e5ea;
+  }
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --background: #000000;
+  --foreground: #f5f5f7;
+  --card: #1c1c1e;
+  --primary: #0a84ff;
+  --muted: rgb(118 118 128 / 0.24);
+  --fill: rgb(118 118 128 / 0.16);
+  --muted-foreground: rgb(235 235 245 / 0.6);
+  --tertiary: rgb(235 235 245 / 0.3);
+  --destructive: #ff453a;
+  --border: rgb(84 84 88 / 0.65);
+  --pending: #ff9f0a;
+  --confirmed: #30d158;
+  --shadow-card: 0 0 0 0.5px rgb(255 255 255 / 0.06);
+  --sk-line: rgb(235 235 245 / 0.28);
+  --sk-fill: rgb(118 118 128 / 0.2);
+  --sk-ph: rgb(118 118 128 / 0.42);
+  --sk-hl: rgb(10 132 255 / 0.28);
+  --term-bg: #0d0d0f;
+  --term-fg: #e5e5ea;
+}
+
+* { box-sizing: border-box; }
+
+html {
+  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC", "Hiragino Sans GB", "Helvetica Neue", "Microsoft YaHei", sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+
+body {
+  margin: 0;
+  padding: 0 16px 48px;
+  background: var(--background);
+  color: var(--foreground);
+  font-size: 15px;
+  line-height: 1.6;
+}
+
+code, .mono { font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace; font-size: 0.9em; }
+
+button { font: inherit; color: inherit; }
+
+/* 审阅辅助栏：只在样例里有，用来切换明暗外观、模拟脚本出错。 */
+.review-bar {
+  position: sticky; top: 0; z-index: 10;
+  display: flex; flex-wrap: wrap; align-items: center; gap: 8px;
+  max-width: 480px; margin: 0 auto; padding: 10px 0;
+  background: color-mix(in srgb, var(--background) 85%, transparent);
+  backdrop-filter: blur(16px);
+  font-size: 12px; color: var(--muted-foreground);
+}
+.review-bar a { color: var(--primary); text-decoration: none; }
+.review-bar .grow { flex: 1; }
+.review-bar button {
+  border: 0; border-radius: 6px; padding: 2px 8px; background: var(--muted); cursor: pointer; font-size: 12px;
+}
+.review-bar button[aria-pressed="true"] { background: var(--primary); color: #fff; }
+
+/* 区块卡片。 */
+.card {
+  max-width: 480px; margin: 8px auto 0;
+  background: var(--card); border-radius: 18px; box-shadow: var(--shadow-card);
+  padding: 16px;
+}
+.card h2 { margin: 0; font-size: 17px; line-height: 24px; font-weight: 600; letter-spacing: -0.01em; }
+.card .desc { margin: 6px 0 12px; color: var(--foreground); }
+.card .lead { margin: 14px 0 4px; font-weight: 600; font-size: 14px; }
+.card table { width: 100%; border-collapse: collapse; font-size: 13px; margin: 4px 0 8px; }
+.card th, .card td { text-align: left; padding: 5px 6px; border-bottom: 0.5px solid var(--border); vertical-align: top; }
+.card th { color: var(--muted-foreground); font-weight: 500; }
+
+/* 规则条目。带编号的条目悬停时，草图里对应的元素高亮。 */
+.rules { list-style: none; margin: 12px 0 0; padding: 0; }
+.rules li { position: relative; padding: 3px 6px 3px 18px; margin: 0 -6px; border-radius: 8px; }
+.rules li::before { content: "•"; position: absolute; left: 6px; color: var(--tertiary); }
+.rules li[data-n]::before { content: none; }
+.rules li[data-n] { padding-left: 28px; cursor: default; }
+.rules li.hl { background: var(--sk-hl); }
+.rules ul { list-style: none; margin: 2px 0 0; padding: 0 0 0 14px; }
+.rules ul li::before { content: "◦"; }
+.badge {
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 18px; height: 18px; border-radius: 9px;
+  background: var(--foreground); color: var(--card);
+  font-size: 11px; font-weight: 600; line-height: 1;
+}
+.rules li > .badge { position: absolute; left: 4px; top: 6px; }
+table.rules tr[data-n] td:first-child { white-space: nowrap; }
+table.rules tr[data-n] .badge { width: 16px; height: 16px; font-size: 10px; margin-right: 5px; vertical-align: -3px; }
+table.rules tr.hl td { background: var(--sk-hl); }
+
+/* 草图外框。 */
+.sketch-frame { margin: 4px 0 0; border-radius: 14px; background: var(--fill); overflow: hidden; }
+.sketch-bar {
+  display: flex; align-items: center; gap: 6px; padding: 6px 8px 6px 12px;
+  font-size: 12px; color: var(--muted-foreground);
+}
+.sketch-bar .title { font-weight: 600; color: var(--foreground); }
+.sketch-bar .state { padding: 1px 7px; border-radius: 99px; background: var(--card); color: var(--foreground); white-space: nowrap; }
+.sketch-bar .grow { flex: 1; }
+.sketch-bar .seg { display: inline-flex; background: var(--muted); border-radius: 7px; padding: 2px; }
+.sketch-bar .seg button, .sketch-bar .reset {
+  border: 0; background: transparent; border-radius: 5px; padding: 1px 7px; font-size: 12px; cursor: pointer; color: var(--foreground);
+}
+.sketch-bar .seg button[aria-pressed="true"] { background: var(--card); box-shadow: 0 1px 2px rgb(0 0 0 / 0.12); }
+.sketch-bar .reset:hover { background: var(--muted); }
+.sketch-hint { min-height: 0; padding: 0 12px; font-size: 12px; color: var(--muted-foreground); }
+.sketch-hint:not(:empty) { padding-bottom: 6px; }
+.sketch-stage { padding: 14px 14px 16px; }
+.sketch-stage.side { display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); }
+.sketch-stage.side.wide { grid-template-columns: 1fr; }
+.side-cell { min-width: 0; }
+.side-cell > .label { font-size: 11px; color: var(--muted-foreground); margin-bottom: 6px; }
+.side-cell > .label b { color: var(--foreground); font-weight: 600; }
+.side-cell .sketch-root { pointer-events: none; }
+.sketch-error {
+  margin: 0; padding: 18px 14px; text-align: center; font-size: 13px; color: var(--destructive);
+}
+.sketch-error small { display: block; color: var(--muted-foreground); margin-top: 4px; }
+
+/* 编号：元素左上角的圆形数字；对应的规则悬停时元素描出强调色。 */
+.sketch-root [data-n] { position: relative; }
+.sketch-root [data-n]::after {
+  content: attr(data-badge);
+  position: absolute; top: -8px; left: -8px; z-index: 2;
+  width: 16px; height: 16px; border-radius: 8px;
+  display: flex; align-items: center; justify-content: center;
+  background: var(--foreground); color: var(--card);
+  font: 600 10px/1 -apple-system, BlinkMacSystemFont, sans-serif;
+  pointer-events: none;
+}
+.sketch-root [data-n].hl { outline: 2px solid var(--sk-accent); outline-offset: 2px; border-radius: 6px; }
+
+.footnote { max-width: 480px; margin: 14px auto 0; font-size: 12px; color: var(--muted-foreground); }
+.footnote p { margin: 4px 0; }
+</style>
+<style>
+  /* 草图自己的样式：两条泳道（开发者、Agent），上方两步，下方分成四条去向。 */
+  .sk-ask { font-size: 12px; line-height: 1.4; }
+  .sk-ask .step { display: flex; gap: 8px; align-items: flex-start; padding: 8px 10px; border-radius: 10px; background: var(--card); box-shadow: 0 0 0 1px var(--sk-line) inset; }
+  .sk-ask .who { flex: none; font-size: 10px; padding: 1px 6px; border-radius: 4px; background: var(--sk-fill); color: var(--muted-foreground); }
+  .sk-ask .step.accent { box-shadow: 0 0 0 1.5px var(--sk-accent) inset; }
+  .sk-ask .step.accent .who { background: color-mix(in srgb, var(--sk-accent) 16%, transparent); color: var(--sk-accent); }
+  .sk-ask .down { width: 1.5px; height: 12px; background: var(--sk-line); margin: 0 auto; }
+  .sk-ask .lanes { display: grid; grid-template-columns: 34px repeat(4, minmax(0, 1fr)); gap: 6px; }
+  .sk-ask .lane-label { writing-mode: vertical-rl; font-size: 10px; color: var(--muted-foreground); display: flex; align-items: center; justify-content: center; border-radius: 6px; background: var(--sk-fill); }
+  .sk-ask .cell { padding: 7px 6px; border-radius: 8px; background: var(--card); box-shadow: 0 0 0 1px var(--sk-line) inset; cursor: pointer; transition: opacity .15s; }
+  .sk-ask .stem { position: relative; }
+  .sk-ask .stem::before { content: ""; position: absolute; left: 50%; top: -12px; height: 12px; width: 1.5px; background: var(--sk-line); }
+  /* 分叉：一条横线连到四列的中点，每列一条竖线；同一列的三格带相同的 data-col，一起变化。 */
+  .sk-ask .fork-row { display: grid; grid-template-columns: 34px repeat(4, minmax(0, 1fr)); gap: 6px; }
+  .sk-ask .fork-row .bar { grid-column: 2 / 6; position: relative; height: 24px; }
+  .sk-ask .fork-row .bar::before { content: ""; position: absolute; top: 12px; left: 12.5%; right: 12.5%; border-top: 1.5px solid var(--sk-line); }
+  .sk-ask .fork-row .bar::after { content: ""; position: absolute; top: 0; left: 50%; height: 12px; width: 1.5px; background: var(--sk-line); }
+  .sk-ask .arrow { text-align: center; color: var(--tertiary); line-height: 12px; height: 12px; font-size: 10px; }
+  .sk-ask.picked .col:not(.on) { opacity: 0.35; }
+  .sk-ask .col.on .cell { box-shadow: 0 0 0 1.5px var(--sk-accent) inset; }
+  .sk-ask .hint { margin-top: 8px; text-align: center; color: var(--muted-foreground); font-size: 11px; }
+</style>
+</head>
+<body>
+
+<article class="card">
+  <h2>决策的去向</h2>
+  <p class="desc">Agent 发起决策后停下等待。开发者的处理方式决定 Agent 接下来做什么。</p>
+
+  <figure id="sketch">
+    <template>
+      <div class="step" data-n="1"><span class="who">Agent</span><span>发起决策</span></div>
+      <div class="down"></div>
+      <div class="step accent" data-n="2"><span class="who">工作台</span><span>出现决策卡片，Agent 停下等待</span></div>
+      <div class="fork-row"><span></span><span class="bar"></span></div>
+      <div class="lanes">
+        <span class="lane-label">开发者</span>
+        <div class="col stem" data-col="a"><div class="cell" data-n="3">选择方案或自定义回复</div></div>
+        <div class="col stem" data-col="b"><div class="cell" data-n="4">选择「使用默认方案」</div></div>
+        <div class="col stem" data-col="c"><div class="cell" data-n="5">选择「暂不决定」</div></div>
+        <div class="col stem" data-col="d"><div class="cell" data-n="6">取消请求</div></div>
+
+        <span></span>
+        <div class="col arrow" data-col="a">▼</div>
+        <div class="col arrow" data-col="b">▼</div>
+        <div class="col arrow" data-col="c">▼</div>
+        <div class="col arrow" data-col="d">▼</div>
+
+        <span class="lane-label">Agent</span>
+        <div class="col" data-col="a"><div class="cell">按回应的内容执行；有备注时同时按备注执行</div></div>
+        <div class="col" data-col="b"><div class="cell">按默认方案执行</div></div>
+        <div class="col" data-col="c"><div class="cell">搁置这个取舍，继续做无关的工作</div></div>
+        <div class="col" data-col="d"><div class="cell">告知未得到结论，不假定结论</div></div>
+      </div>
+      <p class="hint">点一列，只看这一条去向；再点一次恢复。</p>
+    </template>
+  </figure>
+
+  <ul class="rules">
+    <li data-n="3">开发者选择方案或自定义回复时，Agent 按回应的内容执行。
+      <ul><li>开发者附带备注时，Agent 同时按备注执行。</li></ul>
+    </li>
+    <li data-n="4">开发者选择「使用默认方案」时，Agent 按决策中标明的默认方案执行。</li>
+    <li data-n="5">开发者选择「暂不决定」时，Agent 搁置这个取舍，继续做与这个取舍无关的工作。</li>
+    <li data-n="6">开发者取消请求时，Agent 如实告知未得到结论，不自行假定结论。</li>
+  </ul>
+  <p class="lead">例外：</p>
+  <ul class="rules">
+    <li>宿主会话断开时，请求变为已取消。</li>
+    <li>等待超过 <code>90</code> 秒时，Agent 继续等待同一个请求。</li>
+  </ul>
+</article>
+
+<div class="footnote">
+  <p>这张草图说明一件事：一个决策有四条去向。图里只有开发者、工作台与 Agent，没有命令行、常驻进程这些中间环节。</p>
+  <p>编号 1、2 只在草图里出现。这两步是说明里已经写出的前提，不另写规则。</p>
+  <p>这张草图没有声明状态，所以外框不显示当前状态，也没有「并排看」：四条去向本来就同时画在图上。</p>
+</div>
+
+<!-- 模拟工作台的外框与编号联动：六个样例文件中这一段相同。 -->
+<script>
+// 模拟工作台在草图外面提供的部件：重置、当前状态、动手试与并排看、出错提示，以及编号与规则的联动。
+// 样例页面调用 Sketch(选择器, 定义) 挂载草图；草图自己的结构、样式与交互写在样例文件里。
+;(function () {
+  const circled = (n) => String.fromCharCode(0x2460 + Number(n) - 1)
+  let simulateError = false
+
+  // 审阅辅助栏：返回目录、切换明暗外观、模拟脚本出错。工作台里没有这一栏。
+  function reviewBar() {
+    const bar = document.createElement("div")
+    bar.className = "review-bar"
+    bar.innerHTML =
+      '<a href="index.html">← 样例目录</a><span class="grow"></span>外观' +
+      '<button data-theme-btn="">跟随系统</button><button data-theme-btn="light">浅色</button><button data-theme-btn="dark">深色</button>' +
+      '<button data-error-btn>模拟出错</button>'
+    const themeBtns = bar.querySelectorAll("[data-theme-btn]")
+    const setTheme = (t) => {
+      if (t) document.documentElement.dataset.theme = t
+      else delete document.documentElement.dataset.theme
+      themeBtns.forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.themeBtn === t)))
+    }
+    themeBtns.forEach((b) => b.addEventListener("click", () => setTheme(b.dataset.themeBtn)))
+    setTheme("")
+    const errBtn = bar.querySelector("[data-error-btn]")
+    errBtn.setAttribute("aria-pressed", "false")
+    errBtn.addEventListener("click", () => {
+      simulateError = !simulateError
+      errBtn.setAttribute("aria-pressed", String(simulateError))
+      frames.forEach((f) => f.reset())
+    })
+    document.body.prepend(bar)
+  }
+
+  const frames = []
+
+  window.Sketch = function (selector, def) {
+    const host = document.querySelector(selector)
+    const card = host.closest(".card")
+    const template = host.querySelector("template")
+    const states = def.states || []
+    let mode = "try"
+    let live = []
+
+    const frame = document.createElement("div")
+    frame.className = "sketch-frame"
+    frame.innerHTML =
+      '<div class="sketch-bar"><span class="title"></span>' +
+      (states.length ? '<span class="state"></span>' : "") +
+      '<span class="grow"></span>' +
+      (states.length ? '<span class="seg"><button data-mode="try">动手试</button><button data-mode="side">并排看</button></span>' : "") +
+      '<button class="reset">重置</button></div><div class="sketch-hint"></div><div class="sketch-stage"></div>'
+    frame.querySelector(".title").textContent = def.title
+    const chip = frame.querySelector(".state")
+    const hint = frame.querySelector(".sketch-hint")
+    const stage = frame.querySelector(".sketch-stage")
+    host.replaceWith(frame)
+
+    function instance(state, frozen) {
+      const root = document.createElement("div")
+      root.className = "sketch-root " + (def.className || "")
+      root.append(template.content.cloneNode(true))
+      root.querySelectorAll("[data-n]").forEach((el) => (el.dataset.badge = el.dataset.n))
+      const timers = []
+      const k = {
+        state,
+        frozen,
+        set(s) {
+          k.state = s
+          root.dataset.state = s
+          if (!frozen && chip) chip.textContent = s
+          if (def.onState) def.onState(root, s, k)
+        },
+        // after 与 every 登记的计时器在重置时清除；并排看时不计时。
+        after(ms, fn) {
+          if (frozen) return 0
+          const id = setTimeout(fn, ms)
+          timers.push(["t", id])
+          return id
+        },
+        every(ms, fn) {
+          if (frozen) return 0
+          const id = setInterval(fn, ms)
+          timers.push(["i", id])
+          return id
+        },
+        cancel(id) {
+          clearTimeout(id)
+          clearInterval(id)
+        },
+      }
+      if (simulateError) throw new Error("模拟的脚本错误：mount 中访问了不存在的元素")
+      def.mount(root, k)
+      k.set(state)
+      return {
+        root,
+        dispose() {
+          timers.forEach(([kind, id]) => (kind === "t" ? clearTimeout(id) : clearInterval(id)))
+        },
+      }
+    }
+
+    function render() {
+      live.forEach((i) => i.dispose())
+      live = []
+      stage.innerHTML = ""
+      hint.textContent = ""
+      stage.className = "sketch-stage" + (mode === "side" ? " side" + (def.wide ? " wide" : "") : "")
+      frame.querySelectorAll("[data-mode]").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.mode === mode)))
+      if (chip) chip.style.visibility = mode === "side" ? "hidden" : ""
+      try {
+        if (mode === "side") {
+          for (const s of states) {
+            const cell = document.createElement("div")
+            cell.className = "side-cell"
+            cell.innerHTML = '<div class="label">状态 <b></b></div>'
+            cell.querySelector("b").textContent = s
+            const i = instance(s, true)
+            cell.append(i.root)
+            stage.append(cell)
+            live.push(i)
+          }
+        } else {
+          const i = instance(def.initial || states[0] || "", false)
+          stage.append(i.root)
+          live.push(i)
+        }
+      } catch (e) {
+        live.forEach((i) => i.dispose())
+        live = []
+        stage.className = "sketch-stage"
+        stage.innerHTML = '<p class="sketch-error">草图出错<small></small></p>'
+        stage.querySelector("small").textContent = "文档的其他部分不受影响。错误：" + e.message
+        if (chip) chip.style.visibility = "hidden"
+      }
+    }
+
+    frame.querySelectorAll("[data-mode]").forEach((b) =>
+      b.addEventListener("click", () => {
+        mode = b.dataset.mode
+        render()
+      }),
+    )
+    frame.querySelector(".reset").addEventListener("click", render)
+
+    // 编号联动：规则条目带 data-n，悬停时高亮草图里同号的元素；反过来也一样。
+    const ruleItems = card.querySelectorAll(".rules li[data-n], .rules tr[data-n]")
+    ruleItems.forEach((li) => {
+      const b = document.createElement("span")
+      b.className = "badge"
+      b.textContent = li.dataset.n
+      ;(li.tagName === "TR" ? li.cells[0] : li).prepend(b)
+      li.addEventListener("mouseenter", () => {
+        li.classList.add("hl")
+        const els = stage.querySelectorAll(`[data-n="${li.dataset.n}"]`)
+        els.forEach((el) => el.classList.add("hl"))
+        const visible = [...els].some((el) => el.getClientRects().length > 0)
+        if (!visible && states.length && mode === "try") hint.textContent = `${circled(li.dataset.n)} 不在当前状态里。切换到「并排看」可以看到全部状态。`
+      })
+      li.addEventListener("mouseleave", () => {
+        li.classList.remove("hl")
+        stage.querySelectorAll(".hl").forEach((el) => el.classList.remove("hl"))
+        hint.textContent = ""
+      })
+    })
+    stage.addEventListener("mouseover", (e) => {
+      const el = e.target.closest("[data-n]")
+      ruleItems.forEach((li) => li.classList.toggle("hl", !!el && li.dataset.n === el.dataset.n))
+    })
+    stage.addEventListener("mouseleave", () => ruleItems.forEach((li) => li.classList.remove("hl")))
+
+    const api = { reset: render }
+    frames.push(api)
+    render()
+    return api
+  }
+
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", reviewBar)
+  else reviewBar()
+})()
+</script>
+<script>
+  Sketch("#sketch", {
+    title: "决策的四条去向",
+    className: "sk-ask",
+    mount(root) {
+      root.querySelectorAll(".col").forEach((c) =>
+        c.addEventListener("click", () => {
+          const same = root.classList.contains("picked") && c.classList.contains("on")
+          root.querySelectorAll(".col").forEach((x) => x.classList.toggle("on", !same && x.dataset.col === c.dataset.col))
+          root.classList.toggle("picked", !same)
+        }),
+      )
+    },
+  })
+</script>
+</body>
+</html>
