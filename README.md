@@ -25,7 +25,7 @@ pair serve --open  # 启动常驻进程并在浏览器中打开本地工作台
 
 已有代码的仓库无需一次性迁完，可将 `pair init` 输出的轻迁移指引交给 Agent 分步执行：
 
-1. 先为每个页面或子系统创建仅含 `id`、`scope` 与导语的模块骨架。
+1. 先为开发者能感知的每件事（页面、一组命令、一项能力）创建仅含 `id`、`scope` 与导语的模块骨架。
 2. 首次处理某个模块时再拆分区块并补充图表。从已有代码抽取的区块附加 `--baseline` 写入，直接记为已确认规则。
 3. 遇到需要开发者决策之处，发起决策卡片。
 
@@ -40,7 +40,7 @@ pair serve --open  # 启动常驻进程并在浏览器中打开本地工作台
 
 插件包含三部分：
 
-- 注册 MCP 服务 `pair mcp`，提供 `status`、`list`、`show`、`lookup`、`update`、`ask`、`review` 工具。
+- 注册 MCP 服务 `pair mcp`，提供 `status`、`list`、`show`、`lookup`、`update`、`delete`、`ask`、`review` 工具。
 - `PreToolUse` Hook，禁止编辑工具直接写入 `.pair/`。
 - `SKILL.md`，规范文档读写、可视化写法以及 `ask` 与 `review` 的使用时机。
 
