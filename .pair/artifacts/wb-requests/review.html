@@ -1,0 +1,20 @@
+<sketch states="无意见 有意见 已结束">
+  <div class="row"><span class="tag">审阅</span><b class="grow">工作台文档重写</b></div>
+  <div n="1" class="box"><small>Agent 的说明</small><i class="ph w80"></i></div>
+  <div n="2" class="row" show-when="无意见 有意见"><span class="tag accent">待核对 2</span><span class="tag">全部 5</span></div>
+  <div class="box">
+    <small n="3"><a class="accent">工作台：请求</a></small>
+    <div class="row"><b class="grow">等待列表</b><span class="tag" show-when="无意见 有意见">待核对</span><button show-when="无意见 有意见">编辑</button><button show-when="无意见 有意见">确认</button></div>
+    <i class="ph w80"></i><i class="ph w60"></i>
+    <button n="4" show-when="无意见" goto="有意见">添加意见</button>
+    <textarea show-when="有意见" style="width:100%">分组标题里不需要宿主</textarea>
+    <div show-when="已结束" class="row"><span class="tag" n="6">已附意见</span><small class="grow">分组标题里不需要宿主</small><button>查看改动</button></div>
+  </div>
+  <div class="box" show-when="无意见 有意见">
+    <input placeholder="添加总体意见（可选）" style="width:100%">
+    <div class="row"><span class="grow"></span>
+      <button n="5" show-when="无意见" class="accent" goto="已结束">通过审阅</button>
+      <button n="5" show-when="有意见" class="accent" goto="已结束">提交意见</button>
+    </div>
+  </div>
+</sketch>

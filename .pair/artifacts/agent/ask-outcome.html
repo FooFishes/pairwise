@@ -1,0 +1,21 @@
+<sketch>
+  <style>
+    .outs { display: grid; grid-template-columns: repeat(5, 1fr); gap: var(--sk-s2); margin-top: var(--sk-s2); }
+    .outs .box { margin: 0; padding: var(--sk-s2); }
+    .outs .box + .box { margin-top: 0; }
+    .outs hr { border: 0; border-top: 1px dashed var(--sk-line); margin: var(--sk-s2) 0; }
+    @media (max-width: 460px) { .outs { grid-template-columns: 1fr 1fr; } }
+  </style>
+  <div class="box">
+    <div class="row"><span class="tag">Agent</span><span class="grow">发起决策，会话停下等待</span></div>
+    <div class="row"><span class="tag">工作台</span><span class="grow">出现决策卡片</span></div>
+  </div>
+  <div class="outs">
+    <div class="box" n="1"><b>选择方案</b><br><small>可附备注</small><hr><span>按所选方案与备注执行</span></div>
+    <div class="box" n="2"><b>自定义回复</b><hr><span>按回复执行</span></div>
+    <div class="box" n="3"><b>使用默认方案</b><hr><span>按默认方案执行</span></div>
+    <div class="box" n="4"><b>暂不决定</b><hr><span>搁置取舍，做无关的工作</span></div>
+    <div class="box" n="5"><b>取消请求</b><hr><span>告知没有结论</span></div>
+  </div>
+  <small>每格上方是开发者在工作台的操作，下方是 Agent 的做法。</small>
+</sketch>

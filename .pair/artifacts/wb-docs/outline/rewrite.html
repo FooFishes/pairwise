@@ -1,0 +1,10 @@
+<sketch states="阅读 改值 改写">
+  <style>.val { background: var(--sk-fill); border-radius: 4px; padding: 0 3px; cursor: text; }</style>
+  <div class="box">
+    <div class="row" show-when="阅读 改写"><span>•</span><span class="grow">浏览器的登录状态保持 <span n="1" class="val" goto="改值">30</span> 天。</span></div>
+    <div class="row" show-when="改值"><span>•</span><span class="grow">浏览器的登录状态保持 <input value="30" size="3"> 天。</span></div>
+    <div class="row" show-when="阅读 改值"><span>•</span><span class="grow">开发者需要新的地址时，重新执行 <code>pair serve</code>。</span><button n="2">写意见</button><button n="3" goto="改写">改写</button></div>
+    <div class="row" show-when="改写"><span>•</span><textarea class="grow" rows="2">开发者需要新的地址时，重新执行 `pair serve`。</textarea></div>
+  </div>
+  <div class="drive"><button goto="阅读">按回车保存</button></div>
+</sketch>

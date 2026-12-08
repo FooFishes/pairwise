@@ -1,0 +1,18 @@
+<sketch states="无请求 有请求 断线">
+  <div class="box">
+    <div class="row">
+      <button n="1" aria-label="全部项目">▦</button>
+      <button n="2">pairwise · 命令行 ▾</button>
+      <span class="grow"></span>
+      <button n="3">✎ 2</button>
+      <button n="4" show-when="无请求 断线">待回应</button>
+      <button n="4" show-when="有请求" class="accent">待回应 <span class="tag accent">1</span></button>
+    </div>
+    <div n="5" show-when="断线" class="row"><span class="muted grow">连接已断开，正在重连…</span><code>pair serve --open</code><button>复制</button></div>
+  </div>
+  <div class="drive">
+    <button goto="有请求">Agent 发起决策</button>
+    <button goto="断线">常驻进程停止</button>
+    <button goto="无请求">重新连上</button>
+  </div>
+</sketch>

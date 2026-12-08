@@ -1,0 +1,11 @@
+<sketch states="等待中 确认取消 已取消">
+  <div class="box">
+    <div class="row"><span n="1" class="tag">决策</span><b class="grow">审阅视图的意见框是否在失焦时收起</b></div>
+    <div class="row">
+      <small n="2" class="grow">claude-code · a1b2c3 · <span show-when="等待中 确认取消">已等待 3 分钟</span><span show-when="已取消">14:05 结束</span> · r-12</small>
+      <button n="3" show-when="等待中" goto="确认取消">取消请求</button>
+      <button n="3" show-when="确认取消" class="danger" goto="已取消" after="3s:等待中">确认取消</button>
+      <span n="4" show-when="已取消" class="tag">已取消</span>
+    </div>
+  </div>
+</sketch>

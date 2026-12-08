@@ -1,0 +1,21 @@
+<sketch states="未复制 已复制">
+  <div class="row"><b class="grow">pairwise</b><span class="tag">总览</span><span class="tag">改动</span><span class="tag accent">意见 <span show-when="未复制">2</span></span></div>
+  <div class="row"><small class="grow" n="1">未送出</small><button n="5" show-when="未复制" goto="已复制">复制</button></div>
+  <div class="box" show-when="未复制">
+    <div class="row">
+      <div class="grow">
+        <a n="2" class="accent">命令行 · 等待开发者回应 (3)</a>
+        <small>「等待超时或中断等待时，请求保持等待」</small>
+        <div n="3">中断后应提示续等的命令</div>
+      </div>
+      <button n="4">删除</button>
+    </div>
+  </div>
+  <div class="box" show-when="未复制"><a class="accent">工作台：请求 · 决策视图 草图 (2)</a><div>按钮文字太长</div></div>
+  <div class="box muted" show-when="已复制">没有未送出的意见</div>
+  <small>已送达</small>
+  <div class="box" show-when="已复制"><span class="muted">命令行 · 等待开发者回应 (3)</span><div>中断后应提示续等的命令</div></div>
+  <div class="box" show-when="已复制"><span class="muted">工作台：请求 · 决策视图 草图 (2)</span><div>按钮文字太长</div></div>
+  <div class="box"><span class="muted">合并与冲突 · Git 合并</span><div>表格的第三列可以去掉</div></div>
+  <div class="row" show-when="已复制"><span class="tag accent">已复制 2 条意见</span></div>
+</sketch>

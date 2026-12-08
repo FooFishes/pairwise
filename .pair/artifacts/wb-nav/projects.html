@@ -1,0 +1,23 @@
+<sketch states="初始 确认移除 已移除">
+  <h3>项目</h3>
+  <div class="box">
+    <div class="row" show-when="初始 确认移除">
+      <span>▦</span>
+      <div class="grow">
+        <div n="1"><b>pairwise</b></div>
+        <small>…/Projects/Go/pairwise</small><br>
+        <small>分支 main · 文档 8 · 待核对 3</small>
+      </div>
+      <button n="4" show-when="初始" goto="确认移除">移除</button>
+      <button n="5" show-when="确认移除" class="danger" goto="已移除" after="3s:初始">确认移除</button>
+      <span n="2" class="tag accent">1</span><span>›</span>
+    </div>
+    <div class="row">
+      <span class="tag" n="3">!</span>
+      <div class="grow"><b>old-demo</b><br><small>…/tmp/old-demo</small><br><small>目录不存在</small></div>
+      <span>›</span>
+    </div>
+    <div class="row"><button n="6">添加项目…</button></div>
+  </div>
+  <div class="box" n="7"><small>常驻进程</small><div>版本 0.9.0 · 进程号 4127 · 端口 7247 · 已运行 2 小时</div></div>
+</sketch>

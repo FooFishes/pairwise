@@ -1,0 +1,13 @@
+<sketch states="编辑中 冲突 保存失败 已保存">
+  <div class="box" show-when="编辑中 冲突 保存失败">
+    <div n="1"><textarea class="mono" rows="4" style="width:100%">## 初始化 {#init}
+
+`pair init` 在仓库中建立 `.pair/`…</textarea></div>
+    <div n="3" class="box" show-when="冲突"><b class="accent">内容存在冲突</b><div>该区块在编辑期间已被修改。请先复制当前内容，载入最新版本后再合并改动。</div><div class="row"><button>复制当前内容</button><button goto="编辑中">载入最新版本</button></div></div>
+    <div n="4" class="box" show-when="保存失败"><b class="accent">保存失败</b><div><i class="ph w60"></i></div></div>
+    <div class="row"><kbd>⌘S</kbd><span class="grow"></span><button>取消</button><button n="2" class="accent" goto="已保存">保存并确认</button></div>
+  </div>
+  <div class="box" show-when="已保存"><div class="row"><b class="grow">初始化</b><button>编辑</button></div><i class="ph w80"></i><i class="ph w60"></i></div>
+  <div class="row" show-when="已保存"><span class="tag accent">已保存并确认</span></div>
+  <div class="drive"><button goto="冲突">其他会话先改了这个区块</button><button goto="保存失败">保存时出错</button><button goto="编辑中">回到编辑</button></div>
+</sketch>

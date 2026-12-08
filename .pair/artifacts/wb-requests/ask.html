@@ -1,0 +1,23 @@
+<sketch states="未选择 已选择 自定义回复 已结束">
+  <style>[state="自定义回复"] .opt { opacity: 0.4; }</style>
+  <div class="row"><span class="tag">决策</span><b class="grow">意见框是否在失焦时收起</b></div>
+  <div n="7" class="box accent" show-when="已结束"><small>所选方案</small><div>保持展开</div><small>备注：草稿也要保留</small></div>
+  <div n="1"><i class="ph w90"></i><i class="ph w70"></i></div>
+  <div class="box opt" goto="已选择" show-when="未选择 自定义回复 已结束"><div class="row"><b class="grow">保持展开</b><span n="2" class="tag">默认</span></div><i class="ph w60"></i></div>
+  <div class="box accent" show-when="已选择"><div class="row"><b class="grow">◉ 保持展开</b><span class="tag">默认</span></div><i class="ph w60"></i></div>
+  <div class="box opt" goto="已选择" show-when="未选择 已选择 自定义回复 已结束"><b>失焦时收起</b><i class="ph w50"></i></div>
+  <div class="box" n="6"><small>关联区块</small><div class="row"><span class="grow">审阅视图 · wb-requests#review</span><span class="tag">●</span><span>›</span></div></div>
+  <div class="box" show-when="未选择 已选择 自定义回复">
+    <div n="3" show-when="未选择 已选择"><input placeholder="添加备注（可选）" style="width:100%"></div>
+    <input show-when="自定义回复" placeholder="输入自定义回复…" style="width:100%">
+    <div class="row">
+      <button n="5" goto="已结束">使用默认方案</button>
+      <span class="grow"></span>
+      <button n="4" show-when="未选择 已选择" goto="自定义回复">自定义回复</button>
+      <button show-when="自定义回复" class="accent" goto="未选择">自定义回复</button>
+      <button show-when="未选择" disabled>确认选择</button>
+      <button show-when="已选择" class="accent" goto="已结束">选择「保持展开」</button>
+      <button show-when="自定义回复" goto="已结束">发送回复</button>
+    </div>
+  </div>
+</sketch>

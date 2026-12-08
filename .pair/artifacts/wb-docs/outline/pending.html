@@ -1,0 +1,11 @@
+<sketch states="待核对 已接受 已移除">
+  <div class="box">
+    <div class="row"><span>•</span><span class="grow">开发者点击「重置」时，草图从初始状态重新运行。</span></div>
+    <div class="row" show-when="待核对">
+      <span n="1" class="accent">▍</span><span class="grow">草图跟随工作台的明暗外观。</span>
+      <button n="4" goto="已移除">移除</button><button n="2" class="accent" goto="已接受">接受</button>
+    </div>
+    <div class="row" show-when="已接受"><span n="3">•</span><span class="grow">草图跟随工作台的明暗外观。</span></div>
+    <div class="row"><span>•</span><span class="grow"><i class="ph w70"></i></span></div>
+  </div>
+</sketch>

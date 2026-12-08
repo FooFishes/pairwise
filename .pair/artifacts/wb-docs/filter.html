@@ -1,0 +1,15 @@
+<sketch states="全部 待核对 过渡项">
+  <style>[state="全部"] .f1, [state="待核对"] .f2, [state="过渡项"] .f3 { color: var(--sk-accent); box-shadow: 0 0 0 1.5px var(--sk-accent) inset; }</style>
+  <div class="row">
+    <button n="1" class="f1" goto="全部">全部</button>
+    <button n="2" class="f2" goto="待核对">待核对 2</button>
+    <button n="3" class="f3" goto="过渡项">过渡项</button>
+    <span class="grow"></span>
+    <button n="4">全部确认</button>
+  </div>
+  <div class="box" show-when="全部"><i class="ph w90"></i><i class="ph w50"></i></div>
+  <div class="box" show-when="全部"><b>命令总览</b><i class="ph w70"></i></div>
+  <div class="box accent" show-when="全部 待核对"><div class="row"><b class="grow">输出与退出码</b><span class="tag accent">待核对</span></div><i class="ph w80"></i><i class="ph w60"></i></div>
+  <div class="box" show-when="全部 待核对"><div class="row"><b class="grow">读取文档</b><span class="tag">1 条待核对</span></div><div show-when="全部"><i class="ph w70"></i></div><div class="row"><span class="accent">▍</span><i class="ph w60"></i></div></div>
+  <div class="box" show-when="全部 过渡项"><b>初始化</b><div class="box"><small>过渡做法</small><i class="ph w60"></i></div></div>
+</sketch>
