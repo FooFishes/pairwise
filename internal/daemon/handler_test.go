@@ -423,16 +423,19 @@ func TestProjects(t *testing.T) {
 		t.Errorf("有等待中的请求时移除: %v", err)
 	}
 	// 工作树被删除后项目带原因列出, 请求被拒绝, 仍可移除.
+	// Windows 不允许删除被打开的文件, 常驻进程持有工作树锁期间无法删除工作树, 只验证移除.
 	stub.pending = nil
-	if err := os.RemoveAll(root); err != nil {
-		t.Fatal(err)
-	}
-	list, err = restarted.hub.ListProjects(ctx, &pairv1.ListProjectsRequest{})
-	if err != nil || len(list.Projects) != 1 || !strings.Contains(list.Projects[0].Error, "已不存在") {
-		t.Fatalf("工作树删除后的项目列表 = %v, %v", list, err)
-	}
-	if _, err := restarted.hub.ListDocs(ctx, &pairv1.ListDocsRequest{Project: id}); connect.CodeOf(err) != connect.CodeFailedPrecondition {
-		t.Errorf("工作树删除后的请求: %v", err)
+	if runtime.GOOS != "windows" {
+		if err := os.RemoveAll(root); err != nil {
+			t.Fatal(err)
+		}
+		list, err = restarted.hub.ListProjects(ctx, &pairv1.ListProjectsRequest{})
+		if err != nil || len(list.Projects) != 1 || !strings.Contains(list.Projects[0].Error, "已不存在") {
+			t.Fatalf("工作树删除后的项目列表 = %v, %v", list, err)
+		}
+		if _, err := restarted.hub.ListDocs(ctx, &pairv1.ListDocsRequest{Project: id}); connect.CodeOf(err) != connect.CodeFailedPrecondition {
+			t.Errorf("工作树删除后的请求: %v", err)
+		}
 	}
 	if _, err := restarted.hub.RemoveProject(ctx, &pairv1.RemoveProjectRequest{Id: id}); err != nil {
 		t.Fatal(err)

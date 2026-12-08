@@ -11,8 +11,8 @@ cmp stdout want/cancel.md
 
 pair export --out out
 stdout '^已导出 2 篇文档到 out：$'
-stdout '^- out/cancel.md$'
-stdout '^- out/flow.md$'
+stdout '^- out[/\\]cancel\.md$'
+stdout '^- out[/\\]flow\.md$'
 cmp out/cancel.md want/cancel.md
 cmp out/flow.md want/flow.md
 exec git status --porcelain .pair
