@@ -6,13 +6,15 @@ import { kindName, kindNames, splitTarget, type KindName } from "@/lib/rpc"
 
 /**
  * Route 是当前视图, 保存在 location.hash 中: #/ 是项目总览, #/waiting 是全部项目的等待列表,
- * 项目内的视图以 #/p/<project> 开头: 其后为空时进入项目的默认视图,
- * 否则是 /doc/<kind>/<id>[/<sec>] 或 /request/<id>.
+ * 项目内的视图以 #/p/<project> 开头: 其后为空时是项目总览 (文档之间的关系与正在工作的会话),
+ * /changes 是 Agent 的改动, /notes 是意见队列, 其余是 /doc/<kind>/<id>[/<sec>] 或 /request/<id>.
  */
 export type Route = (
   | { view: "home" }
   | { view: "waiting" }
   | { view: "project"; project: string }
+  | { view: "changes"; project: string }
+  | { view: "notes"; project: string }
   | { view: "doc"; project: string; kind: KindName; id: string; sec?: string }
   | { view: "request"; project: string; id: string }
 ) & {
@@ -28,6 +30,7 @@ function parseHash(): Route {
   if (head !== "p" || !project) return { view: "home" }
   if (view === "doc" && Object.hasOwn(kindNames, a) && b) return { view, project, kind: a as KindName, id: b, sec: c || undefined }
   if (view === "request" && a) return { view, project, id: a }
+  if (view === "changes" || view === "notes") return { view, project }
   return { view: "project", project }
 }
 
@@ -42,7 +45,9 @@ export function routeHash(r: Route): string {
           ? ["p", r.project]
           : r.view === "doc"
             ? ["p", r.project, r.view, r.kind, r.id, r.sec]
-            : ["p", r.project, r.view, r.id]
+            : r.view === "request"
+              ? ["p", r.project, r.view, r.id]
+              : ["p", r.project, r.view]
   return "#/" + parts.filter(Boolean).map((s) => encodeURIComponent(s!)).join("/")
 }
 
@@ -101,7 +106,7 @@ export function useNav() {
 
 const none: never[] = []
 
-/** DocContext 是正文所属的文档, 用于把 Mermaid 节点连到同名区块; 决策卡片正文不属于任何文档. */
+/** DocContext 是正文所属的文档, 草图与意见据此定位; 决策卡片正文不属于任何文档. */
 export const DocContext = createContext<Doc | null>(null)
 
 export const useDocCtx = () => useContext(DocContext)

@@ -16,7 +16,9 @@ import type { MessageInitShape } from "@bufbuild/protobuf"
 import {
   DocKind,
   InteractionState,
+  type AddNoteRequestSchema,
   type EditPointRequestSchema,
+  NoteMethod,
   type Interaction,
   type Project,
   type RespondRequestSchema,
@@ -41,6 +43,9 @@ export const keys = {
   // 带上区块哈希, 区块再次改动后重新取确认原文与当前内容.
   diff: (project: string, target: string, hash: string) => ["p", project, "diff", target, hash],
   requests: (project: string) => ["p", project, "requests"],
+  notes: (project: string) => ["p", project, "notes"],
+  changes: (project: string) => ["p", project, "changes"],
+  sessions: (project: string) => ["p", project, "sessions"],
 } as const
 
 export function useDaemon() {
@@ -154,7 +159,7 @@ export function usePending(): Scoped[] {
 }
 
 const docKeys = (p: string): QueryKey[] => [[...keys.project(p), "doc"], keys.docs(p), [...keys.project(p), "diff"], keys.status(p)]
-const requestKeys = (p: string): QueryKey[] => [keys.requests(p), keys.status(p)]
+const requestKeys = (p: string): QueryKey[] => [keys.requests(p), keys.status(p), keys.sessions(p)]
 
 /** useAction 包装写操作: 成功后立即失效相关查询, 不等 SSE 事件. toastErrors 为假时由调用方自行展示错误. */
 function useAction<V, R>(fn: (v: V) => Promise<R>, invalidate: QueryKey[], toastErrors = true) {
@@ -188,6 +193,67 @@ export function useEditPoint() {
   const project = useProject()
   return useAction(
     (v: MessageInitShape<typeof EditPointRequestSchema>) => client.editPoint({ ...v, project }),
+    docKeys(project),
+  )
+}
+
+/** useNotes 取当前项目的意见与整理好的文字. */
+export function useNotes() {
+  const project = useProject()
+  return useQuery({
+    queryKey: keys.notes(project),
+    queryFn: () => client.listNotes({ project }),
+    enabled: !!project,
+  })
+}
+
+export function useAddNote() {
+  const project = useProject()
+  return useAction((v: MessageInitShape<typeof AddNoteRequestSchema>) => client.addNote({ ...v, project }), [keys.notes(project)])
+}
+
+export function useEditNote() {
+  const project = useProject()
+  return useAction((v: { id: string; text: string }) => client.editNote({ ...v, project }), [keys.notes(project)])
+}
+
+export function useDeleteNote() {
+  const project = useProject()
+  return useAction((id: string) => client.deleteNote({ project, id }), [keys.notes(project)])
+}
+
+/** useDeliverNotes 把复制出去的意见标为已送达. */
+export function useDeliverNotes() {
+  const project = useProject()
+  return useAction((ids: string[]) => client.deliverNotes({ project, ids, method: NoteMethod.COPY }), [keys.notes(project)])
+}
+
+/** useChanges 取 Agent 最近的改动, 新的在前. */
+export function useChanges() {
+  const project = useProject()
+  return useQuery({
+    queryKey: keys.changes(project),
+    queryFn: async () => (await client.listChanges({ project })).changes,
+    enabled: !!project,
+  })
+}
+
+/** useSessions 取正在工作的会话; 是否正在工作随时间变化, 每分钟重新取一次. */
+export function useSessions() {
+  const project = useProject()
+  return useQuery({
+    queryKey: keys.sessions(project),
+    queryFn: async () => (await client.listSessions({ project })).sessions,
+    enabled: !!project,
+    refetchInterval: 60_000,
+  })
+}
+
+/** useEditSketch 改写草图中的一段文字. */
+export function useEditSketch() {
+  const project = useProject()
+  return useAction(
+    (v: { target: string; index: number; oldText: string; text: string }) => client.editSketch({ ...v, project }),
     docKeys(project),
   )
 }
@@ -240,6 +306,8 @@ function invalidateFor(qc: QueryClient, type: string, project: string, ids: stri
     case "doc_changed":
       void qc.invalidateQueries({ queryKey: keys.docs(project) })
       void qc.invalidateQueries({ queryKey: keys.status(project) })
+      void qc.invalidateQueries({ queryKey: keys.changes(project) })
+      void qc.invalidateQueries({ queryKey: keys.sessions(project) })
       void qc.invalidateQueries({
         queryKey: keys.project(project),
         predicate: ({ queryKey: [, , k, a, b] }) =>
@@ -249,6 +317,10 @@ function invalidateFor(qc: QueryClient, type: string, project: string, ids: stri
     case "request_changed":
       void qc.invalidateQueries({ queryKey: keys.requests(project) })
       void qc.invalidateQueries({ queryKey: keys.status(project) })
+      void qc.invalidateQueries({ queryKey: keys.sessions(project) })
+      return
+    case "note_changed":
+      void qc.invalidateQueries({ queryKey: keys.notes(project) })
       return
     case "branch_changed":
       void qc.invalidateQueries({ queryKey: keys.project(project) })

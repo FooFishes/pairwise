@@ -7,21 +7,10 @@ import { Button } from "@/components/ui/button"
 import { Skeleton } from "@/components/ui/skeleton"
 import { useDark } from "@/lib/theme"
 
-// 流程图与状态图节点的 DOM id 形如 [<前缀>-]flowchart-<节点 ID>-<序号>.
-const nodeDomId = /(?:^|-)(?:flowchart|state)-(.+)-\d+$/
-
-/** nodeTarget 返回点击位置所在节点中与 ids 同名的那个 ID. */
-function nodeTarget(el: Element, ids: string[]): string | undefined {
-  const g = el.closest("g.node, g.cluster")
-  if (!g) return
-  const names = [g.getAttribute("data-id"), g.id.match(nodeDomId)?.[1]]
-  return ids.find((id) => names.includes(id))
-}
-
 let renderSeq = 0
 
-// Mermaid 的 base 主题按系统配色覆盖: 节点为无描边的浅灰填充块, 连线用浅灰细线, 标签底色同卡片;
-// 关掉 neo 外观默认的渐变描边与投影. 形状的圆角、线宽与箭头大小在 index.css 中统一.
+// Mermaid 的 base 主题按系统配色覆盖: 角色为无描边的浅灰填充块, 消息线用浅灰细线;
+// 关掉 neo 外观默认的渐变描边与投影. 角色的圆角与线宽在 index.css 中统一.
 const lightVars = {
   background: "#ffffff",
   primaryColor: "#f2f2f7",
@@ -31,9 +20,6 @@ const lightVars = {
   tertiaryColor: "#f7f7f9",
   lineColor: "#aeaeb2",
   textColor: "#1d1d1f",
-  clusterBkg: "#f9f9fb",
-  clusterBorder: "#e5e5ea",
-  edgeLabelBackground: "#ffffff",
   noteBkgColor: "#fff4e0",
   noteBorderColor: "#fff4e0",
   noteTextColor: "#1d1d1f",
@@ -58,9 +44,6 @@ const darkVars = {
   tertiaryColor: "#242426",
   lineColor: "#636366",
   textColor: "#f5f5f7",
-  clusterBkg: "#232325",
-  clusterBorder: "#38383a",
-  edgeLabelBackground: "#1c1c1e",
   noteBkgColor: "#3a2f17",
   noteBorderColor: "#3a2f17",
   noteTextColor: "#f5f5f7",
@@ -76,11 +59,8 @@ const darkVars = {
   dropShadow: "none",
 }
 
-// Mermaid 12 默认的 ELK 布局只出直角折线, 改用 dagre 配平滑曲线; 节点内边距与间距收紧, 窄屏下更紧凑.
+// 时序图的边距与间距收紧, 窄屏下更紧凑.
 const layout = {
-  layout: "dagre",
-  flowchart: { curve: "basis", padding: 12, nodeSpacing: 28, rankSpacing: 36, diagramPadding: 4 },
-  state: { padding: 6 },
   sequence: {
     diagramMarginX: 4,
     diagramMarginY: 4,
@@ -100,13 +80,6 @@ const FADE = "32px"
 // 与画布的水平内边距 px-4 一致, 平移与渐隐按它计算.
 const INSET = 16
 
-// 流程图的判断节点 id{文字} 按对角线容纳文字, 菱形比同级节点大一圈; 渲染时改为同样表示判断的六边形 id{{文字}}.
-const decision = /(?<=[A-Za-z0-9_-])\{(?!\{)([^{}\n]+)\}(?!\})/g
-
-function compactDecisions(code: string) {
-  return /^\s*(?:flowchart|graph)\b/m.test(code) ? code.replace(decision, "{{$1}}") : code
-}
-
 /** fadeMask 在还有内容未显示的一侧渐隐, 提示可以平移. */
 function fadeMask(left: boolean, right: boolean) {
   if (!left && !right) return undefined
@@ -115,21 +88,11 @@ function fadeMask(left: boolean, right: boolean) {
   return `linear-gradient(to right, ${from}, ${to})`
 }
 
-/** Mermaid 把图表按容器宽度等比渲染为可缩放平移的画布: 拖动或横向滑动平移, ⌘ 或双指捏合缩放, 点击与 links 同名的节点回调 onLink. */
-export function Mermaid({
-  code,
-  links,
-  onLink,
-}: {
-  code: string
-  links: string[]
-  onLink: (id: string) => void
-}) {
+/** Mermaid 把时序图按容器宽度等比渲染为可缩放平移的画布: 拖动或横向滑动平移, ⌘ 或双指捏合缩放. */
+export function Mermaid({ code }: { code: string }) {
   const canvas = useRef<HTMLDivElement>(null)
   const stage = useRef<HTMLDivElement>(null)
   const pz = useRef<PanZoom | null>(null)
-  const linkOf = useEffectEvent((el: Element) => nodeTarget(el, links))
-  const follow = useEffectEvent((id: string) => onLink(id))
   const dark = useDark()
   const [ready, setReady] = useState(false)
   const [error, setError] = useState("")
@@ -184,7 +147,7 @@ export function Mermaid({
       })
       let svg: string
       try {
-        ;({ svg } = await mermaid.render(id, compactDecisions(code)))
+        ;({ svg } = await mermaid.render(id, code))
       } catch (err) {
         if (alive) setError(err instanceof Error ? err.message : String(err))
         return
@@ -201,9 +164,6 @@ export function Mermaid({
       // 按下限只比画布宽出不到两个内边距时继续缩小以完整放下, 免得只露出一小截而左右不对称.
       const min = width * MIN_SCALE
       svgEl.style.minWidth = `max(min(100%, ${min}px), ${min - 2 * INSET}px)`
-      for (const g of svgEl.querySelectorAll("g.node, g.cluster")) {
-        if (linkOf(g)) g.classList.add("pw-link")
-      }
       setError("")
       setReady(true)
       // 每次渲染重建实例, 新实例以原始变换开始, 换主题后同样回到适应画布.
@@ -214,10 +174,6 @@ export function Mermaid({
         beforeMouseDown: (e) => (e.target as Element).closest("button") !== null,
         // 普通滚轮留给页面滚动, 只有 ⌘ 滚轮或触控板捏合 (ctrlKey) 才缩放.
         beforeWheel: (e) => !(e.ctrlKey || e.metaKey),
-        onClick: (e) => {
-          const target = linkOf(e.target as Element)
-          if (target) follow(target)
-        },
       })
       pz.current.on("transform", measure)
       measure()

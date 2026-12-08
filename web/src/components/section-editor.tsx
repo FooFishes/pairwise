@@ -17,7 +17,7 @@ import { useDark } from "@/lib/theme"
 
 /** source 是区块的可编辑原文: 带锚点的标题行加正文, 去掉末尾空行. */
 function source(s: Section): string {
-  return `## ${s.title} <!-- #${s.id} -->\n${s.markdown.trimEnd()}`
+  return `## ${s.title} {#${s.id}}\n${s.markdown.trimEnd()}`
 }
 
 // 克制的语法高亮: 标题与强调只加粗, 注释与引用用次要文字色, 链接用强调色, 不加下划线与彩色.

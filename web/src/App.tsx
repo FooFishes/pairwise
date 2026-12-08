@@ -4,15 +4,16 @@ import { toast } from "sonner"
 
 import { AppBar } from "@/components/app-bar"
 import { DocView, type Filter } from "@/components/doc-view"
+import { ChangesView } from "@/components/changes-view"
+import { NotesView } from "@/components/notes-view"
+import { OverviewView } from "@/components/overview-view"
 import { ProjectsView } from "@/components/projects-view"
 import { RequestView } from "@/components/request-view"
 import { Button } from "@/components/ui/button"
-import { Skeleton } from "@/components/ui/skeleton"
 import { WaitingView } from "@/components/waiting-view"
-import { DocKind, InteractionState } from "@/gen/pair/v1/pair_pb"
 import { NavContext, routeKey, useHashRoute, useNav, type Nav, type Route } from "@/lib/nav"
-import { ProjectContext, scopedKey, useAllRequests, useDocs, useEvents, usePending, useProject, useProjects, useRequests } from "@/lib/queries"
-import { errorText, kindLabels, kindName } from "@/lib/rpc"
+import { ProjectContext, scopedKey, useAllRequests, useEvents, usePending, useProjects } from "@/lib/queries"
+import { kindLabels } from "@/lib/rpc"
 
 export default function App() {
   const connected = useEvents()
@@ -126,38 +127,14 @@ function ProjectView({
   }
   switch (route.view) {
     case "project":
-      return <ProjectEntry />
+      return <OverviewView />
+    case "changes":
+      return <ChangesView />
     case "doc":
       return <DocView route={route} filter={filter} setFilter={setFilter} />
     case "request":
       return <RequestView id={route.id} />
+    case "notes":
+      return <NotesView />
   }
-}
-
-/** ProjectEntry 是进入项目时的默认视图: 项目只有一条等待中的请求时直接打开它, 否则打开第一篇文档; 没有文档而有多条请求时进入等待列表. */
-function ProjectEntry() {
-  const { go } = useNav()
-  const project = useProject()
-  const docs = useDocs()
-  const requests = useRequests()
-
-  useEffect(() => {
-    if (!docs.data || !requests.data) return
-    const pending = requests.data.filter((r) => r.state === InteractionState.PENDING)
-    if (pending.length === 1) return go({ view: "request", project, id: pending[0].id }, true)
-    const first = [DocKind.MODULE, DocKind.FLOW].map((k) => docs.data.find((d) => d.kind === k)).find(Boolean)
-    if (first) return go({ view: "doc", project, kind: kindName(first.kind), id: first.id }, true)
-    if (pending.length > 1) go({ view: "waiting" }, true)
-  }, [docs.data, requests.data, project, go])
-
-  const error = docs.error ?? requests.error
-  if (error) return <p className="py-24 text-center text-[15px] text-muted-foreground">{errorText(error).split("\n")[0]}</p>
-  if (docs.data?.length === 0) return <p className="py-24 text-center text-[15px] text-muted-foreground">暂无文档</p>
-  return (
-    <div className="flex flex-col gap-3 pt-1">
-      <Skeleton className="h-8 w-52" />
-      <Skeleton className="h-4 w-64" />
-      <Skeleton className="mt-6 h-44 rounded-2xl" />
-    </div>
-  )
 }

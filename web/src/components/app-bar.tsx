@@ -10,6 +10,7 @@ import {
   FolderIcon,
   InboxIcon,
   LayoutGridIcon,
+  MessageSquareIcon,
   SearchIcon,
   WorkflowIcon,
 } from "lucide-react"
@@ -17,9 +18,9 @@ import { cn } from "cn"
 
 import { PathText } from "@/components/kit"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
-import { DocKind, type DocSummary } from "@/gen/pair/v1/pair_pb"
+import { DocKind, NoteState, type DocSummary } from "@/gen/pair/v1/pair_pb"
 import { useNav } from "@/lib/nav"
-import { usePending, useProject, useProjects, useStatus } from "@/lib/queries"
+import { useNotes, usePending, useProject, useProjects, useStatus } from "@/lib/queries"
 import { kindName } from "@/lib/rpc"
 import { dialogContent, dialogHeading, dialogItem, dialogOverlay } from "@/lib/ui"
 
@@ -30,7 +31,7 @@ const groups = [
 
 const needsReview = (d: DocSummary) => d.pendingCount + d.pointCount > 0
 
-/** AppBar 是半透明材质的顶栏: 左侧项目总览入口与切换器, 右侧等待列表入口. */
+/** AppBar 是半透明材质的顶栏: 左侧项目总览入口与切换器, 右侧意见队列 (有未送出的意见时) 与等待列表入口. */
 export function AppBar({ connected }: { connected: boolean }) {
   const { route, go } = useNav()
   const pending = usePending()
@@ -58,12 +59,13 @@ export function AppBar({ connected }: { connected: boolean }) {
           <TooltipContent>全部项目</TooltipContent>
         </Tooltip>
         <Switcher />
+        <NotesButton />
         <button
           type="button"
           aria-pressed={waiting}
           onClick={() => go({ view: "waiting" })}
           className={cn(
-            "ml-auto inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full pr-3 pl-[10.5px] text-[14px] font-medium transition-colors duration-200 outline-none focus-visible:ring-[3px] focus-visible:ring-ring/40",
+            "inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full pr-3 pl-[10.5px] text-[14px] font-medium transition-colors duration-200 outline-none focus-visible:ring-[3px] focus-visible:ring-ring/40",
             pending.length > 0
               ? "bg-primary/12 pr-1.5 text-primary hover:bg-primary/18"
               : cn("bg-fill hover:bg-muted", waiting ? "text-foreground" : "text-muted-foreground hover:text-foreground"),
@@ -89,6 +91,33 @@ export function AppBar({ connected }: { connected: boolean }) {
       </div>
       <AnimatePresence initial={false}>{!connected && <Disconnected />}</AnimatePresence>
     </header>
+  )
+}
+
+/** NotesButton 在当前项目有未送出的意见时出现, 打开意见队列. */
+function NotesButton() {
+  const { route, go } = useNav()
+  const project = useProject()
+  const queued = useNotes().data?.notes.filter((n) => n.state === NoteState.QUEUED).length ?? 0
+  return (
+    <div className="ml-auto flex items-center">
+      <AnimatePresence initial={false}>
+        {project && queued > 0 && route.view !== "notes" && (
+          <motion.button
+            type="button"
+            initial={{ opacity: 0, scale: 0.9 }}
+            animate={{ opacity: 1, scale: 1 }}
+            exit={{ opacity: 0, scale: 0.9 }}
+            aria-label={`${queued} 条未送出的意见`}
+            onClick={() => go({ view: "notes", project })}
+            className="mr-1.5 inline-flex h-8 items-center gap-1.5 rounded-full bg-fill pr-3 pl-[10.5px] text-[14px] font-medium text-muted-foreground transition-colors outline-none hover:bg-muted hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring/40"
+          >
+            <MessageSquareIcon className="size-[17px]" />
+            <span className="tabular-nums">{queued}</span>
+          </motion.button>
+        )}
+      </AnimatePresence>
+    </div>
   )
 }
 

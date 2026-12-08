@@ -6,17 +6,16 @@ import { CheckIcon, HourglassIcon } from "lucide-react"
 import { cn } from "cn"
 
 import { Mermaid } from "@/components/mermaid"
+import { SketchFrame } from "@/components/sketch-frame"
 import { Capsule, Segmented } from "@/components/kit"
-import { BlockKind, type Block, type BlockItem, type LayoutNode } from "@/gen/pair/v1/pair_pb"
-import { ChoiceContext, CodeEditContext, type Choice } from "@/lib/choice"
-import { kindName } from "@/lib/rpc"
-import { routeHash, useDocCtx, useNav } from "@/lib/nav"
-import { useProject } from "@/lib/queries"
+import { BlockKind, type Block, type BlockItem } from "@/gen/pair/v1/pair_pb"
+import { ChoiceContext, ValueEditContext, type Choice } from "@/lib/choice"
+import { routeHash, useNav } from "@/lib/nav"
 import { fade } from "@/lib/ui"
 
 type MdNode = { type: string; value?: string; url?: string; children?: MdNode[] }
 
-// 与 internal/doc 的 refRe 一致: @doc、@doc#sec 与 @doc#container/item; 前一个字符是字母数字时不算引用 (如邮箱).
+// 与 internal/doc 的 refRe 一致: @doc、@doc#sec 与 @doc#sec/sub; 前一个字符是字母数字时不算引用 (如邮箱).
 const refRe = /(?<![A-Za-z0-9])@[A-Za-z0-9_-]+(?:#[A-Za-z0-9_-]+(?:\/[A-Za-z0-9_-]+)?)?/g
 
 /** splitRefs 把文本节点中的引用切成以引用原文为地址的链接节点. */
@@ -74,26 +73,61 @@ function MdLink({ node, href = "", children, ...props }: ComponentProps<"a"> & E
   )
 }
 
-/** remarkCodeIndex 按出现顺序给行内代码编号, 与 internal/doc 中条目的行内代码序号一致. */
-function remarkCodeIndex() {
-  return (tree: MdNode) => {
+// 与 internal/doc 的 valueRe 一致: 花括号内不含花括号与换行; 空的、以 # 开头或含 = 的是属性, 不是可改的值.
+const valueRe = /\{([^{}\n]*)\}/g
+
+type MdText = MdNode & { position?: { start: { offset?: number }; end: { offset?: number } } }
+type MdValue = MdNode & { data: { hName: string; hProperties: Record<string, unknown> } }
+
+/** remarkValues 按出现顺序给可改的值 {…} 编号, 与 internal/doc 中条目的值序号一致; 标题行末尾的属性去掉不显示. */
+function remarkValues() {
+  return (tree: MdNode, file: { value: unknown }) => {
+    const src = String(file.value)
     let n = 0
-    const walk = (node: MdNode & { data?: { hProperties?: Record<string, unknown> } }) => {
-      if (node.type === "inlineCode") node.data = { hProperties: { "data-ci": n++ } }
-      node.children?.forEach(walk)
+    const split = (node: MdText): MdNode[] => {
+      const text = node.value!
+      // 文本节点中含 \{ 转义时, 原文比节点文字长; 转义的花括号不算值.
+      const raw = src.slice(node.position?.start.offset ?? 0, node.position?.end.offset ?? 0)
+      const out: MdNode[] = []
+      let last = 0
+      for (const m of text.matchAll(valueRe)) {
+        const inner = m[1].trim()
+        if (inner === "" || inner.startsWith("#") || inner.includes("=") || raw.includes("\\" + m[0])) continue
+        if (m.index > last) out.push({ type: "text", value: text.slice(last, m.index) })
+        const v: MdValue = { type: "value", children: [{ type: "text", value: m[1] }], data: { hName: "var", hProperties: { "data-vi": n++ } } }
+        out.push(v)
+        last = m.index + m[0].length
+      }
+      if (last === 0) return [node]
+      if (last < text.length) out.push({ type: "text", value: text.slice(last) })
+      return out
+    }
+    const walk = (node: MdNode) => {
+      if (!node.children) return
+      if (node.type === "heading") {
+        // 标题行末尾的 {#id} 是锚点, 不是正文.
+        const tail = node.children.at(-1)
+        if (tail?.type === "text") tail.value = tail.value!.replace(/\s*\{[^{}\n]*\}\s*$/, "")
+        return
+      }
+      node.children = node.children.flatMap((c) => {
+        if (c.type === "text") return split(c)
+        walk(c)
+        return [c]
+      })
     }
     walk(tree)
   }
 }
 
-/** MdCode 渲染行内代码: 可改值时点击即编辑, 回车或失焦提交, Esc 放弃. */
-function MdCode({ node, children, ...props }: ComponentProps<"code"> & ExtraProps & { "data-ci"?: number }) {
-  const edit = useContext(CodeEditContext)
-  const index = props["data-ci"]
-  if (!edit || index === undefined) return <code {...props}>{children}</code>
+/** MdValue 渲染可改的值: 可改值时点击即编辑, 回车或失焦提交, Esc 放弃. */
+function MdValue({ node, children, ...props }: ComponentProps<"var"> & ExtraProps & { "data-vi"?: number }) {
+  const edit = useContext(ValueEditContext)
+  const index = props["data-vi"]
   const value = String(children)
+  if (!edit || index === undefined) return <var>{value}</var>
   return (
-    <code
+    <var
       contentEditable="plaintext-only"
       suppressContentEditableWarning
       spellCheck={false}
@@ -115,14 +149,14 @@ function MdCode({ node, children, ...props }: ComponentProps<"code"> & ExtraProp
       }}
     >
       {value}
-    </code>
+    </var>
   )
 }
 
-const remarkPlugins = [remarkGfm, remarkRefs, remarkCodeIndex]
-const components: Components = { a: MdLink, code: MdCode }
+const remarkPlugins = [remarkGfm, remarkRefs, remarkValues]
+const components: Components = { a: MdLink, var: MdValue }
 
-/** Markdown 渲染普通正文; 跳过 HTML, 让 pw: 注释与锚点不显示. */
+/** Markdown 渲染普通正文; 跳过 HTML, 标题的锚点不显示. */
 export function Markdown({ text, className }: { text: string; className?: string }) {
   return (
     <div className={cn("md", className)}>
@@ -146,53 +180,19 @@ export function Blocks({ blocks, className }: { blocks: Block[]; className?: str
 export function BlockView({ block }: { block: Block }) {
   switch (block.kind) {
     case BlockKind.MERMAID:
-      return <DocMermaid code={block.code} />
-    case BlockKind.LAYOUT:
-      return <Layout nodes={block.layout} />
+      // 工作台只渲染时序图, 其他 Mermaid 图按代码块显示.
+      return block.code.trimStart().startsWith("sequenceDiagram") ? <Mermaid code={block.code} /> : <Markdown text={block.markdown} />
     case BlockKind.COMPARE:
       return <Compare block={block} />
     case BlockKind.SCENARIOS:
       return <Scenarios block={block} />
     case BlockKind.WORKAROUND:
       return <Workaround block={block} />
+    case BlockKind.SKETCH:
+      return <SketchFrame block={block} />
     default:
       return <Markdown text={block.markdown} />
   }
-}
-
-/** DocMermaid 把与所属文档区块同名的节点连到该区块. */
-function DocMermaid({ code }: { code: string }) {
-  const doc = useDocCtx()
-  const project = useProject()
-  const { go } = useNav()
-  return (
-    <Mermaid
-      code={code}
-      links={doc?.sections.map((s) => s.id) ?? []}
-      onLink={(sec) => doc && go({ view: "doc", project, kind: kindName(doc.kind), id: doc.id, sec })}
-    />
-  )
-}
-
-/** Layout 把 pw-layout 缩进树画成线框: 容器为描边圆角框, 叶子为填充色块, 子节点嵌在父节点内, 间距处处一致. */
-function Layout({ nodes }: { nodes: LayoutNode[] }) {
-  return (
-    <div className="flex flex-col gap-1.5 text-[12.5px]">
-      {nodes.map((n, i) =>
-        n.children.length === 0 ? (
-          <div key={i} className="rounded-md bg-fill px-2.5 py-1.5 text-muted-foreground">
-            {n.label}
-          </div>
-        ) : (
-          // 容器标签与叶子文字共用内边距, 标签即没有底色的叶子.
-          <div key={i} className="flex flex-col gap-1.5 rounded-lg p-1.5 ring-1 ring-border ring-inset">
-            <div className="-mb-1.5 px-2.5 py-1.5 font-medium">{n.label}</div>
-            <Layout nodes={n.children} />
-          </div>
-        ),
-      )}
-    </div>
-  )
 }
 
 /** Compare 展示方案对比: 窄屏纵向堆叠, 宽屏并排. 决策卡片中的方案对比可直接点选. */
@@ -290,20 +290,14 @@ function Scenarios({ block }: { block: Block }) {
   )
 }
 
-// 引用块开头的「**过渡做法（解除条件：…）**：」已由卡片标题展示.
-const workaroundLead = /\*\*过渡做法[（(]解除条件[：:][^*]*[）)]\*\*[：:]?\s*/
-
 function Workaround({ block }: { block: Block }) {
   return (
     <div className="flex flex-col gap-1.5 rounded-xl bg-fill px-3.5 py-3">
       <div className="flex h-5 items-center gap-1.5 text-[13px]">
         <HourglassIcon className="-ml-[3px] size-3.5 shrink-0 text-muted-foreground" strokeWidth={2.2} />
-        <span className="font-semibold">过渡做法</span>
+        <span className="font-semibold">{block.title || "过渡做法"}</span>
       </div>
-      <Markdown
-        text={block.markdown.replace(workaroundLead, "")}
-        className="[&_blockquote]:border-0 [&_blockquote]:p-0 [&_blockquote]:text-foreground"
-      />
+      <Markdown text={block.body} />
       <dl className="flex items-baseline gap-2 text-[13px]">
         <dt className="shrink-0 text-muted-foreground">解除条件</dt>
         <dd>{block.condition}</dd>

@@ -4,6 +4,7 @@ import { diffWords } from "diff"
 import { CheckIcon, GitCompareArrowsIcon, PencilIcon } from "lucide-react"
 import { cn } from "cn"
 
+import { NoteButton } from "@/components/note"
 import { Outline } from "@/components/outline"
 import { Capsule } from "@/components/kit"
 import { Button } from "@/components/ui/button"
@@ -83,6 +84,7 @@ export function SectionView({
                 <TooltipContent>{showDiff ? "返回正文" : "对比确认原文"}</TooltipContent>
               </Tooltip>
             )}
+            <NoteButton at={{ target }} className="size-8 [&_svg]:size-[17px]" />
             <Tooltip>
               <TooltipTrigger asChild>
                 <Button variant="ghost" size="icon" aria-label="编辑" onClick={() => setEditing(true)}>

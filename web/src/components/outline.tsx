@@ -1,13 +1,17 @@
-import { useState, type MouseEvent } from "react"
-import { ChevronRightIcon } from "lucide-react"
+import { createContext, useContext, useMemo, useState, type DragEvent, type MouseEvent, type ReactNode } from "react"
+import { ChevronRightIcon, GripVerticalIcon, PencilIcon } from "lucide-react"
 import { cn } from "cn"
 
 import { BlockView, Markdown } from "@/components/blocks"
+import { NoteButton } from "@/components/note"
 import { Button } from "@/components/ui/button"
-import { BlockKind, PointOp, type Point } from "@/gen/pair/v1/pair_pb"
-import { CodeEditContext } from "@/lib/choice"
+import { Textarea } from "@/components/ui/textarea"
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
+import { BlockKind, PointOp, PointPart, type Point } from "@/gen/pair/v1/pair_pb"
+import { ValueEditContext } from "@/lib/choice"
 import { useEditPoint } from "@/lib/queries"
 import { hasPending } from "@/lib/ui"
+import { LinkContext, useLink, type Link } from "@/lib/sketch"
 
 type Shared = {
   // target 为空时只读: 不提供接受、移除与改值.
@@ -16,21 +20,131 @@ type Shared = {
   pendingOnly?: boolean
 }
 
-/** Outline 把区块正文画成大纲: 要点在上, 细则收在其下; 待核对条目可逐条接受或移除, 行内代码可就地改值. */
-export function Outline({ points, className, ...shared }: Shared & { points: Point[]; className?: string }) {
-  const visible = shared.pendingOnly ? points.filter(hasPending) : points
-  return (
-    <div className={cn("flex flex-col", className)}>
-      {visible.map((p, i) => (
-        // 按位置而非哈希取 key: 条目内容变化后保留展开状态. 相邻列表项的间距与列表行距一致, 其余按段落间距.
-        <Node key={i} point={p} className={i > 0 ? (p.marker && visible[i - 1].marker ? "mt-3" : "mt-4") : undefined} {...shared} />
-      ))}
-    </div>
-  )
+/** rowTable 给单独的表格行补上分隔线, 使其按表格渲染. */
+function rowTable(row: string): string {
+  const cells = row.trim().replace(/^\|/, "").replace(/(?<!\\)\|$/, "").split(/(?<!\\)\|/).length
+  return `${row.trimEnd()}\n|${" --- |".repeat(cells)}`
 }
 
-function Node({ point: p, className, target, pendingOnly }: Shared & { point: Point; className?: string }) {
+// 规则与表格行开头的编号 (3): 去掉后画成圆形数字. 表格行的编号在第一个单元格开头.
+const numRe = /^(\|\s*)?\(\d+\)[ \t]*/
+
+/** UnitLink 为含草图的单元提供编号联动: 规则与草图元素互相高亮. */
+function UnitLink({ children }: { children: ReactNode }) {
+  const [hl, setHl] = useState<Pick<Link, "n" | "from">>({ n: null, from: "rule" })
+  const value = useMemo<Link>(() => ({ ...hl, set: (n, from) => setHl({ n, from }) }), [hl])
+  return <LinkContext value={value}>{children}</LinkContext>
+}
+
+// 可以移动的条目: 列表项或表格行, 只在同一层相邻的同类条目之间移动; 与 internal/doc 的 Movable 一致.
+const moveKind = (p: Point) => (p.row ? 1 : p.marker ? 2 : 0)
+
+function movable(ps: Point[], i: number): [number, number] {
+  const k = moveKind(ps[i])
+  if (k === 0) return [i, i]
+  let from = i
+  let to = i
+  while (from > 0 && moveKind(ps[from - 1]) === k) from--
+  while (to < ps.length - 1 && moveKind(ps[to + 1]) === k) to++
+  return [from, to]
+}
+
+/** Drag 是一层条目内的拖动状态: 被拖动的条目, 以及将要放下的位置 (插在 over 条目之前或之后). */
+type Drag = {
+  from: number | null
+  over: { index: number; after: boolean } | null
+  start: (i: number) => void
+  hover: (i: number, after: boolean) => void
+  drop: () => void
+  end: () => void
+  allowed: (i: number) => boolean
+}
+
+const DragContext = createContext<Drag | null>(null)
+
+/** useDrag 管理一层条目的拖动排序, 放下时以移动后的下标调用 move. */
+function useDrag(points: Point[], move: ((p: Point, to: number) => void) | null): Drag | null {
+  const [from, setFrom] = useState<number | null>(null)
+  const [over, setOver] = useState<Drag["over"]>(null)
+  if (!move) return null
+  const range = from === null ? null : movable(points, from)
+  return {
+    from,
+    over,
+    start: (i) => setFrom(i),
+    hover: (i, after) => setOver((o) => (o?.index === i && o.after === after ? o : { index: i, after })),
+    allowed: (i) => range !== null && i >= range[0] && i <= range[1],
+    drop: () => {
+      if (from !== null && over) {
+        const slot = over.after ? over.index + 1 : over.index
+        const to = slot > from ? slot - 1 : slot
+        if (to !== from) move(points[from], to)
+      }
+      setFrom(null)
+      setOver(null)
+    },
+    end: () => {
+      setFrom(null)
+      setOver(null)
+    },
+  }
+}
+
+/** Outline 把区块正文画成大纲: 要点在上, 细则收在其下; 待核对条目可逐条接受或移除, 可改的值可就地改写. */
+export function Outline({ points, className, ...shared }: Shared & { points: Point[]; className?: string }) {
   const edit = useEditPoint()
+  const { target } = shared
+  // 只显示待核对条目时, 看到的不是完整的一层, 不提供拖动排序.
+  const drag = useDrag(
+    points,
+    target && !shared.pendingOnly ? (p, to) => edit.mutate({ target, point: p.hash, op: PointOp.MOVE, to }) : null,
+  )
+  const visible = shared.pendingOnly ? points.filter(hasPending) : points
+  const list = (
+    <DragContext value={drag}>
+      <div className={cn("flex flex-col", className)}>
+        {visible.map((p, i) => (
+          // 按位置而非哈希取 key: 条目内容变化后保留展开状态. 相邻列表项的间距与列表行距一致, 其余按段落间距.
+          <Node
+            key={i}
+            point={p}
+            index={points.indexOf(p)}
+            movable={drag !== null && movable(points, points.indexOf(p)).join() !== `${points.indexOf(p)},${points.indexOf(p)}`}
+            className={i > 0 ? (p.marker && visible[i - 1].marker ? "mt-3" : "mt-4") : undefined}
+            {...shared}
+          />
+        ))}
+      </div>
+    </DragContext>
+  )
+  // 草图引用与同一单元的规则是同一层的条目; 小节的单元在小节标题的下级中.
+  return points.some((p) => p.block?.kind === BlockKind.SKETCH) ? <UnitLink>{list}</UnitLink> : list
+}
+
+function Node({
+  point: p,
+  index,
+  movable: canMove,
+  className,
+  target,
+  pendingOnly,
+}: Shared & { point: Point; index: number; movable: boolean; className?: string }) {
+  const edit = useEditPoint()
+  const link = useLink()
+  const drag = useContext(DragContext)
+  const [editing, setEditing] = useState(false)
+  // 小节标题带锚点, 改文字可能改掉锚点; 只有文字条目可以原位改写.
+  const textual = p.block?.kind === BlockKind.MARKDOWN && p.part !== PointPart.HEADING
+  const over = drag?.over?.index === index && drag.from !== null && drag.from !== index ? drag.over : null
+  const onDragOver = (e: DragEvent) => {
+    if (!drag || drag.from === null || !drag.allowed(index)) return
+    e.preventDefault()
+    e.stopPropagation()
+    const r = e.currentTarget.getBoundingClientRect()
+    drag.hover(index, e.clientY > r.top + r.height / 2)
+  }
+  const num = p.num > 0 ? String(p.num) : ""
+  const lit = num !== "" && link?.n === num
   const has = p.children.length > 0
   const flagged = hasPending(p)
   // 标题、加粗或冒号引出的分组默认展开, 列表项的细则默认收起; 其下出现待核对条目时展开.
@@ -43,18 +157,58 @@ function Node({ point: p, className, target, pendingOnly }: Shared & { point: Po
   const act = (op: PointOp) => target && edit.mutate({ target, point: p.hash, op })
   const toggle = (e: MouseEvent) => {
     // 链接、按钮、可改的值、图表平移与选中文字都不算折叠操作.
-    if ((e.target as Element).closest("a, button, code, [role=radio], .mermaid-canvas") || !getSelection()?.isCollapsed) return
+    if ((e.target as Element).closest("a, button, var, [role=radio], .mermaid-canvas") || !getSelection()?.isCollapsed) return
     setOpen((v) => !v)
   }
   return (
     <div
       className={cn(
-        "relative",
+        "group/node relative",
         p.pending && "before:absolute before:inset-y-0 before:-left-2.5 before:w-0.5 before:rounded-full before:bg-pending",
+        drag?.from === index && "opacity-40",
         className,
       )}
+      onDragOver={onDragOver}
+      onDrop={(e) => {
+        if (!drag || drag.from === null) return
+        e.preventDefault()
+        e.stopPropagation()
+        drag.drop()
+      }}
     >
-      <div className="group/head relative flex items-baseline gap-1.5" onClick={has ? toggle : undefined}>
+      {over && (
+        // 放下位置的指示线.
+        <span className={cn("pointer-events-none absolute inset-x-0 z-10 h-0.5 rounded-full bg-primary", over.after ? "-bottom-[7px]" : "-top-[7px]")} />
+      )}
+      {canMove && (
+        <span
+          draggable
+          aria-label="拖动以调整顺序"
+          className="absolute top-0.5 -left-[22px] flex h-5 w-4 cursor-grab items-center justify-center text-tertiary opacity-0 transition-opacity group-hover/node:opacity-100 hover:text-muted-foreground active:cursor-grabbing [@media(hover:none)]:hidden"
+          onDragStart={(e) => {
+            e.stopPropagation()
+            e.dataTransfer.effectAllowed = "move"
+            // Firefox 只在带数据时才开始拖动.
+            e.dataTransfer.setData("text/plain", p.hash)
+            // 拖动时的影像取整行.
+            const row = e.currentTarget.parentElement
+            if (row) e.dataTransfer.setDragImage(row, 24, 12)
+            drag?.start(index)
+          }}
+          onDragEnd={() => drag?.end()}
+        >
+          <GripVerticalIcon className="size-3.5" />
+        </span>
+      )}
+      <div
+        className={cn(
+          "group/head relative flex items-baseline gap-1.5 rounded-md transition-colors duration-150",
+          lit && "-mx-1.5 bg-primary/10 px-1.5",
+        )}
+        onClick={has ? toggle : undefined}
+        onMouseEnter={num ? () => link?.set(num, "rule") : undefined}
+        onMouseLeave={num ? () => link?.set(null, "rule") : undefined}
+      >
         {has ? (
           <button
             type="button"
@@ -68,33 +222,68 @@ function Node({ point: p, className, target, pendingOnly }: Shared & { point: Po
             <ChevronRightIcon className={cn("size-3.5 self-center transition-transform duration-200", open && "rotate-90")} strokeWidth={2.4} />
           </button>
         ) : (
-          p.marker && <span className="w-3 shrink-0 text-center text-[15px] whitespace-nowrap text-tertiary tabular-nums">{p.marker}</span>
+          !num && p.marker && <span className="w-3 shrink-0 text-center text-[15px] whitespace-nowrap text-tertiary tabular-nums">{p.marker}</span>
+        )}
+        {num && (
+          // 圆形数字与首行文字的基线对齐.
+          <span className="flex size-4 shrink-0 translate-y-[2px] items-center justify-center self-start rounded-full bg-foreground text-[10px] leading-none font-semibold text-card tabular-nums">
+            {num}
+          </span>
         )}
         <div className="min-w-0 flex-1">
-          {p.block?.kind === BlockKind.MARKDOWN ? (
-            <CodeEditContext
+          {editing ? (
+            <TextEditor
+              point={p}
+              onDone={(text) => {
+                setEditing(false)
+                if (text !== null && target) edit.mutate({ target, point: p.hash, op: PointOp.SET_TEXT, text })
+              }}
+            />
+          ) : p.block?.kind === BlockKind.MARKDOWN ? (
+            <ValueEditContext
               value={
                 target
                   ? (index, oldValue, value) => edit.mutateAsync({ target, point: p.hash, op: PointOp.SET_VALUE, index, oldValue, value })
                   : null
               }
             >
-              <Markdown text={p.block.markdown} />
-            </CodeEditContext>
+              {p.row ? (
+                // 表格行单独成条目: 补上分隔线渲染成一行表格.
+                <Markdown text={rowTable(p.block.markdown.replace(numRe, "$1"))} className="[&_th]:font-normal [&_th]:text-foreground" />
+              ) : (
+                <Markdown text={num ? p.block.markdown.replace(numRe, "") : p.block.markdown} />
+              )}
+            </ValueEditContext>
           ) : (
             p.block && <BlockView block={p.block} />
           )}
         </div>
         {has && !open && <span className="shrink-0 text-[12px] text-muted-foreground tabular-nums">{p.children.length}</span>}
-        {p.pending && target && (
+        {target && !editing && (
           // 悬停时浮在行尾, 不占正文宽度; 触屏设备没有悬停, 始终显示并排在行内.
-          <div className="absolute top-0 right-0 flex gap-1 bg-card pl-2 opacity-0 shadow-[-10px_0_8px_var(--card)] transition-opacity duration-150 group-focus-within/head:opacity-100 group-hover/head:opacity-100 [@media(hover:none)]:static [@media(hover:none)]:shrink-0 [@media(hover:none)]:self-start [@media(hover:none)]:opacity-100 [@media(hover:none)]:shadow-none">
-            <Button variant="gray" size="sm" className="-my-1 h-6 px-2 text-[12px]" disabled={edit.isPending} onClick={() => act(PointOp.REMOVE)}>
-              移除
-            </Button>
-            <Button variant="tinted" size="sm" className="-my-1 h-6 px-2 text-[12px]" disabled={edit.isPending} onClick={() => act(PointOp.ACCEPT)}>
-              接受
-            </Button>
+          <div className="absolute top-0 right-0 flex items-center gap-1 bg-card pl-2 opacity-0 shadow-[-10px_0_8px_var(--card)] transition-opacity duration-150 group-focus-within/head:opacity-100 group-hover/head:opacity-100 has-[[data-state=open]]:opacity-100 [@media(hover:none)]:static [@media(hover:none)]:shrink-0 [@media(hover:none)]:self-start [@media(hover:none)]:opacity-100 [@media(hover:none)]:shadow-none">
+            {/* 草图的标题栏有自己的写意见入口, 可以点选到元素. */}
+            {p.block?.kind !== BlockKind.SKETCH && <NoteButton at={{ target, point: p.hash }} className="-my-1 size-6" />}
+            {textual && !editing && (
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <Button variant="ghost" size="icon-sm" aria-label="改写" className="-my-1 size-6" onClick={() => setEditing(true)}>
+                    <PencilIcon />
+                  </Button>
+                </TooltipTrigger>
+                <TooltipContent>改写</TooltipContent>
+              </Tooltip>
+            )}
+            {p.pending && (
+              <>
+                <Button variant="gray" size="sm" className="-my-1 h-6 px-2 text-[12px]" disabled={edit.isPending} onClick={() => act(PointOp.REMOVE)}>
+                  移除
+                </Button>
+                <Button variant="tinted" size="sm" className="-my-1 h-6 px-2 text-[12px]" disabled={edit.isPending} onClick={() => act(PointOp.ACCEPT)}>
+                  接受
+                </Button>
+              </>
+            )}
           </div>
         )}
       </div>
@@ -108,5 +297,39 @@ function Node({ point: p, className, target, pendingOnly }: Shared & { point: Po
         </div>
       )}
     </div>
+  )
+}
+
+/**
+ * TextEditor 原位改写条目自身的文字: 规则开头的编号不参与编辑, 保存时原样补回.
+ * 回车保存, Shift+回车换行, Esc 放弃; 失焦时保存. onDone 收到新文字, 放弃或未改动时为 null.
+ */
+function TextEditor({ point: p, onDone }: { point: Point; onDone: (text: string | null) => void }) {
+  const src = p.block!.markdown
+  // 表格行整行编辑; 规则去掉开头的编号.
+  const prefix = p.row ? "" : (src.match(numRe)?.[0] ?? "")
+  const [text, setText] = useState(src.slice(prefix.length).trimEnd())
+  const finish = (save: boolean) => {
+    const next = text.trim()
+    onDone(save && next && next !== src.slice(prefix.length).trim() ? prefix + next : null)
+  }
+  return (
+    <Textarea
+      autoFocus
+      value={text}
+      onChange={(e) => setText(e.target.value)}
+      onFocus={(e) => e.currentTarget.select()}
+      onBlur={() => finish(true)}
+      onKeyDown={(e) => {
+        if (e.key === "Escape") {
+          e.preventDefault()
+          finish(false)
+        } else if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
+          e.preventDefault()
+          finish(true)
+        }
+      }}
+      className="-mx-1.5 -my-1 min-h-0 rounded-md px-1.5 py-1 text-[15px] leading-6"
+    />
   )
 }
