@@ -8,7 +8,7 @@ import type { Dir } from "@/gen/pair/v1/pair_pb"
 import { useNav } from "@/lib/nav"
 import { useAddProject, useDirs } from "@/lib/queries"
 import { errorText } from "@/lib/rpc"
-import { dialogContent, dialogItem, dialogOverlay } from "@/lib/ui"
+import { dialogContent, dialogItem, dialogOverlay, dialogRow } from "@/lib/ui"
 
 /** AddProject 是「前往文件夹」式的添加项目浮层: 输入路径逐级补全, 选中已初始化的目录即登记为项目. */
 export function AddProject({ open, onOpenChange }: { open: boolean; onOpenChange: (open: boolean) => void }) {
@@ -36,6 +36,8 @@ function Panel({ onDone }: { onDone: () => void }) {
   const { go } = useNav()
   const [path, setPath] = useState("")
   const [picked, setPicked] = useState("")
+  // cmdk 每次输入后都会自动选中第一项; 用户用方向键或指针移动选中项之前, ↩ 添加输入的路径, 列表也不显示高亮.
+  const [browsing, setBrowsing] = useState(false)
   const dirs = useDirs(resolve(path)).data ?? []
   // 目录列表随输入异步更新, 选中项不在新列表中时落到第一项.
   const selected = dirs.find((d) => d.path === picked) ?? dirs[0]
@@ -63,16 +65,21 @@ function Panel({ onDone }: { onDone: () => void }) {
   }
   const enter = (d: Dir) => {
     add.reset()
+    setBrowsing(false)
     setPath(d.path + (d.path.startsWith("/") ? "/" : "\\"))
     setCaret((n) => n + 1)
   }
-  // ⇥ 进入选中的目录; ⌘↩ 或列表为空时的 ↩ 直接添加输入的路径, 其余按键交给列表.
+  // ⇥ 进入选中的目录; 未浏览列表时的 ↩ 与 ⌘↩ 直接添加输入的路径, 其余按键交给列表.
+  // 首次按方向键只显示已选中的第一项, 不移动选中项.
   const onKeyDown = (e: KeyboardEvent) => {
     if (e.nativeEvent.isComposing) return
-    if (e.key === "Tab" && !e.shiftKey) {
+    if ((e.key === "ArrowDown" || e.key === "ArrowUp") && !browsing) {
+      e.preventDefault()
+      setBrowsing(true)
+    } else if (e.key === "Tab" && !e.shiftKey) {
       e.preventDefault()
       if (selected) enter(selected)
-    } else if (e.key === "Enter" && (e.metaKey || e.ctrlKey || dirs.length === 0)) {
+    } else if (e.key === "Enter" && (e.metaKey || e.ctrlKey || !browsing || !selected)) {
       e.preventDefault()
       submit(resolve(path))
     }
@@ -80,7 +87,14 @@ function Panel({ onDone }: { onDone: () => void }) {
 
   return (
     <>
-      <Command loop shouldFilter={false} value={selected?.path ?? ""} onValueChange={setPicked} onKeyDown={onKeyDown}>
+      <Command
+        loop
+        vimBindings={false}
+        shouldFilter={false}
+        value={selected?.path ?? ""}
+        onValueChange={setPicked}
+        onKeyDown={onKeyDown}
+      >
         <div className="flex h-14 items-center gap-3 px-4">
           <FolderPlusIcon className="size-5 shrink-0 text-muted-foreground" />
           <Command.Input
@@ -88,6 +102,7 @@ function Panel({ onDone }: { onDone: () => void }) {
             value={path}
             onValueChange={(v) => {
               add.reset()
+              setBrowsing(false)
               setPath(v)
             }}
             placeholder="~/"
@@ -97,10 +112,10 @@ function Panel({ onDone }: { onDone: () => void }) {
             className="h-full min-w-0 flex-1 bg-transparent font-mono text-[15px] outline-none placeholder:text-tertiary"
           />
         </div>
-        <Command.List className="hairline-t max-h-[min(24rem,56vh)] overflow-y-auto p-1.5">
+        <Command.List onPointerMove={() => setBrowsing(true)} className="hairline-t max-h-[min(24rem,56vh)] overflow-y-auto p-1.5">
           <Command.Empty className="py-8 text-center text-[13px] text-muted-foreground">没有匹配的目录</Command.Empty>
           {dirs.map((d) => (
-            <Command.Item key={d.path} value={d.path} onSelect={() => (d.initialized ? submit(d.path) : enter(d))} className={dialogItem}>
+            <Command.Item key={d.path} value={d.path} onSelect={() => (d.initialized ? submit(d.path) : enter(d))} className={browsing ? dialogItem : dialogRow}>
               {d.initialized ? (
                 <FolderCheckIcon className="size-[17px] shrink-0 text-primary group-data-[selected=true]/item:text-primary-foreground" />
               ) : (

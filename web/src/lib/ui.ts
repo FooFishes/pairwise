@@ -54,7 +54,8 @@ export const dialogOverlay =
   "fixed inset-0 z-50 bg-black/20 data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:animate-in data-[state=open]:fade-in-0 dark:bg-black/50"
 export const dialogContent =
   "fixed top-[12vh] left-1/2 z-50 w-[min(36rem,calc(100%-1.5rem))] -translate-x-1/2 overflow-hidden rounded-2xl bg-popover/80 shadow-[0_0_0_0.5px_rgb(0_0_0/0.12),0_24px_60px_rgb(0_0_0/0.22)] backdrop-blur-2xl backdrop-saturate-200 outline-none data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=closed]:zoom-out-[0.98] data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=open]:zoom-in-[0.98] dark:shadow-[0_0_0_0.5px_rgb(255_255_255/0.12),0_24px_60px_rgb(0_0_0/0.6)]"
-export const dialogItem =
-  "group/item flex h-10 cursor-default items-center gap-2.5 rounded-lg px-2.5 text-[14px] data-[selected=true]:bg-primary data-[selected=true]:text-primary-foreground"
+// dialogRow 是不显示选中态的条目, dialogItem 在其上加选中高亮; 子元素经 group/item 跟随选中态变色.
+export const dialogRow = "flex h-10 cursor-default items-center gap-2.5 rounded-lg px-2.5 text-[14px]"
+export const dialogItem = `group/item ${dialogRow} data-[selected=true]:bg-primary data-[selected=true]:text-primary-foreground`
 export const dialogHeading =
   "[&_[cmdk-group-heading]]:px-2.5 [&_[cmdk-group-heading]]:pt-2 [&_[cmdk-group-heading]]:pb-1 [&_[cmdk-group-heading]]:text-[12px] [&_[cmdk-group-heading]]:font-semibold [&_[cmdk-group-heading]]:text-muted-foreground"
