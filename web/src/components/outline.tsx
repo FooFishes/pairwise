@@ -1,4 +1,4 @@
-import { createContext, useContext, useMemo, useState, type DragEvent, type MouseEvent, type ReactNode } from "react"
+import { createContext, useContext, useMemo, useState, type CSSProperties, type DragEvent, type MouseEvent, type ReactNode } from "react"
 import { ChevronRightIcon, GripVerticalIcon, PencilIcon } from "lucide-react"
 import { cn } from "cn"
 
@@ -20,14 +20,57 @@ type Shared = {
   pendingOnly?: boolean
 }
 
-/** rowTable 给单独的表格行补上分隔线, 使其按表格渲染. */
-function rowTable(row: string): string {
-  const cells = row.trim().replace(/^\|/, "").replace(/(?<!\\)\|$/, "").split(/(?<!\\)\|/).length
-  return `${row.trimEnd()}\n|${" --- |".repeat(cells)}`
-}
-
 // 规则与表格行开头的编号 (3): 去掉后画成圆形数字. 表格行的编号在第一个单元格开头.
 const numRe = /^(\|\s*)?\(\d+\)[ \t]*/
+
+/** rowCells 按未转义的竖线拆出表格行的单元格. */
+function rowCells(row: string): string[] {
+  return row.trim().replace(/^\|/, "").replace(/(?<!\\)\|$/, "").split(/(?<!\\)\|/)
+}
+
+/** rowTable 给单独的表格行补上分隔线, 使其按表格渲染. */
+function rowTable(row: string): string {
+  return `${row.trimEnd()}\n|${" --- |".repeat(rowCells(row).length)}`
+}
+
+// 表格的每一行是一个单独渲染的条目, 列宽由表头条目按整张表统一算出, 各行才能对齐.
+// cols 是除最后一列外各列的宽度 (px), 最后一列占满剩余宽度.
+const TableContext = createContext<number[] | null>(null)
+
+// 单元格的字号 13px, 左右内边距各 10px; 一列最宽 280px, 超出时换行.
+const cellFont = 13
+const cellPad = 20
+const colMax = 280
+
+/** cellWidth 估算单元格文字的宽度: 全角字符按一个字宽, 其余按等宽字体的字宽. */
+function cellWidth(cell: string): number {
+  const text = cell
+    .trim()
+    .replace(numRe, "")
+    .replace(/\[([^\]]*)\]\([^)]*\)/g, "$1")
+    .replace(/[`*{}\\]/g, "")
+  let em = 0
+  for (const ch of text) em += /[\u2e80-\uffef]/.test(ch) ? 1 : 0.62
+  return Math.ceil(em * cellFont) + cellPad
+}
+
+/** tableCols 取表头与各行中每一列最宽的单元格, 得出除最后一列外各列的宽度. */
+function tableCols(rows: string[]): number[] {
+  const cols: number[] = []
+  for (const row of rows) {
+    rowCells(row).forEach((cell, i) => {
+      cols[i] = Math.min(colMax, Math.max(cols[i] ?? 0, cellWidth(cell)))
+    })
+  }
+  return cols.slice(0, -1)
+}
+
+/** gridCols 把列宽写成网格的列定义. shift 抵消这一行相对表头正文的左侧偏移, 使第二列起各行对齐. */
+function gridCols(cols: number[], shift: number): string {
+  // 窄屏下各列合计不超过 70% 的宽度, 给最后一列留出位置.
+  const cap = Math.floor(70 / cols.length)
+  return [...cols.map((w, i) => `min(${w - (i === 0 ? shift : 0)}px, ${cap}%)`), "minmax(0, 1fr)"].join(" ")
+}
 
 /** UnitLink 为含草图的单元提供编号联动: 规则与草图元素互相高亮. */
 function UnitLink({ children }: { children: ReactNode }) {
@@ -146,6 +189,20 @@ function Node({
   const num = p.num > 0 ? String(p.num) : ""
   const lit = num !== "" && link?.n === num
   const has = p.children.length > 0
+  // 表头条目为自己与下级的各行提供列宽.
+  const inherited = useContext(TableContext)
+  const cols = useMemo(
+    () =>
+      p.children.some((c) => c.row)
+        ? // 表头条目的原文是表头行加分隔线, 只取表头行.
+          tableCols([(p.block?.markdown ?? "").split("\n")[0], ...p.children.filter((c) => c.row).map((c) => c.block?.markdown ?? "")])
+        : null,
+    [p],
+  )
+  // 表头条目用自己算出的列宽, 表格行用表头提供的列宽; 其余条目不是表格.
+  const table = cols ?? (p.row ? inherited : null)
+  // 表头正文的起点比下级各行靠左 2px; 带编号的行再靠右一个圆形数字与间距的宽度.
+  const shift = (cols ? -2 : 0) + (num ? 22 : 0)
   const flagged = hasPending(p)
   // 标题、加粗或冒号引出的分组默认展开, 列表项的细则默认收起; 其下出现待核对条目时展开.
   const [open, setOpen] = useState(flagged || (has && p.marker === ""))
@@ -247,12 +304,20 @@ function Node({
                   : null
               }
             >
-              {p.row ? (
-                // 表格行单独成条目: 补上分隔线渲染成一行表格.
-                <Markdown text={rowTable(p.block.markdown.replace(numRe, "$1"))} className="[&_th]:font-normal [&_th]:text-foreground" />
-              ) : (
-                <Markdown text={num ? p.block.markdown.replace(numRe, "") : p.block.markdown} />
-              )}
+              <div
+                style={table ? ({ "--cols": gridCols(table, shift) } as CSSProperties) : undefined}
+                className={cn(
+                  table &&
+                    "[&_table]:grid [&_table]:w-full [&_table]:[grid-template-columns:var(--cols)] [&_thead]:contents [&_tr]:contents [&_th]:min-w-0 [&_th]:[overflow-wrap:anywhere]",
+                )}
+              >
+                {p.row ? (
+                  // 表格行单独成条目: 补上分隔线渲染成一行表格.
+                  <Markdown text={rowTable(p.block.markdown.replace(numRe, "$1"))} className="[&_th]:font-normal [&_th]:text-foreground" />
+                ) : (
+                  <Markdown text={num ? p.block.markdown.replace(numRe, "") : p.block.markdown} />
+                )}
+              </div>
             </ValueEditContext>
           ) : (
             p.block && <BlockView block={p.block} />
@@ -292,7 +357,9 @@ function Node({
           {/* 收起时裁掉内容; 左右留出余量, 不裁掉待核对条目的色条. */}
           <div className={cn("-mx-3 min-h-0 px-3", !open && "invisible overflow-hidden")} inert={!open}>
             {/* 待核对条目整体待核对, 其下不再逐条筛选. */}
-            <Outline points={p.children} target={target} pendingOnly={pendingOnly && !p.pending} className="pt-3 pl-5" />
+            <TableContext value={cols}>
+              <Outline points={p.children} target={target} pendingOnly={pendingOnly && !p.pending} className="pt-3 pl-5" />
+            </TableContext>
           </div>
         </div>
       )}
