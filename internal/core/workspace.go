@@ -28,6 +28,7 @@ const (
 	evDocChanged     = "doc_changed"
 	evBranchChanged  = "branch_changed"
 	evRequestChanged = "request_changed"
+	evNoteChanged    = "note_changed"
 )
 
 // Workspace 是一个项目 (工作树) 的业务状态: 文档索引、运行态存储、事件订阅与阻塞请求的等待者.
@@ -78,7 +79,7 @@ func New(ctx context.Context, dir string) (daemon.Service, error) {
 	if err != nil {
 		return nil, err
 	}
-	ix, err := r.Load()
+	ix, err := r.Load(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -150,7 +151,8 @@ func (w *Workspace) syncBranch(ctx context.Context) error {
 func (w *Workspace) reload() (*repo.Index, error) {
 	w.mu.Lock()
 	defer w.mu.Unlock()
-	ix, err := w.repo.Load()
+	// 读取未解决冲突的草图只需一次本地 git 调用, 不随请求取消.
+	ix, err := w.repo.Load(context.Background())
 	if err != nil {
 		return nil, err
 	}
@@ -190,7 +192,7 @@ func fingerprints(ix *repo.Index) map[entryKey]string {
 	for _, e := range ix.Entries {
 		h := "!" + errString(e.Err)
 		if e.Doc != nil {
-			h = doc.FileHash(e.Doc.Raw)
+			h = doc.FileHash(doc.Bundle(e.Doc.Raw, ix.Sketches(e.ID, e.Doc)))
 		}
 		out[entryKey{e.Kind, e.ID}] = h
 	}

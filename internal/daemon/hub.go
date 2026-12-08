@@ -491,12 +491,20 @@ func (h *hub) Check(ctx context.Context, req *pairv1.CheckRequest) (*pairv1.Chec
 	return route(h, ctx, req, Service.Check)
 }
 
+func (h *hub) Export(ctx context.Context, req *pairv1.ExportRequest) (*pairv1.ExportResponse, error) {
+	return route(h, ctx, req, Service.Export)
+}
+
 func (h *hub) SectionDiff(ctx context.Context, req *pairv1.SectionDiffRequest) (*pairv1.SectionDiffResponse, error) {
 	return route(h, ctx, req, Service.SectionDiff)
 }
 
 func (h *hub) Update(ctx context.Context, req *pairv1.UpdateRequest) (*pairv1.UpdateResponse, error) {
 	return route(h, ctx, req, Service.Update)
+}
+
+func (h *hub) Delete(ctx context.Context, req *pairv1.DeleteRequest) (*pairv1.DeleteResponse, error) {
+	return route(h, ctx, req, Service.Delete)
 }
 
 func (h *hub) Edit(ctx context.Context, req *pairv1.EditRequest) (*pairv1.EditResponse, error) {
@@ -533,4 +541,36 @@ func (h *hub) ListRequests(ctx context.Context, req *pairv1.ListRequestsRequest)
 
 func (h *hub) Hook(ctx context.Context, req *pairv1.HookRequest) (*pairv1.HookResponse, error) {
 	return route(h, ctx, req, Service.Hook)
+}
+
+func (h *hub) AddNote(ctx context.Context, req *pairv1.AddNoteRequest) (*pairv1.AddNoteResponse, error) {
+	return route(h, ctx, req, Service.AddNote)
+}
+
+func (h *hub) EditNote(ctx context.Context, req *pairv1.EditNoteRequest) (*pairv1.EditNoteResponse, error) {
+	return route(h, ctx, req, Service.EditNote)
+}
+
+func (h *hub) DeleteNote(ctx context.Context, req *pairv1.DeleteNoteRequest) (*pairv1.DeleteNoteResponse, error) {
+	return route(h, ctx, req, Service.DeleteNote)
+}
+
+func (h *hub) ListNotes(ctx context.Context, req *pairv1.ListNotesRequest) (*pairv1.ListNotesResponse, error) {
+	return route(h, ctx, req, Service.ListNotes)
+}
+
+func (h *hub) DeliverNotes(ctx context.Context, req *pairv1.DeliverNotesRequest) (*pairv1.DeliverNotesResponse, error) {
+	return route(h, ctx, req, Service.DeliverNotes)
+}
+
+func (h *hub) EditSketch(ctx context.Context, req *pairv1.EditSketchRequest) (*pairv1.EditSketchResponse, error) {
+	return route(h, ctx, req, Service.EditSketch)
+}
+
+func (h *hub) ListChanges(ctx context.Context, req *pairv1.ListChangesRequest) (*pairv1.ListChangesResponse, error) {
+	return route(h, ctx, req, Service.ListChanges)
+}
+
+func (h *hub) ListSessions(ctx context.Context, req *pairv1.ListSessionsRequest) (*pairv1.ListSessionsResponse, error) {
+	return route(h, ctx, req, Service.ListSessions)
 }

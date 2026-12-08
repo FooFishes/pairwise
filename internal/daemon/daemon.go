@@ -287,3 +287,6 @@ const TokenPath = "/token"
 // EventsPath 是 SSE 事件流端点. 带 ?project=<id> 时订阅单个项目, 支持按序号补发;
 // 不带时订阅全部项目与项目登记的实时事件.
 const EventsPath = "/events"
+
+// PresetPath 是草图预设 (sketch.css 与 sketch.js) 的路径前缀, 与工作台一样需要会话 Cookie.
+const PresetPath = "/preset/"

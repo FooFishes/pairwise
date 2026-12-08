@@ -5,6 +5,8 @@ import (
 	"cmp"
 	"context"
 	"fmt"
+	"log/slog"
+	"maps"
 	"os"
 	"path/filepath"
 	"slices"
@@ -36,6 +38,10 @@ const (
 // input 是一次写入的输入, Update 与 Edit 共用.
 type input struct {
 	content, base, kind string
+	sketches            map[string]string
+	overview            *string
+	// session 是写入的会话, 记入改动.
+	session *pairv1.SessionRef
 }
 
 // Update 以基准快照为 base、磁盘当前文件为 ours、按输入构造的文档为 theirs 三路合并写回. 全部校验在写入之前完成.
@@ -44,7 +50,7 @@ func (w *Workspace) Update(ctx context.Context, req *pairv1.UpdateRequest) (*pai
 	if req.Baseline {
 		mode = modeBaseline
 	}
-	return w.write(ctx, req.Target, input{req.Content, req.Base, req.Kind}, mode)
+	return w.write(ctx, req.Target, input{req.Content, req.Base, req.Kind, req.Sketches, req.Overview, req.Session}, mode)
 }
 
 // Edit 是工作台的就地编辑: 与 Update 走同一套三路合并, 编辑的目标区块与正文有变化的区块写入新的 confirmed_hash,
@@ -57,9 +63,13 @@ func (w *Workspace) Edit(ctx context.Context, req *pairv1.EditRequest) (*pairv1.
 	return &pairv1.EditResponse{DocId: resp.DocId, Base: resp.Base}, nil
 }
 
-// write 合并输入并写回文件, 新写入的 confirmed_hash 同时存入确认原文.
+// write 合并输入并写回文件与草图, 新写入的 confirmed_hash 同时存入确认原文.
 func (w *Workspace) write(ctx context.Context, target string, in input, mode writeMode) (*pairv1.UpdateResponse, error) {
 	t, err := parseTarget(target)
+	if err != nil {
+		return nil, err
+	}
+	sin, err := newSketchInput(t, in.sketches, in.overview)
 	if err != nil {
 		return nil, err
 	}
@@ -74,6 +84,8 @@ func (w *Workspace) write(ctx context.Context, target string, in input, mode wri
 	var kind doc.Kind
 	var path string
 	var oursRaw, raw []byte
+	// m 是三方的文档与草图, 用于合并草图.
+	var m sides
 	switch e := ix.Doc(t.Doc); {
 	case e == nil && mode == modeEdit:
 		return nil, connect.NewError(connect.CodeNotFound, fmt.Sprintf("未找到文档「%s」，该文档可能已被删除。\n修复操作：重新载入工作台", t.Doc))
@@ -82,10 +94,10 @@ func (w *Workspace) write(ctx context.Context, target string, in input, mode wri
 		path, resp.Created = w.repo.Path(kind, t.Doc), true
 	case e.Doc == nil || merge.Mergeable(e.Doc) != nil:
 		kind, path = e.Kind, e.Path
-		ours, oursRaw, raw, err = overwrite(e, t, in)
+		ours, oursRaw, raw, err = overwrite(ix, e, t, in)
 	default:
 		ours, kind, path, oursRaw = e.Doc, e.Kind, e.Path, e.Doc.Raw
-		raw, err = w.merged(ctx, e, t, in)
+		raw, m, err = w.merged(ctx, ix, e, t, in)
 	}
 	if err != nil {
 		return nil, err
@@ -94,6 +106,28 @@ func (w *Workspace) write(ctx context.Context, target string, in input, mode wri
 	result, err := doc.Parse(raw, kind)
 	if err != nil {
 		return nil, connect.NewError(connect.CodeInvalidArgument, fmt.Sprintf("输入无法解析：%v。\n修复操作：按上述原因修正输入后重试", err))
+	}
+	if m.theirs == nil {
+		// 新建与整文档覆盖不做合并: base 与 ours 都是当前磁盘上的草图, theirs 是输入.
+		m = sides{base: result, ours: result, theirs: result}
+		if ours != nil {
+			m.ourSk = ix.Sketches(t.Doc, ours)
+		} else if ix.Doc(t.Doc) != nil {
+			m.ourSk = ix.Sketches(t.Doc, result)
+		}
+		m.baseSk = m.ourSk
+	}
+	theirSk, err := theirsSketches(t, m.theirs, m.baseSk, sin)
+	if err != nil {
+		return nil, err
+	}
+	mergedSk, cs := merge.Sketches(m.base, m.ours, m.theirs, m.baseSk, m.ourSk, theirSk)
+	if len(cs) > 0 {
+		return nil, conflictErr(t, cs)
+	}
+	sketches, err := finalSketches(t, result, mergedSk, resp.Created)
+	if err != nil {
+		return nil, err
 	}
 	confirmed, dirty := control(result, ours, t.Section, mode)
 	if dirty {
@@ -114,11 +148,84 @@ func (w *Workspace) write(ctx context.Context, target string, in input, mode wri
 		}
 		resp.Diff = merge.Diff("a/"+resp.Path, "b/"+resp.Path, oursRaw, raw)
 	}
-	if resp.Base, err = w.store.PutBase(raw); err != nil {
+	skDiff, err := w.writeSketches(t.Doc, m.ourSk, sketches)
+	if err != nil {
 		return nil, err
+	}
+	resp.Diff += skDiff
+	resp.Changed = resp.Changed || skDiff != ""
+	if resp.Base, err = w.store.PutBase(doc.Bundle(raw, sketches)); err != nil {
+		return nil, err
+	}
+	// 只记 Agent 的写入; 工作台的编辑是开发者自己的改动.
+	if parts := changeParts(ours, result, m.ourSk, sketches); mode != modeEdit && len(parts) > 0 {
+		c := &pairv1.Change{DocId: t.Doc, Kind: pairv1.DocKind(kind), DocTitle: result.Title, Target: t.String(),
+			Session: in.session, Created: resp.Created, Parts: parts}
+		if _, err := w.store.AddChange(c); err != nil {
+			slog.Warn("记录改动失败", "doc", t.Doc, "err", err)
+		}
 	}
 	_, err = w.reload()
 	return resp, err
+}
+
+// changeParts 对比写入前后的文档与草图, 返回有变化的前言区、区块与草图. Frontmatter 的变化不记. ours 为空时视为新建, result 为空时视为删除.
+func changeParts(ours, result *doc.Document, ourSk, sk map[string][]byte) []*pairv1.ChangePart {
+	var out []*pairv1.ChangePart
+	add := func(kind pairv1.ChangePartKind, id, title string, before, after []byte) {
+		if !bytes.Equal(bytes.TrimSpace(before), bytes.TrimSpace(after)) {
+			out = append(out, &pairv1.ChangePart{Kind: kind, Id: id, Title: title, Before: string(before), After: string(after)})
+		}
+	}
+	var pre []byte
+	if ours != nil {
+		pre = ours.Text(ours.Preamble)
+	}
+	var post []byte
+	var secs []*doc.Section
+	if result != nil {
+		post, secs = result.Text(result.Preamble), result.Sections
+	}
+	add(pairv1.ChangePartKind_CHANGE_PART_KIND_PREAMBLE, "", "", pre, post)
+	seen := map[string]bool{}
+	for _, s := range secs {
+		seen[s.ID] = true
+		var before []byte
+		if ours != nil {
+			if o := ours.Section(s.ID); o != nil {
+				before = ours.Text(o.Span)
+			}
+		}
+		add(pairv1.ChangePartKind_CHANGE_PART_KIND_SECTION, s.ID, s.Title, before, result.Text(s.Span))
+	}
+	if ours != nil {
+		for _, o := range ours.Sections {
+			if !seen[o.ID] {
+				add(pairv1.ChangePartKind_CHANGE_PART_KIND_SECTION, o.ID, o.Title, ours.Text(o.Span), nil)
+			}
+		}
+	}
+	titles := map[string]string{}
+	for _, d := range []*doc.Document{ours, result} {
+		if d != nil {
+			for _, r := range d.Sketches() {
+				titles[r.Key] = r.Title
+			}
+		}
+	}
+	for _, k := range slices.Sorted(maps.Keys(titles)) {
+		if !bytes.Equal(ourSk[k], sk[k]) {
+			out = append(out, &pairv1.ChangePart{Kind: pairv1.ChangePartKind_CHANGE_PART_KIND_SKETCH, Id: k, Title: titles[k],
+				Before: string(ourSk[k]), After: string(sk[k])})
+		}
+	}
+	return out
+}
+
+// sides 是合并草图所需的三方文档与草图.
+type sides struct {
+	base, ours, theirs *doc.Document
+	baseSk, ourSk      map[string][]byte
 }
 
 // created 构造新建文档: 只接受整文档输入.
@@ -127,6 +234,10 @@ func created(t doc.Target, in input) (doc.Kind, []byte, error) {
 	if err != nil {
 		return 0, nil, err
 	}
+	if strings.TrimSpace(in.content) == "" {
+		return 0, nil, connect.NewError(connect.CodeInvalidArgument, fmt.Sprintf(
+			"未找到文档「%s」，新建文档需要提供文字内容。\n修复操作：通过 stdin（`<<'EOF'`）或 `--file <doc.md>` 提交含 Frontmatter 的完整文档，草图随同一次写入交回", t.Doc))
+	}
 	raw, err := fresh(t, kind, in.content, nil)
 	return kind, raw, err
 }
@@ -134,11 +245,15 @@ func created(t doc.Target, in input) (doc.Kind, []byte, error) {
 // overwrite 以整文档输入覆盖无法按区块合并的已有文件 (无法解析, 或区块 ID 重复而无法对齐). 不做合并,
 // 因此 --base 必须等于当前文件的整文件哈希, 表明调用方读过当前内容. 返回受控字段的来源、当前文件与覆盖后的内容:
 // 无法解析的文件只有 Frontmatter 可读时 (如正文含合并冲突) 以它为来源, 都不可读时为 nil.
-func overwrite(e *repo.Entry, t doc.Target, in input) (ours *doc.Document, cur, raw []byte, err error) {
+func overwrite(ix *repo.Index, e *repo.Entry, t doc.Target, in input) (ours *doc.Document, cur, raw []byte, err error) {
 	if cur, err = os.ReadFile(e.Path); err != nil {
 		return nil, nil, nil, err
 	}
-	if t.Section != "" || in.base != doc.FileHash(cur) {
+	b, err := bundle(ix, e)
+	if err != nil {
+		return nil, nil, nil, err
+	}
+	if t.Section != "" || in.base != doc.FileHash(b) {
 		reason := e.Err
 		if reason == nil {
 			reason = merge.Mergeable(e.Doc)
@@ -175,31 +290,35 @@ func fresh(t doc.Target, kind doc.Kind, content string, base *doc.Document) ([]b
 	return theirs.Raw, nil
 }
 
-// merged 以基准快照为 base、磁盘当前文件为 ours、按输入构造的文档为 theirs 三路合并.
-func (w *Workspace) merged(ctx context.Context, e *repo.Entry, t doc.Target, in input) ([]byte, error) {
-	base, err := w.base(ctx, e, t, in.base)
+// merged 以基准快照为 base、磁盘当前文件为 ours、按输入构造的文档为 theirs 三路合并, 返回合并后的文档与三方的文档和草图.
+func (w *Workspace) merged(ctx context.Context, ix *repo.Index, e *repo.Entry, t doc.Target, in input) ([]byte, sides, error) {
+	base, baseSk, err := w.base(ctx, e, t, in.base)
 	if err != nil {
-		return nil, err
+		return nil, sides{}, err
 	}
 	var theirs *doc.Document
-	if t.Section == "" {
+	switch {
+	case strings.TrimSpace(in.content) == "" && (len(in.sketches) > 0 || in.overview != nil):
+		// 只交回草图: 文字沿用 base.
+		theirs = base
+	case t.Section == "":
 		theirs, _, err = wholeTheirs(t, e.Kind, in.content, base)
-	} else {
+	default:
 		theirs, err = sectionTheirs(t, base, in.content)
 	}
 	if err != nil {
-		return nil, err
+		return nil, sides{}, err
 	}
 	// 当前文件已确认可对齐, 失败只会来自输入或 base 中重复的区块.
 	res, err := merge.Merge3(base, e.Doc, theirs, merge.Labels{Base: "base", Ours: "当前文件", Theirs: "本次更新"})
 	if err != nil {
-		return nil, connect.NewError(connect.CodeInvalidArgument, fmt.Sprintf(
+		return nil, sides{}, connect.NewError(connect.CodeInvalidArgument, fmt.Sprintf(
 			"%v。\n修复操作：移除输入中重复的区块后重试；若仍失败，执行 `pair show %s` 获取最新 base，在最新内容基础上重新执行 `pair update %s --base <hash>`", err, e.ID, t))
 	}
 	if len(res.Conflicts) > 0 {
-		return nil, conflictErr(t, res.Conflicts)
+		return nil, sides{}, conflictErr(t, res.Conflicts)
 	}
-	return res.Raw, nil
+	return res.Raw, sides{base: base, ours: e.Doc, theirs: theirs, baseSk: baseSk, ourSk: ix.Sketches(e.ID, e.Doc)}, nil
 }
 
 // newKind 返回新建文档的类型; 新建只接受整文档输入.
@@ -218,38 +337,39 @@ func newKind(t doc.Target, kind string) (doc.Kind, error) {
 		fmt.Sprintf("--kind %q 无效。\n修复操作：改为 `--kind module` 或 `--kind flow`", kind))
 }
 
-// base 读取本次合并的共同祖先 --base; 本地快照未命中时沿该文件的 Git 历史查找哈希匹配的版本.
-func (w *Workspace) base(ctx context.Context, e *repo.Entry, t doc.Target, hash string) (*doc.Document, error) {
+// base 读取本次合并的共同祖先 --base 及其草图; 本地快照未命中时沿该文件的 Git 历史查找哈希匹配的版本.
+func (w *Workspace) base(ctx context.Context, e *repo.Entry, t doc.Target, hash string) (*doc.Document, map[string][]byte, error) {
 	if hash == "" {
-		return nil, connect.NewError(connect.CodeFailedPrecondition, fmt.Sprintf(
+		return nil, nil, connect.NewError(connect.CodeFailedPrecondition, fmt.Sprintf(
 			"无法更新：%s `%s` 已存在，但本次调用未提供基准哈希 `--base`，直接写入可能覆盖已有内容。\n"+
 				"修复操作：先执行 `pair show %[2]s` 读取最新内容并获取末尾输出的 base，再重新执行 `pair update %s --base <hash> <<'EOF'`",
 			kindNames[e.Kind], e.ID, t))
 	}
-	raw, err := w.store.GetBase(hash)
+	b, err := w.store.GetBase(hash)
 	if isNotFound(err) {
-		err = w.walkHistory(ctx, e.Rel, func(r []byte) bool {
-			raw = r
-			return doc.FileHash(r) == hash
+		err = w.walkHistory(ctx, e.Rel, func(rev string, r []byte) bool {
+			b = w.historyBundle(ctx, e, rev, r)
+			return doc.FileHash(b) == hash
 		})
 	}
 	if isNotFound(err) {
-		return nil, connect.NewError(connect.CodeFailedPrecondition, fmt.Sprintf(
+		return nil, nil, connect.NewError(connect.CodeFailedPrecondition, fmt.Sprintf(
 			"无法更新：基准哈希 `%s` 在本地快照与 %s 的 Git 历史中均不存在，无法确定合并基。\n"+
 				"修复操作：先执行 `pair show %s` 获取最新 base，在最新内容基础上重新执行 `pair update %s --base <hash>`",
 			hash, e.Rel, e.ID, t))
 	}
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
+	raw, sketches := doc.SplitBundle(b)
 	d, err := doc.Parse(raw, e.Kind)
 	if err != nil {
-		return nil, connect.NewError(connect.CodeFailedPrecondition, fmt.Sprintf(
+		return nil, nil, connect.NewError(connect.CodeFailedPrecondition, fmt.Sprintf(
 			"无法更新：基准哈希 `%s` 对应的版本无法解析（%v），不能作为合并基。\n"+
 				"修复操作：先执行 `pair show %s` 获取最新 base，在最新内容基础上重新执行 `pair update %s --base <hash>`",
 			hash, err, e.ID, t))
 	}
-	return d, nil
+	return d, sketches, nil
 }
 
 // wholeTheirs 解析整文档输入: 补齐或校验 id, 并把受控字段设回 base 的值 (新建时清空).
@@ -291,15 +411,15 @@ func sectionTheirs(t doc.Target, base *doc.Document, content string) (*doc.Docum
 	in, err := doc.ParseSectionInput([]byte(content))
 	if err != nil {
 		return nil, connect.NewError(connect.CodeInvalidArgument,
-			fmt.Sprintf("区块输入无法解析：%v。\n修复操作：移除开头的 Frontmatter，仅提交可选的 `## 标题 <!-- #%s -->` 与正文；自行展开的细节直接写成对应条目的下级条目，由常驻进程自动标记为待核对", err, t.Section))
+			fmt.Sprintf("区块输入无法解析：%v。\n修复操作：移除开头的 Frontmatter，仅提交可选的 `## 标题 {#%s}` 与正文；自行展开的细节直接写成对应条目的下级条目，由常驻进程自动标记为待核对", err, t.Section))
 	}
 	switch {
 	case in.Heading != nil && in.HeadingID == "":
 		return nil, connect.NewError(connect.CodeInvalidArgument,
-			fmt.Sprintf("输入首行的二级标题缺少锚点。\n修复操作：改为 `## <标题> <!-- #%s -->`，或移除标题行仅提交正文以保留原标题", t.Section))
+			fmt.Sprintf("输入首行的二级标题缺少锚点。\n修复操作：改为 `## <标题> {#%s}`，或移除标题行仅提交正文以保留原标题", t.Section))
 	case in.Heading != nil && in.HeadingID != t.Section:
 		return nil, connect.NewError(connect.CodeInvalidArgument,
-			fmt.Sprintf("输入标题的锚点「%s」与目标区块「%s」不一致。\n修复操作：改为 `<!-- #%[2]s -->`；如需更改区块 ID，改用整文档更新 `pair update %s --base <hash>`", in.HeadingID, t.Section, t.Doc))
+			fmt.Sprintf("输入标题的锚点「%s」与目标区块「%s」不一致。\n修复操作：改为 `{#%[2]s}`；如需更改区块 ID，改用整文档更新 `pair update %s --base <hash>`", in.HeadingID, t.Section, t.Doc))
 	}
 	front := base.Raw[:base.FrontEnd]
 	want := outline(base)
@@ -320,7 +440,7 @@ func sectionTheirs(t doc.Target, base *doc.Document, content string) (*doc.Docum
 		raw = doc.Assemble(front, base.Raw[base.FrontEnd:s.Span.Start], sec, base.Raw[s.Span.End:])
 	case in.Heading == nil:
 		return nil, connect.NewError(connect.CodeInvalidArgument,
-			fmt.Sprintf("未找到区块「%s」，新建区块时输入必须以标题行开头。\n修复操作：在输入首行写入 `## <标题> <!-- #%s -->` 后重试", t, t.Section))
+			fmt.Sprintf("未找到区块「%s」，新建区块时输入必须以标题行开头。\n修复操作：在输入首行写入 `## <标题> {#%s}` 后重试", t, t.Section))
 	default:
 		want = append(want, t.Section)
 		raw = doc.Assemble(front, blankLineAfter(base.Raw[base.FrontEnd:]), slices.Concat(in.Heading, in.Body))
@@ -333,7 +453,7 @@ func sectionTheirs(t doc.Target, base *doc.Document, content string) (*doc.Docum
 	if got := outline(d); !slices.Equal(got, want) {
 		return nil, connect.NewError(connect.CodeInvalidArgument, fmt.Sprintf(
 			"区块输入改变了文档的区块切分，未写入：期望区块为 %s，按本次输入拼接后为 %s。"+
-				"输入中可能存在未闭合的 ``` 代码块或 `<!--` 注释吞掉了后续区块，或夹带了其他 `##` 标题。\n"+
+				"输入中可能存在未闭合的 ``` 代码块、带类型的块或 `<!--` 注释吞掉了后续区块，或夹带了其他 `##` 标题。\n"+
 				"修复操作：闭合输入中的代码块与注释，仅提交区块 #%s 自身的内容，再重新执行 `pair update %s --base <hash>`",
 			strings.Join(want, ", "), cmp.Or(strings.Join(got, ", "), "（无）"), t.Section, t))
 	}

@@ -89,29 +89,25 @@ const (
 	StatusConfirmed
 )
 
-// BlockKind 是区块正文中预设组件的类型.
+// BlockKind 是区块正文中组件的类型.
 type BlockKind int
 
 const (
 	BlockMarkdown BlockKind = iota + 1
 	BlockMermaid
-	BlockLayout
+	// BlockCompare 及其后的种类是带类型的块: 首行为 ```类型 标题 {#id 属性="值"} 的围栏代码块.
 	BlockCompare
 	BlockScenarios
 	BlockWorkaround
+	// BlockSketch 是草图引用, 内容为空, 草图本身在 .pair/artifacts/ 中.
+	BlockSketch
 )
 
-// LayoutNode 是 pw-layout 缩进树的一个节点.
-type LayoutNode struct {
-	Label    string
-	Children []*LayoutNode
-}
-
-// Item 是 pw:compare 的方案或 pw:scenarios 的场景, 由 #### 标题 <!-- #id --> 开始.
+// Item 是 compare 块的方案或 scenarios 块的场景, 由 #### 标题 {#id} 开始.
 type Item struct {
 	ID    string
 	Title string
-	// Span 从 #### 行首到下一个子项或容器结束注释之前.
+	// Span 从 #### 行首到下一个子项或块的内容末尾.
 	Span Span
 	// Body 是标题行之后的正文.
 	Body   Span
@@ -119,29 +115,32 @@ type Item struct {
 	Line   int
 }
 
-// Block 是正文按预设组件切分后的一段, 相邻的普通 Markdown 合并为一个 BlockMarkdown.
+// Block 是正文按组件切分后的一段, 相邻的普通 Markdown 合并为一个 BlockMarkdown.
 type Block struct {
 	Kind BlockKind
-	// Span 覆盖整段原文, 容器类包含首尾两条注释.
+	// Span 覆盖整段原文, 带类型的块包含首尾两行围栏.
 	Span Span
-	// ID 是容器的 id 属性.
-	ID string
-	// Code 是 mermaid 与 pw-layout 代码块的源码.
-	Code   string
-	Layout []*LayoutNode
-	Items  []Item
-	// Condition 是 pw:workaround 引用块中的解除条件.
+	// Body 是带类型的块首尾围栏之间的内容.
+	Body Span
+	// ID 与 Title 是带类型的块首行的 #id 与标题.
+	ID, Title string
+	// Code 是 mermaid 代码块的源码.
+	Code  string
+	Items []Item
+	// Condition 是 workaround 块首行属性 until 的解除条件.
 	Condition string
 	Line      int
 }
 
-// Ref 是正文中形如 @doc、@doc#sec 或 @doc#container/item 的引用, @doc 指整篇文档.
+// Ref 是正文中形如 @doc、@doc#sec、@doc#sec/sub 或 @doc#block/item 的引用, @doc 指整篇文档.
 type Ref struct {
 	Target Target
 	Line   int
+	// Span 是 @ 到引用末尾的区间.
+	Span Span
 }
 
-// Section 是由 ## 标题 <!-- #id --> 开始的扁平受管区块.
+// Section 是由 ## 标题 {#id} 开始的扁平受管区块.
 type Section struct {
 	// ID 是锚点, 标题缺少锚点时为空.
 	ID string
@@ -158,7 +157,19 @@ type Section struct {
 	Blocks     []Block
 	// Points 是正文的条目树.
 	Points []*Point
-	Refs   []Ref
+	// Units 是说明、视图、规则、例外四部分所在的单元, 见 Unit.
+	Units []*Unit
+	Refs  []Ref
+}
+
+// Sub 按 ID 查找 ### 小节的单元, 不存在时返回 nil.
+func (s *Section) Sub(id string) *Unit {
+	for _, u := range s.Units {
+		if id != "" && u.Sub && u.ID == id {
+			return u
+		}
+	}
+	return nil
 }
 
 // Severity 是诊断的严重程度.
@@ -245,7 +256,7 @@ func (d *Document) Status(s *Section) Status {
 	return StatusPending
 }
 
-// Item 按容器 ID 与子项 ID 在全文中查找子项, 不存在时返回 nil.
+// Item 按带类型的块的 ID 与子项 ID 在全文中查找子项, 不存在时返回 nil.
 func (d *Document) Item(container, id string) *Item {
 	c := d.Container(container)
 	if c == nil || id == "" {
@@ -259,7 +270,7 @@ func (d *Document) Item(container, id string) *Item {
 	return nil
 }
 
-// Container 按 ID 在全文中查找容器块, 不存在时返回 nil.
+// Container 按 ID 在全文中查找带类型的块, 不存在时返回 nil.
 func (d *Document) Container(id string) *Block {
 	if id == "" {
 		return nil
@@ -414,6 +425,51 @@ func Assemble(front []byte, chunks ...[]byte) []byte {
 		out = append(out, c...)
 	}
 	return out
+}
+
+// SketchRef 是文档中的一处草图引用.
+type SketchRef struct {
+	// Key 是草图在文档内的位置: 前言区的总览草图为空, 区块为 sec, 小节为 sec/sub.
+	Key   string
+	Title string
+	Line  int
+}
+
+// Sketches 返回文档中可定位的草图引用: 前言区、区块与带锚点的小节. 没有锚点的小节中的草图由 pair check 报告.
+func (d *Document) Sketches() []SketchRef {
+	var out []SketchRef
+	for _, b := range d.PreambleBlocks {
+		if b.Kind == BlockSketch {
+			out = append(out, SketchRef{Title: b.Title, Line: b.Line})
+			break
+		}
+	}
+	for _, s := range d.Sections {
+		if s.ID == "" {
+			continue
+		}
+		for _, u := range s.Units {
+			b := u.Sketch()
+			if b == nil || u.Sub && u.ID == "" {
+				continue
+			}
+			key := s.ID
+			if u.Sub {
+				key += "/" + u.ID
+			}
+			out = append(out, SketchRef{Key: key, Title: b.Title, Line: b.Line})
+		}
+	}
+	return out
+}
+
+// SketchPath 返回草图文件相对 .pair/ 的路径: 总览草图为 artifacts/<doc>.html, 区块为 artifacts/<doc>/<sec>.html,
+// 小节为 artifacts/<doc>/<sec>/<sub>.html.
+func SketchPath(docID, key string) string {
+	if key == "" {
+		return "artifacts/" + docID + ".html"
+	}
+	return "artifacts/" + docID + "/" + key + ".html"
 }
 
 // SectionInput 是 pair update doc#sec 的输入.

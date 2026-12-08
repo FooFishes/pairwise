@@ -95,6 +95,24 @@ CREATE TABLE requests (
 	closed_at INTEGER NOT NULL DEFAULT 0
 );
 CREATE INDEX requests_open ON requests (state) WHERE state = 'pending';
+`, `
+CREATE TABLE notes (
+	seq INTEGER PRIMARY KEY AUTOINCREMENT,
+	state TEXT NOT NULL,         -- queued | delivered
+	place TEXT NOT NULL,         -- JSON: NotePlace
+	text TEXT NOT NULL,
+	method TEXT NOT NULL DEFAULT '',
+	created_at INTEGER NOT NULL,
+	updated_at INTEGER NOT NULL,
+	delivered_at INTEGER NOT NULL DEFAULT 0
+);
+CREATE TABLE changes (
+	seq INTEGER PRIMARY KEY AUTOINCREMENT,
+	session_id TEXT NOT NULL,
+	data TEXT NOT NULL,          -- JSON: Change
+	created_at INTEGER NOT NULL
+);
+CREATE INDEX changes_time ON changes (created_at);
 `}
 
 func migrate(tx *sql.Tx) error {

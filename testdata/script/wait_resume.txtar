@@ -53,9 +53,9 @@ ask_wait_timeout_secs = 1
 title: 是否分页
 default_option: paged
 ---
-<!-- pw:compare id="options" -->
-#### 分页 <!-- #paged -->
+```compare 方案 {#options}
+#### 分页 {#paged}
 每页 20 条.
-#### 无限滚动 <!-- #infinite -->
+#### 无限滚动 {#infinite}
 滚到底加载.
-<!-- /pw:compare -->
+```

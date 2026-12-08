@@ -25,7 +25,7 @@ grab BASE '新 base: ([0-9a-f]{12})' stdout
 cmp .pair/modules/discover.md want/pending.md
 pair show 'discover#stage'
 stdout '^- #stage「舞台」：已确认$'
-stdout '^  - 待核对条目：同一手机号 `60` 秒内 `1` 次（待核对：非强制规则，与实测结果或新需求冲突时可修订，必要时发起 ask 决策）$'
+stdout '^  - 待核对条目：同一手机号 \{60\} 秒内 \{1\} 次（待核对：非强制规则，与实测结果或新需求冲突时可修订，必要时发起 ask 决策）$'
 stdout '^  - 待核对条目：超限后返回统一提示（'
 pair status
 stdout '^- discover：待核对区块 2，待核对条目 2$'
@@ -40,15 +40,15 @@ grab PROJECT '#/p/([0-9a-f]{12})' stdout
 env UI=http://127.0.0.1:$PORT
 http GET $UI/?token=$TOKEN
 grab COOKIE 'Set-Cookie: ([^;]+);' stdout
-http -H 'Cookie: '$COOKIE -H 'Content-Type: application/json' POST $UI/pair.v1.PairService/EditPoint '{"project":"'$PROJECT'","target":"discover#stage","point":"646edd48b6e3","op":"POINT_OP_SET_VALUE","index":0,"oldValue":"60","value":"90"}'
+http -H 'Cookie: '$COOKIE -H 'Content-Type: application/json' POST $UI/pair.v1.PairService/EditPoint '{"project":"'$PROJECT'","target":"discover#stage","point":"9824b1f90034","op":"POINT_OP_SET_VALUE","index":0,"oldValue":"60","value":"90"}'
 stdout '^status 200$'
-grep '  - 同一手机号 `90` 秒内 `1` 次' .pair/modules/discover.md
+grep '  - 同一手机号 \{90\} 秒内 \{1\} 次' .pair/modules/discover.md
 pair show 'discover#stage'
 stdout '^- #stage「舞台」：已确认$'
 stdout -count=1 '待核对条目：'
 stdout '^  - 待核对条目：超限后返回统一提示（'
 # 条目哈希即内容地址: 条目已变化后旧哈希失效.
-! http -H 'Cookie: '$COOKIE -H 'Content-Type: application/json' POST $UI/pair.v1.PairService/EditPoint '{"project":"'$PROJECT'","target":"discover#stage","point":"646edd48b6e3","op":"POINT_OP_REMOVE"}'
+! http -H 'Cookie: '$COOKIE -H 'Content-Type: application/json' POST $UI/pair.v1.PairService/EditPoint '{"project":"'$PROJECT'","target":"discover#stage","point":"9824b1f90034","op":"POINT_OP_REMOVE"}'
 stdout '^status 409$'
 
 # 确认区块: 条目并入确认内容, pending 清空.
@@ -64,7 +64,7 @@ stdin in/stage-changed.md
 pair update 'discover#stage' --base $BASE
 pair show 'discover#stage'
 stdout '^- #stage「舞台」：待核对（'
-stdout '^  - 待核对条目：同一手机号 `30` 秒内 `1` 次（'
+stdout '^  - 待核对条目：同一手机号 \{30\} 秒内 \{1\} 次（'
 
 -- .gitignore --
 .tmp/
@@ -77,15 +77,15 @@ scope:
 
 # 发现页
 
-## 舞台 <!-- #stage -->
+## 舞台 {#stage}
 
 - 验证码请求限流
 
-## 分类栏 <!-- #tabs -->
+## 分类栏 {#tabs}
 
 分类正文.
 
-## 列表 <!-- #list -->
+## 列表 {#list}
 
 列表正文.
 -- in/forged.md --
@@ -104,15 +104,15 @@ sections:
 
 # 发现页
 
-## 舞台 <!-- #stage -->
+## 舞台 {#stage}
 
 - 验证码请求限流
 
-## 分类栏 <!-- #tabs -->
+## 分类栏 {#tabs}
 
 分类正文.
 
-## 列表 <!-- #list -->
+## 列表 {#list}
 
 列表正文.
 -- in/stage-front.md --
@@ -124,12 +124,12 @@ pending: ["000000000000"]
 -- in/stage-more.md --
 
 - 验证码请求限流
-  - 同一手机号 `60` 秒内 `1` 次
+  - 同一手机号 {60} 秒内 {1} 次
   - 超限后返回统一提示
 -- in/stage-changed.md --
 
 - 验证码请求限流
-  - 同一手机号 `30` 秒内 `1` 次
+  - 同一手机号 {30} 秒内 {1} 次
   - 超限后返回统一提示
 -- want/confirmed.md --
 ---
@@ -138,20 +138,20 @@ scope:
   - "src/discover/**"
 sections:
   stage:
-    confirmed_hash: "485c6a49f972"
+    confirmed_hash: "7583e7ac62f1"
 ---
 
 # 发现页
 
-## 舞台 <!-- #stage -->
+## 舞台 {#stage}
 
 - 验证码请求限流
 
-## 分类栏 <!-- #tabs -->
+## 分类栏 {#tabs}
 
 分类正文.
 
-## 列表 <!-- #list -->
+## 列表 {#list}
 
 列表正文.
 -- want/pending.md --
@@ -161,22 +161,22 @@ scope:
   - "src/discover/**"
 sections:
   stage:
-    confirmed_hash: "485c6a49f972"
-    pending: ["646edd48b6e3", "b822e3681483"]
+    confirmed_hash: "7583e7ac62f1"
+    pending: ["9824b1f90034", "b822e3681483"]
 ---
 
 # 发现页
 
-## 舞台 <!-- #stage -->
+## 舞台 {#stage}
 
 - 验证码请求限流
-  - 同一手机号 `60` 秒内 `1` 次
+  - 同一手机号 {60} 秒内 {1} 次
   - 超限后返回统一提示
 
-## 分类栏 <!-- #tabs -->
+## 分类栏 {#tabs}
 
 分类正文.
 
-## 列表 <!-- #list -->
+## 列表 {#list}
 
 列表正文.

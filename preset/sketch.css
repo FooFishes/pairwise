@@ -1,0 +1,249 @@
+/*
+ * Pairwise 草图预设: 样式层与组件层.
+ * 每种显示端把本文件与 sketch.js 一起放进隔离环境中的草图文档, 不依赖任何显示端的页面与样式.
+ * 草图只写类名与属性, 不写颜色与字体; 颜色一律取下面的 --sk-* 变量.
+ */
+
+:root {
+  color-scheme: light;
+  --sk-bg: #ffffff;
+  --sk-fg: #1d1d1f;
+  --sk-muted: rgb(60 60 67 / 0.6);
+  --sk-line: rgb(60 60 67 / 0.28);
+  --sk-fill: rgb(118 118 128 / 0.1);
+  --sk-ph: rgb(118 118 128 / 0.22);
+  --sk-accent: #007aff;
+  --sk-danger: #ff3b30;
+  --sk-hl: rgb(0 122 255 / 0.16);
+  --sk-term-bg: #f6f6f8;
+  --sk-term-fg: #1d1d1f;
+  /* 圆角与间距各三档. */
+  --sk-r1: 6px;
+  --sk-r2: 8px;
+  --sk-r3: 10px;
+  --sk-s1: 4px;
+  --sk-s2: 6px;
+  --sk-s3: 10px;
+  --sk-font: -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC", "Hiragino Sans GB", "Helvetica Neue", "Microsoft YaHei", sans-serif;
+  --sk-mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+}
+
+/* 深色: 显示端用 theme 属性指定; 没有指定时跟随系统. */
+:root[theme="dark"] {
+  color-scheme: dark;
+  --sk-bg: #1c1c1e;
+  --sk-fg: #f5f5f7;
+  --sk-muted: rgb(235 235 245 / 0.6);
+  --sk-line: rgb(235 235 245 / 0.28);
+  --sk-fill: rgb(118 118 128 / 0.2);
+  --sk-ph: rgb(118 118 128 / 0.42);
+  --sk-accent: #0a84ff;
+  --sk-danger: #ff453a;
+  --sk-hl: rgb(10 132 255 / 0.28);
+  --sk-term-bg: #0d0d0f;
+  --sk-term-fg: #e5e5ea;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([theme]) {
+    color-scheme: dark;
+    --sk-bg: #1c1c1e;
+    --sk-fg: #f5f5f7;
+    --sk-muted: rgb(235 235 245 / 0.6);
+    --sk-line: rgb(235 235 245 / 0.28);
+    --sk-fill: rgb(118 118 128 / 0.2);
+    --sk-ph: rgb(118 118 128 / 0.42);
+    --sk-accent: #0a84ff;
+    --sk-danger: #ff453a;
+    --sk-hl: rgb(10 132 255 / 0.28);
+    --sk-term-bg: #0d0d0f;
+    --sk-term-fg: #e5e5ea;
+  }
+}
+
+/* 样式层: 字号 12px, 次要文字 11px; 原生元素直接有统一外观. */
+* { box-sizing: border-box; }
+html, body { margin: 0; background: transparent; }
+body {
+  font: 12px/1.5 var(--sk-font);
+  color: var(--sk-fg);
+  -webkit-font-smoothing: antialiased;
+  overflow: hidden;
+}
+p, h1, h2, h3, h4, ul, ol { margin: 0; }
+h1, h2, h3, h4 { font-size: 13px; font-weight: 600; }
+small, .muted { font-size: 11px; color: var(--sk-muted); }
+code, kbd, pre, .mono { font-family: var(--sk-mono); font-size: 11px; }
+button {
+  font: inherit;
+  color: inherit;
+  border: 0;
+  border-radius: 99px;
+  padding: 2px 10px;
+  background: var(--sk-bg);
+  box-shadow: 0 0 0 1px var(--sk-line) inset;
+  cursor: pointer;
+  white-space: nowrap;
+}
+button:disabled { opacity: 0.4; cursor: default; }
+input, textarea, select {
+  font: inherit;
+  color: inherit;
+  border: 0;
+  border-radius: var(--sk-r1);
+  padding: 3px 6px;
+  background: var(--sk-bg);
+  box-shadow: 0 0 0 1px var(--sk-line) inset;
+}
+[hidden], .sk-off { display: none !important; }
+
+/* 组件层. */
+.box {
+  display: block;
+  padding: var(--sk-s3);
+  border-radius: var(--sk-r3);
+  background: var(--sk-bg);
+  box-shadow: 0 0 0 1px var(--sk-line) inset;
+}
+.box + .box { margin-top: var(--sk-s2); }
+.row { display: flex; align-items: center; gap: var(--sk-s2); padding: 5px var(--sk-s2); border-radius: var(--sk-r1); }
+.grow { flex: 1; min-width: 0; }
+.ph { display: block; height: 8px; border-radius: 4px; background: var(--sk-ph); }
+.ph + .ph { margin-top: 7px; }
+.w30 { width: 30%; } .w40 { width: 40%; } .w50 { width: 50%; } .w60 { width: 60%; }
+.w70 { width: 70%; } .w80 { width: 80%; } .w90 { width: 90%; }
+.tag {
+  display: inline-block;
+  font-size: 11px;
+  line-height: 18px;
+  padding: 0 7px;
+  border-radius: 99px;
+  background: var(--sk-fill);
+  color: var(--sk-muted);
+  white-space: nowrap;
+}
+.accent { color: var(--sk-accent); }
+.box.accent, button.accent, .tag.accent { box-shadow: 0 0 0 1.5px var(--sk-accent) inset; }
+.tag.accent { background: color-mix(in srgb, var(--sk-accent) 14%, transparent); }
+button.danger { background: var(--sk-danger); color: #fff; box-shadow: none; }
+
+/* 「模拟」区: 里面的按钮触发被画的对象之外发生的事, 例如时间流逝或另一方的操作; 并排看时不显示. */
+.drive {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sk-s2);
+  margin-top: var(--sk-s2);
+  padding: var(--sk-s2) var(--sk-s2) var(--sk-s2) var(--sk-s3);
+  border: 1px dashed var(--sk-line);
+  border-radius: var(--sk-r2);
+}
+.drive::before { content: "模拟"; font-size: 11px; color: var(--sk-muted); }
+:root[mode="side"] .drive { display: none; }
+
+/* 终端: label 属性是标题栏; .cmd 行带提示符; .cursor 是光标. 编号画在左侧留白里, 不压住输出. */
+.term {
+  border-radius: var(--sk-r3);
+  background: var(--sk-term-bg);
+  color: var(--sk-term-fg);
+  box-shadow: 0 0 0 1px var(--sk-line) inset;
+  font: 11.5px/1.6 var(--sk-mono);
+  padding: var(--sk-s3) var(--sk-s3) var(--sk-s3) 28px;
+  word-break: break-all;
+}
+/* 每个子元素是一行或一段输出, 保留其中的换行; 子元素之间的缩进与换行不显示. */
+.term > * { white-space: pre-wrap; }
+.term[label]::before {
+  content: attr(label);
+  display: block;
+  margin: calc(-1 * var(--sk-s3)) calc(-1 * var(--sk-s3)) var(--sk-s2) -28px;
+  padding: 4px var(--sk-s3);
+  border-bottom: 1px solid var(--sk-line);
+  font: 11px/1.5 var(--sk-font);
+  color: var(--sk-muted);
+}
+.term .cmd::before { content: "$ "; color: var(--sk-muted); }
+.term .muted { font-family: var(--sk-font); }
+.cursor { display: inline-block; width: 7px; height: 13px; vertical-align: -2px; background: currentColor; animation: sk-blink 1s steps(1) infinite; }
+@keyframes sk-blink { 50% { opacity: 0; } }
+.term [n]::after { left: -22px; top: 2px; }
+
+/* 原生窗口: label 属性是标题栏, 左侧三个窗口按钮. */
+.window {
+  border-radius: var(--sk-r3);
+  background: var(--sk-bg);
+  box-shadow: 0 0 0 1px var(--sk-line) inset;
+  overflow: hidden;
+}
+.window::before {
+  content: attr(label);
+  display: block;
+  padding: 5px var(--sk-s3) 5px 52px;
+  border-bottom: 1px solid var(--sk-line);
+  background:
+    radial-gradient(circle at 14px 50%, var(--sk-ph) 4.5px, transparent 5px),
+    radial-gradient(circle at 28px 50%, var(--sk-ph) 4.5px, transparent 5px),
+    radial-gradient(circle at 42px 50%, var(--sk-ph) 4.5px, transparent 5px),
+    var(--sk-fill);
+  font-size: 11px;
+  font-weight: 600;
+  text-align: center;
+  color: var(--sk-muted);
+  min-height: 24px;
+}
+.window > * { margin: var(--sk-s3); }
+
+/* 系统通知: label 属性是应用名; 第一个子元素是标题, 其余是正文. 图标画在背景里, 伪元素留给应用名与编号. */
+.notice {
+  display: grid;
+  grid-template-columns: 1fr;
+  padding: var(--sk-s3) var(--sk-s3) var(--sk-s3) 48px;
+  min-height: 48px;
+  border-radius: 14px;
+  background: linear-gradient(var(--sk-ph), var(--sk-ph)) no-repeat 10px 10px / 28px 28px, var(--sk-bg);
+  box-shadow: 0 0 0 1px var(--sk-line) inset, 0 4px 12px rgb(0 0 0 / 0.08);
+}
+.notice[label]::before { content: attr(label); font-size: 11px; color: var(--sk-muted); }
+.notice > :first-child { font-weight: 600; }
+
+/* 编号: n 属性的元素左上角画圆形数字. 行内元素、标题、段落与 details 没有内边距, 数字画在元素左侧的留白里, 不压住自己与相邻的文字. */
+[n] { position: relative; }
+[n]::after {
+  content: attr(n);
+  position: absolute;
+  top: -7px;
+  left: -7px;
+  z-index: 2;
+  width: 15px;
+  height: 15px;
+  border-radius: 8px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--sk-fg);
+  color: var(--sk-bg);
+  font: 600 10px/1 var(--sk-font);
+  font-variant-numeric: tabular-nums;
+  pointer-events: none;
+}
+:where(span, button, a, b, i, em, strong, code, kbd, label, small, .tag, h1, h2, h3, h4, p, details)[n] { margin-left: 18px; }
+:where(span, button, a, b, i, em, strong, code, kbd, label, small, .tag, h1, h2, h3, h4, p, details)[n]::after { left: -18px; top: 1px; }
+.sk-hl { outline: 2px solid var(--sk-accent); outline-offset: 2px; border-radius: var(--sk-r1); }
+
+/* 运行时: 每个实例四周留出编号的位置; 并排看时各状态带标签, 实例不响应操作. */
+.sk-instance { padding: 9px 9px 10px; }
+.sk-side { display: grid; gap: var(--sk-s3); grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); }
+.sk-side.stack { grid-template-columns: 1fr; }
+.sk-cell { min-width: 0; }
+.sk-cell > .sk-label { padding: 0 9px; font-size: 11px; color: var(--sk-muted); }
+.sk-cell > .sk-label b { color: var(--sk-fg); font-weight: 600; }
+:root[mode="side"] .sk-instance { pointer-events: none; }
+:root[mode="side"] .cursor { animation: none; }
+
+/* 点选模式: 带编号的元素可以点选; 编辑模式: 带 sk-text 的文字可以直接改写. 两种模式下并排看的实例也响应鼠标. */
+:root[tool] .sk-instance { pointer-events: auto; }
+:root[tool="note"] .sk-instance { cursor: default; }
+:root[tool="note"] .sk-instance [n]:hover { outline: 2px solid var(--sk-accent); outline-offset: 2px; border-radius: var(--sk-r1); cursor: pointer; }
+:root[tool="edit"] [sk-text] { cursor: text; border-radius: 3px; box-shadow: 0 0 0 1px var(--sk-line); }
+:root[tool="edit"] [sk-text]:hover { box-shadow: 0 0 0 1px var(--sk-accent); }
+:root[tool="edit"] [sk-text]:focus { outline: 2px solid var(--sk-accent); outline-offset: 1px; box-shadow: none; }

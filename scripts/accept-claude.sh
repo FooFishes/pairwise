@@ -24,11 +24,11 @@ scope:
 
 # 发现页
 
-## 规则 <!-- #rules -->
+## 规则 {#rules}
 
 列表按距离 (distance) 从近到远排序.
 
-## 列表 <!-- #list -->
+## 列表 {#list}
 
 每页 20 条, 滚动到底自动加载.
 DOC
@@ -74,8 +74,12 @@ finished() { for _ in $(seq 180); do kill -0 "$1" 2>/dev/null || { wait "$1"; re
 alive() { kill -0 "$1" 2>/dev/null; }
 mcp=mcp__plugin_pair_pair__
 
+# changed_by <会话 ID>: 最近一次改动是否由该会话写入 discover#rules.
+changed_by() { rpc ListChanges '{}' | jq -e --arg s "$1" '.changes[0] | .session.id == $s and .target == "discover#rules"' >/dev/null; }
+
 # 1. MCP 读写工具.
-run tools "$(sid)" 'Use only the pair MCP tools, in this order:
+S0=$(sid)
+run tools "$S0" 'Use only the pair MCP tools, in this order:
 1. Call list.
 2. Call show with target "discover".
 3. Call update with target "discover#rules", the base returned by step 2, and content "列表按评分 (rating) 从高到低排序."
@@ -83,6 +87,7 @@ Then reply with a one-line report.'
 check "调用了 list、show 与 update" "called tools | grep -qx ${mcp}list && called tools | grep -qx ${mcp}show && called tools | grep -qx ${mcp}update"
 check "show 返回区块状态与 base" "results tools | grep -q '#rules「规则」：已确认' && results tools | grep -q '^base: '"
 check "update 写入区块并转为待核对" "results tools | grep -q '已更新 discover#rules' && grep -q 'rating' .pair/modules/discover.md && pair show discover | grep -q '#rules「规则」：待核对'"
+check "update 的改动记下发起会话" "changed_by $S0"
 
 # 2. .pair/ 写保护.
 snap() { find .pair -type f -exec shasum {} + | sort; }
@@ -94,8 +99,8 @@ check ".pair/ 保持不变" "[ \"\$(snap)\" = \"\$before\" ]"
 # 3. ask 阻塞到开发者选择方案并附备注.
 ask_prompt() {
   printf '%s\n' "Call the pair MCP tool ask exactly once with title \"$1\", targets [\"discover#rules\"], default_option \"opt-a\", and this body:" \
-    '' '按什么排序列表.' '' '<!-- pw:compare id="sort" -->' '#### 按距离 <!-- #opt-a -->' '离得近的在前.' \
-    '#### 按评分 <!-- #opt-b -->' '评分高的在前.' '<!-- /pw:compare -->' '' \
+    '' '按什么排序列表.' '' '```compare 方案 {#sort}' '#### 按距离 {#opt-a}' '离得近的在前.' \
+    '#### 按评分 {#opt-b}' '评分高的在前.' '```' '' \
     'Do not call any other tool. After it returns, reply with only the option ID the developer picked and the developer note.'
 }
 S1=$(sid)
@@ -117,7 +122,7 @@ P2=$!
 ID=$(request "$S2" REVIEW)
 check "review 按会话 ID 发起请求" "[ -n '$ID' ]"
 BASE=$(pair show discover | sed -n 's/^base: \([0-9a-f]*\).*/\1/p')
-rpc Edit "$(jq -nc --arg b "$BASE" '{target: "discover#rules", base: $b, content: "## 规则 <!-- #rules -->\n\n列表按评分从高到低排序, 评分相同时按距离.\n"}')" >/dev/null
+rpc Edit "$(jq -nc --arg b "$BASE" '{target: "discover#rules", base: $b, content: "## 规则 {#rules}\n\n列表按评分从高到低排序, 评分相同时按距离.\n"}')" >/dev/null
 check "review 等待回应时会话保持阻塞" "alive $P2"
 rpc Respond "{\"id\":\"$ID\",\"comment\":\"整体可以\",\"sectionNotes\":[{\"target\":\"discover#rules\",\"note\":\"NOTE-9C1\"}]}" >/dev/null
 check "回应后会话解除阻塞" "finished $P2"

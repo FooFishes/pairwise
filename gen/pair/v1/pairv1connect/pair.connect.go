@@ -51,10 +51,14 @@ const (
 	PairServiceLookupProcedure = "/pair.v1.PairService/Lookup"
 	// PairServiceCheckProcedure is the procedure name of the PairService's Check RPC.
 	PairServiceCheckProcedure = "/pair.v1.PairService/Check"
+	// PairServiceExportProcedure is the procedure name of the PairService's Export RPC.
+	PairServiceExportProcedure = "/pair.v1.PairService/Export"
 	// PairServiceSectionDiffProcedure is the procedure name of the PairService's SectionDiff RPC.
 	PairServiceSectionDiffProcedure = "/pair.v1.PairService/SectionDiff"
 	// PairServiceUpdateProcedure is the procedure name of the PairService's Update RPC.
 	PairServiceUpdateProcedure = "/pair.v1.PairService/Update"
+	// PairServiceDeleteProcedure is the procedure name of the PairService's Delete RPC.
+	PairServiceDeleteProcedure = "/pair.v1.PairService/Delete"
 	// PairServiceEditProcedure is the procedure name of the PairService's Edit RPC.
 	PairServiceEditProcedure = "/pair.v1.PairService/Edit"
 	// PairServiceEditPointProcedure is the procedure name of the PairService's EditPoint RPC.
@@ -73,6 +77,22 @@ const (
 	PairServiceListRequestsProcedure = "/pair.v1.PairService/ListRequests"
 	// PairServiceHookProcedure is the procedure name of the PairService's Hook RPC.
 	PairServiceHookProcedure = "/pair.v1.PairService/Hook"
+	// PairServiceAddNoteProcedure is the procedure name of the PairService's AddNote RPC.
+	PairServiceAddNoteProcedure = "/pair.v1.PairService/AddNote"
+	// PairServiceEditNoteProcedure is the procedure name of the PairService's EditNote RPC.
+	PairServiceEditNoteProcedure = "/pair.v1.PairService/EditNote"
+	// PairServiceDeleteNoteProcedure is the procedure name of the PairService's DeleteNote RPC.
+	PairServiceDeleteNoteProcedure = "/pair.v1.PairService/DeleteNote"
+	// PairServiceListNotesProcedure is the procedure name of the PairService's ListNotes RPC.
+	PairServiceListNotesProcedure = "/pair.v1.PairService/ListNotes"
+	// PairServiceDeliverNotesProcedure is the procedure name of the PairService's DeliverNotes RPC.
+	PairServiceDeliverNotesProcedure = "/pair.v1.PairService/DeliverNotes"
+	// PairServiceEditSketchProcedure is the procedure name of the PairService's EditSketch RPC.
+	PairServiceEditSketchProcedure = "/pair.v1.PairService/EditSketch"
+	// PairServiceListChangesProcedure is the procedure name of the PairService's ListChanges RPC.
+	PairServiceListChangesProcedure = "/pair.v1.PairService/ListChanges"
+	// PairServiceListSessionsProcedure is the procedure name of the PairService's ListSessions RPC.
+	PairServiceListSessionsProcedure = "/pair.v1.PairService/ListSessions"
 )
 
 var (
@@ -359,6 +379,13 @@ var (
 			Procedure:  PairServiceCheckProcedure,
 		}
 	})
+	pairServiceExportSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_pair_v1_pair_proto.Services().ByName("PairService").Methods().ByName("Export"),
+			Procedure:  PairServiceExportProcedure,
+		}
+	})
 	pairServiceSectionDiffSpec = sync.OnceValue(func() connect.Spec {
 		return connect.Spec{
 			StreamType: connect.StreamTypeUnary,
@@ -371,6 +398,13 @@ var (
 			StreamType: connect.StreamTypeUnary,
 			Schema:     v1.File_pair_v1_pair_proto.Services().ByName("PairService").Methods().ByName("Update"),
 			Procedure:  PairServiceUpdateProcedure,
+		}
+	})
+	pairServiceDeleteSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_pair_v1_pair_proto.Services().ByName("PairService").Methods().ByName("Delete"),
+			Procedure:  PairServiceDeleteProcedure,
 		}
 	})
 	pairServiceEditSpec = sync.OnceValue(func() connect.Spec {
@@ -436,6 +470,62 @@ var (
 			Procedure:  PairServiceHookProcedure,
 		}
 	})
+	pairServiceAddNoteSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_pair_v1_pair_proto.Services().ByName("PairService").Methods().ByName("AddNote"),
+			Procedure:  PairServiceAddNoteProcedure,
+		}
+	})
+	pairServiceEditNoteSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_pair_v1_pair_proto.Services().ByName("PairService").Methods().ByName("EditNote"),
+			Procedure:  PairServiceEditNoteProcedure,
+		}
+	})
+	pairServiceDeleteNoteSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_pair_v1_pair_proto.Services().ByName("PairService").Methods().ByName("DeleteNote"),
+			Procedure:  PairServiceDeleteNoteProcedure,
+		}
+	})
+	pairServiceListNotesSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_pair_v1_pair_proto.Services().ByName("PairService").Methods().ByName("ListNotes"),
+			Procedure:  PairServiceListNotesProcedure,
+		}
+	})
+	pairServiceDeliverNotesSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_pair_v1_pair_proto.Services().ByName("PairService").Methods().ByName("DeliverNotes"),
+			Procedure:  PairServiceDeliverNotesProcedure,
+		}
+	})
+	pairServiceEditSketchSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_pair_v1_pair_proto.Services().ByName("PairService").Methods().ByName("EditSketch"),
+			Procedure:  PairServiceEditSketchProcedure,
+		}
+	})
+	pairServiceListChangesSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_pair_v1_pair_proto.Services().ByName("PairService").Methods().ByName("ListChanges"),
+			Procedure:  PairServiceListChangesProcedure,
+		}
+	})
+	pairServiceListSessionsSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_pair_v1_pair_proto.Services().ByName("PairService").Methods().ByName("ListSessions"),
+			Procedure:  PairServiceListSessionsProcedure,
+		}
+	})
 )
 
 // PairServiceClient is a client for the pair.v1.PairService service.
@@ -447,9 +537,13 @@ type PairServiceClient interface {
 	Show(context.Context, *v1.ShowRequest) (*v1.ShowResponse, error)
 	Lookup(context.Context, *v1.LookupRequest) (*v1.LookupResponse, error)
 	Check(context.Context, *v1.CheckRequest) (*v1.CheckResponse, error)
+	// Export 生成适合阅读的 Markdown, 单向且不写入仓库.
+	Export(context.Context, *v1.ExportRequest) (*v1.ExportResponse, error)
 	SectionDiff(context.Context, *v1.SectionDiffRequest) (*v1.SectionDiffResponse, error)
 	// 写入
 	Update(context.Context, *v1.UpdateRequest) (*v1.UpdateResponse, error)
+	// Delete 删除文档及其草图; 一次可删除多篇, 互相引用的文档需要一起删除.
+	Delete(context.Context, *v1.DeleteRequest) (*v1.DeleteResponse, error)
 	Edit(context.Context, *v1.EditRequest) (*v1.EditResponse, error)
 	EditPoint(context.Context, *v1.EditPointRequest) (*v1.EditPointResponse, error)
 	Confirm(context.Context, *v1.ConfirmRequest) (*v1.ConfirmResponse, error)
@@ -461,6 +555,19 @@ type PairServiceClient interface {
 	ListRequests(context.Context, *v1.ListRequestsRequest) (*v1.ListRequestsResponse, error)
 	// 宿主
 	Hook(context.Context, *v1.HookRequest) (*v1.HookResponse, error)
+	// 意见: 开发者主动写下的意见先进入队列, 由开发者决定何时、以何种方式送出, 不自动送达 Agent.
+	AddNote(context.Context, *v1.AddNoteRequest) (*v1.AddNoteResponse, error)
+	EditNote(context.Context, *v1.EditNoteRequest) (*v1.EditNoteResponse, error)
+	DeleteNote(context.Context, *v1.DeleteNoteRequest) (*v1.DeleteNoteResponse, error)
+	// ListNotes 列出意见, 并把未送出的意见整理成带位置的文字.
+	ListNotes(context.Context, *v1.ListNotesRequest) (*v1.ListNotesResponse, error)
+	// DeliverNotes 把意见标为已送达, 记下送出方式.
+	DeliverNotes(context.Context, *v1.DeliverNotesRequest) (*v1.DeliverNotesResponse, error)
+	// EditSketch 改写草图中的一段文字, 只改草图文件, 不影响区块的状态.
+	EditSketch(context.Context, *v1.EditSketchRequest) (*v1.EditSketchResponse, error)
+	// 改动与会话活动
+	ListChanges(context.Context, *v1.ListChangesRequest) (*v1.ListChangesResponse, error)
+	ListSessions(context.Context, *v1.ListSessionsRequest) (*v1.ListSessionsResponse, error)
 }
 
 // NewPairServiceClient constructs a client for the pair.v1.PairService service. Multiple service
@@ -478,9 +585,13 @@ type PairServiceHandler interface {
 	Show(context.Context, *v1.ShowRequest) (*v1.ShowResponse, error)
 	Lookup(context.Context, *v1.LookupRequest) (*v1.LookupResponse, error)
 	Check(context.Context, *v1.CheckRequest) (*v1.CheckResponse, error)
+	// Export 生成适合阅读的 Markdown, 单向且不写入仓库.
+	Export(context.Context, *v1.ExportRequest) (*v1.ExportResponse, error)
 	SectionDiff(context.Context, *v1.SectionDiffRequest) (*v1.SectionDiffResponse, error)
 	// 写入
 	Update(context.Context, *v1.UpdateRequest) (*v1.UpdateResponse, error)
+	// Delete 删除文档及其草图; 一次可删除多篇, 互相引用的文档需要一起删除.
+	Delete(context.Context, *v1.DeleteRequest) (*v1.DeleteResponse, error)
 	Edit(context.Context, *v1.EditRequest) (*v1.EditResponse, error)
 	EditPoint(context.Context, *v1.EditPointRequest) (*v1.EditPointResponse, error)
 	Confirm(context.Context, *v1.ConfirmRequest) (*v1.ConfirmResponse, error)
@@ -492,6 +603,19 @@ type PairServiceHandler interface {
 	ListRequests(context.Context, *v1.ListRequestsRequest) (*v1.ListRequestsResponse, error)
 	// 宿主
 	Hook(context.Context, *v1.HookRequest) (*v1.HookResponse, error)
+	// 意见: 开发者主动写下的意见先进入队列, 由开发者决定何时、以何种方式送出, 不自动送达 Agent.
+	AddNote(context.Context, *v1.AddNoteRequest) (*v1.AddNoteResponse, error)
+	EditNote(context.Context, *v1.EditNoteRequest) (*v1.EditNoteResponse, error)
+	DeleteNote(context.Context, *v1.DeleteNoteRequest) (*v1.DeleteNoteResponse, error)
+	// ListNotes 列出意见, 并把未送出的意见整理成带位置的文字.
+	ListNotes(context.Context, *v1.ListNotesRequest) (*v1.ListNotesResponse, error)
+	// DeliverNotes 把意见标为已送达, 记下送出方式.
+	DeliverNotes(context.Context, *v1.DeliverNotesRequest) (*v1.DeliverNotesResponse, error)
+	// EditSketch 改写草图中的一段文字, 只改草图文件, 不影响区块的状态.
+	EditSketch(context.Context, *v1.EditSketchRequest) (*v1.EditSketchResponse, error)
+	// 改动与会话活动
+	ListChanges(context.Context, *v1.ListChangesRequest) (*v1.ListChangesResponse, error)
+	ListSessions(context.Context, *v1.ListSessionsRequest) (*v1.ListSessionsResponse, error)
 }
 
 // RegisterPairServiceHandler registers svc as the pair.v1.PairService implementation on server.
@@ -504,8 +628,10 @@ func RegisterPairServiceHandler(server *connect.Server, svc PairServiceHandler) 
 		connect.Method{Spec: pairServiceShowSpec(), Handler: adapter.show},
 		connect.Method{Spec: pairServiceLookupSpec(), Handler: adapter.lookup},
 		connect.Method{Spec: pairServiceCheckSpec(), Handler: adapter.check},
+		connect.Method{Spec: pairServiceExportSpec(), Handler: adapter.export},
 		connect.Method{Spec: pairServiceSectionDiffSpec(), Handler: adapter.sectionDiff},
 		connect.Method{Spec: pairServiceUpdateSpec(), Handler: adapter.update},
+		connect.Method{Spec: pairServiceDeleteSpec(), Handler: adapter.delete},
 		connect.Method{Spec: pairServiceEditSpec(), Handler: adapter.edit},
 		connect.Method{Spec: pairServiceEditPointSpec(), Handler: adapter.editPoint},
 		connect.Method{Spec: pairServiceConfirmSpec(), Handler: adapter.confirm},
@@ -515,6 +641,14 @@ func RegisterPairServiceHandler(server *connect.Server, svc PairServiceHandler) 
 		connect.Method{Spec: pairServiceRespondSpec(), Handler: adapter.respond},
 		connect.Method{Spec: pairServiceListRequestsSpec(), Handler: adapter.listRequests},
 		connect.Method{Spec: pairServiceHookSpec(), Handler: adapter.hook},
+		connect.Method{Spec: pairServiceAddNoteSpec(), Handler: adapter.addNote},
+		connect.Method{Spec: pairServiceEditNoteSpec(), Handler: adapter.editNote},
+		connect.Method{Spec: pairServiceDeleteNoteSpec(), Handler: adapter.deleteNote},
+		connect.Method{Spec: pairServiceListNotesSpec(), Handler: adapter.listNotes},
+		connect.Method{Spec: pairServiceDeliverNotesSpec(), Handler: adapter.deliverNotes},
+		connect.Method{Spec: pairServiceEditSketchSpec(), Handler: adapter.editSketch},
+		connect.Method{Spec: pairServiceListChangesSpec(), Handler: adapter.listChanges},
+		connect.Method{Spec: pairServiceListSessionsSpec(), Handler: adapter.listSessions},
 	)
 }
 
@@ -545,12 +679,20 @@ func (UnimplementedPairServiceHandler) Check(context.Context, *v1.CheckRequest) 
 	return nil, connect.NewError(connect.CodeUnimplemented, "pair.v1.PairService.Check is not implemented")
 }
 
+func (UnimplementedPairServiceHandler) Export(context.Context, *v1.ExportRequest) (*v1.ExportResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "pair.v1.PairService.Export is not implemented")
+}
+
 func (UnimplementedPairServiceHandler) SectionDiff(context.Context, *v1.SectionDiffRequest) (*v1.SectionDiffResponse, error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, "pair.v1.PairService.SectionDiff is not implemented")
 }
 
 func (UnimplementedPairServiceHandler) Update(context.Context, *v1.UpdateRequest) (*v1.UpdateResponse, error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, "pair.v1.PairService.Update is not implemented")
+}
+
+func (UnimplementedPairServiceHandler) Delete(context.Context, *v1.DeleteRequest) (*v1.DeleteResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "pair.v1.PairService.Delete is not implemented")
 }
 
 func (UnimplementedPairServiceHandler) Edit(context.Context, *v1.EditRequest) (*v1.EditResponse, error) {
@@ -587,6 +729,38 @@ func (UnimplementedPairServiceHandler) ListRequests(context.Context, *v1.ListReq
 
 func (UnimplementedPairServiceHandler) Hook(context.Context, *v1.HookRequest) (*v1.HookResponse, error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, "pair.v1.PairService.Hook is not implemented")
+}
+
+func (UnimplementedPairServiceHandler) AddNote(context.Context, *v1.AddNoteRequest) (*v1.AddNoteResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "pair.v1.PairService.AddNote is not implemented")
+}
+
+func (UnimplementedPairServiceHandler) EditNote(context.Context, *v1.EditNoteRequest) (*v1.EditNoteResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "pair.v1.PairService.EditNote is not implemented")
+}
+
+func (UnimplementedPairServiceHandler) DeleteNote(context.Context, *v1.DeleteNoteRequest) (*v1.DeleteNoteResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "pair.v1.PairService.DeleteNote is not implemented")
+}
+
+func (UnimplementedPairServiceHandler) ListNotes(context.Context, *v1.ListNotesRequest) (*v1.ListNotesResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "pair.v1.PairService.ListNotes is not implemented")
+}
+
+func (UnimplementedPairServiceHandler) DeliverNotes(context.Context, *v1.DeliverNotesRequest) (*v1.DeliverNotesResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "pair.v1.PairService.DeliverNotes is not implemented")
+}
+
+func (UnimplementedPairServiceHandler) EditSketch(context.Context, *v1.EditSketchRequest) (*v1.EditSketchResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "pair.v1.PairService.EditSketch is not implemented")
+}
+
+func (UnimplementedPairServiceHandler) ListChanges(context.Context, *v1.ListChangesRequest) (*v1.ListChangesResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "pair.v1.PairService.ListChanges is not implemented")
+}
+
+func (UnimplementedPairServiceHandler) ListSessions(context.Context, *v1.ListSessionsRequest) (*v1.ListSessionsResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "pair.v1.PairService.ListSessions is not implemented")
 }
 
 type pairServiceClient struct {
@@ -641,6 +815,14 @@ func (c *pairServiceClient) Check(ctx context.Context, req *v1.CheckRequest) (*v
 	return &res, nil
 }
 
+func (c *pairServiceClient) Export(ctx context.Context, req *v1.ExportRequest) (*v1.ExportResponse, error) {
+	var res v1.ExportResponse
+	if err := c.client.CallUnary(ctx, pairServiceExportSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
 func (c *pairServiceClient) SectionDiff(ctx context.Context, req *v1.SectionDiffRequest) (*v1.SectionDiffResponse, error) {
 	var res v1.SectionDiffResponse
 	if err := c.client.CallUnary(ctx, pairServiceSectionDiffSpec(), req, &res); err != nil {
@@ -652,6 +834,14 @@ func (c *pairServiceClient) SectionDiff(ctx context.Context, req *v1.SectionDiff
 func (c *pairServiceClient) Update(ctx context.Context, req *v1.UpdateRequest) (*v1.UpdateResponse, error) {
 	var res v1.UpdateResponse
 	if err := c.client.CallUnary(ctx, pairServiceUpdateSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *pairServiceClient) Delete(ctx context.Context, req *v1.DeleteRequest) (*v1.DeleteResponse, error) {
+	var res v1.DeleteResponse
+	if err := c.client.CallUnary(ctx, pairServiceDeleteSpec(), req, &res); err != nil {
 		return nil, err
 	}
 	return &res, nil
@@ -724,6 +914,70 @@ func (c *pairServiceClient) ListRequests(ctx context.Context, req *v1.ListReques
 func (c *pairServiceClient) Hook(ctx context.Context, req *v1.HookRequest) (*v1.HookResponse, error) {
 	var res v1.HookResponse
 	if err := c.client.CallUnary(ctx, pairServiceHookSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *pairServiceClient) AddNote(ctx context.Context, req *v1.AddNoteRequest) (*v1.AddNoteResponse, error) {
+	var res v1.AddNoteResponse
+	if err := c.client.CallUnary(ctx, pairServiceAddNoteSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *pairServiceClient) EditNote(ctx context.Context, req *v1.EditNoteRequest) (*v1.EditNoteResponse, error) {
+	var res v1.EditNoteResponse
+	if err := c.client.CallUnary(ctx, pairServiceEditNoteSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *pairServiceClient) DeleteNote(ctx context.Context, req *v1.DeleteNoteRequest) (*v1.DeleteNoteResponse, error) {
+	var res v1.DeleteNoteResponse
+	if err := c.client.CallUnary(ctx, pairServiceDeleteNoteSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *pairServiceClient) ListNotes(ctx context.Context, req *v1.ListNotesRequest) (*v1.ListNotesResponse, error) {
+	var res v1.ListNotesResponse
+	if err := c.client.CallUnary(ctx, pairServiceListNotesSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *pairServiceClient) DeliverNotes(ctx context.Context, req *v1.DeliverNotesRequest) (*v1.DeliverNotesResponse, error) {
+	var res v1.DeliverNotesResponse
+	if err := c.client.CallUnary(ctx, pairServiceDeliverNotesSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *pairServiceClient) EditSketch(ctx context.Context, req *v1.EditSketchRequest) (*v1.EditSketchResponse, error) {
+	var res v1.EditSketchResponse
+	if err := c.client.CallUnary(ctx, pairServiceEditSketchSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *pairServiceClient) ListChanges(ctx context.Context, req *v1.ListChangesRequest) (*v1.ListChangesResponse, error) {
+	var res v1.ListChangesResponse
+	if err := c.client.CallUnary(ctx, pairServiceListChangesSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *pairServiceClient) ListSessions(ctx context.Context, req *v1.ListSessionsRequest) (*v1.ListSessionsResponse, error) {
+	var res v1.ListSessionsResponse
+	if err := c.client.CallUnary(ctx, pairServiceListSessionsSpec(), req, &res); err != nil {
 		return nil, err
 	}
 	return &res, nil
@@ -803,6 +1057,18 @@ func (h pairServiceHandler) check(ctx context.Context, _ connect.Spec, stream co
 	return stream.Send(res)
 }
 
+func (h pairServiceHandler) export(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.ExportRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.Export(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
 func (h pairServiceHandler) sectionDiff(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
 	var req v1.SectionDiffRequest
 	if err := stream.Receive(&req); err != nil {
@@ -821,6 +1087,18 @@ func (h pairServiceHandler) update(ctx context.Context, _ connect.Spec, stream c
 		return err
 	}
 	res, err := h.svc.Update(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h pairServiceHandler) delete(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.DeleteRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.Delete(ctx, &req)
 	if err != nil {
 		return err
 	}
@@ -929,6 +1207,102 @@ func (h pairServiceHandler) hook(ctx context.Context, _ connect.Spec, stream con
 		return err
 	}
 	res, err := h.svc.Hook(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h pairServiceHandler) addNote(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.AddNoteRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.AddNote(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h pairServiceHandler) editNote(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.EditNoteRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.EditNote(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h pairServiceHandler) deleteNote(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.DeleteNoteRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.DeleteNote(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h pairServiceHandler) listNotes(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.ListNotesRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.ListNotes(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h pairServiceHandler) deliverNotes(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.DeliverNotesRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.DeliverNotes(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h pairServiceHandler) editSketch(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.EditSketchRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.EditSketch(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h pairServiceHandler) listChanges(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.ListChangesRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.ListChanges(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h pairServiceHandler) listSessions(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.ListSessionsRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.ListSessions(ctx, &req)
 	if err != nil {
 		return err
 	}

@@ -1,0 +1,155 @@
+# delete 删除文档与它的全部草图: 基准哈希必须等于当前内容; 有等待中的请求涉及这些文档,
+# 或其他文档还引用它们时一篇也不删; 互相引用的文档一起删除; 未送出的意见保留; 删除记入改动.
+
+exec git init -q -b main
+pair init
+pair update a --file in/a.md --sketch x=in/x.html --sketch x/y=in/y.html --overview in/o.html
+pair update b --file in/b.md
+pair update c --file in/c.md
+exists .pair/artifacts/a.html .pair/artifacts/a/x.html .pair/artifacts/a/x/y.html
+pair serve
+grab PORT 'http://127\.0\.0\.1:([0-9]+)/' stdout
+grab TOKEN '\?token=([A-Z0-9]+)' stdout
+grab PROJECT '#/p/([0-9a-f]{12})' stdout
+env UI=http://127.0.0.1:$PORT
+env RPC=$UI/pair.v1.PairService
+env H='Content-Type: application/json'
+http GET $UI/?token=$TOKEN
+grab COOKIE 'Set-Cookie: ([^;]+);' stdout
+
+pair show a
+grab A 'base: ([0-9a-f]{12})' stdout
+pair show b
+grab B 'base: ([0-9a-f]{12})' stdout
+
+# 参数: 不存在的文档、--base 个数不一致、基准哈希不对.
+! pair delete nope --base 000000000000
+stderr '未找到模块或流程「nope」'
+! pair delete a b --base $A
+stderr '--base 的个数（1）与文档的个数（2）不一致'
+! pair delete a --base 000000000000
+stderr '无法删除：a 的 --base 与当前内容不一致'
+
+# 其他文档还引用 a: 拒绝, 列出引用的位置.
+! pair delete a --base $A
+stderr '无法删除：其他文档还引用这些文档'
+stderr '.pair/modules/b.md:\d+ 引用了 @a#x'
+exists .pair/modules/a.md
+
+# 等待中的审阅涉及 a: 拒绝, 取消后放行.
+pair review a --timeout 30 &review&
+poll '等待开发者回应的请求：1' pair status
+! pair delete a b --base $A --base $B
+stderr '以下等待中的请求涉及这些文档'
+stderr 'r-1「审阅 a」'
+http -H 'Cookie: '$COOKIE -H $H POST $RPC/Respond '{"project":"'$PROJECT'","id":"r-1","cancel":true}'
+wait review
+
+# 读取之后文档被改过: 旧的基准哈希被拒绝.
+http -H 'Cookie: '$COOKIE -H $H POST $RPC/AddNote '{"project":"'$PROJECT'","target":"a#x","text":"这一块还要吗"}'
+stdin in/x-body.md
+pair update 'a#x' --base $A
+! pair delete a b --base $A --base $B
+stderr '无法删除：a 的 --base 与当前内容不一致'
+pair show a
+grab A 'base: ([0-9a-f]{12})' stdout
+
+# 一起删除互相引用的 a 与 b: 文档与全部草图删除, 未送出的意见保留.
+pair delete a b --base $A --base $B
+stdout '已删除 a（.pair/modules/a.md）'
+stdout '- 草图 .pair/artifacts/a.html'
+stdout '- 草图 .pair/artifacts/a/x/y.html'
+stdout '开发者对该文档有 1 条意见还没有送出'
+stdout '已删除 b（.pair/modules/b.md）'
+stdout '下一步：执行 `pair check`'
+! exists .pair/modules/a.md .pair/modules/b.md .pair/artifacts/a.html .pair/artifacts/a
+exists .pair/modules/c.md
+pair list
+! stdout '^- a '
+pair check
+stdout '检查通过'
+http -H 'Cookie: '$COOKIE -H $H POST $RPC/ListNotes '{"project":"'$PROJECT'"}'
+stdout '这一块还要吗'
+http -H 'Cookie: '$COOKIE -H $H POST $RPC/ListChanges '{"project":"'$PROJECT'"}'
+stdout '"deleted":\s*true'
+pair serve --stop
+
+-- .gitignore --
+.tmp/
+-- in/a.md --
+---
+id: a
+scope:
+  - "src/a/**"
+---
+
+# 甲
+
+总览。
+
+```sketch 总览
+```
+
+## 区块 X {#x}
+
+说明，见 @b#z。
+
+```sketch 区块 X
+```
+
+- 规则。
+
+### 小节 Y {#y}
+
+```sketch 小节 Y
+```
+
+- 小节规则。
+-- in/x.html --
+<sketch><p>x</p></sketch>
+-- in/y.html --
+<sketch><p>y</p></sketch>
+-- in/o.html --
+<sketch><p>o</p></sketch>
+-- in/x-body.md --
+说明改过。
+
+```sketch 区块 X
+```
+
+- 规则。
+
+### 小节 Y {#y}
+
+```sketch 小节 Y
+```
+
+- 小节规则。
+-- in/b.md --
+---
+id: b
+scope:
+  - "src/b/**"
+---
+
+# 乙
+
+## 区块 Z {#z}
+
+说明，见 @a#x。
+
+- 规则。
+-- in/c.md --
+---
+id: c
+scope:
+  - "src/c/**"
+---
+
+# 丙
+
+## 区块 W {#w}
+
+说明。
+
+- 规则。

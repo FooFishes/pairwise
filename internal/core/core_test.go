@@ -26,15 +26,15 @@ scope:
 
 导语.
 
-## 舞台 <!-- #stage -->
+## 舞台 {#stage}
 
 舞台正文.
 
-## 分类栏 <!-- #tabs -->
+## 分类栏 {#tabs}
 
 分类正文.
 
-## 列表 <!-- #list -->
+## 列表 {#list}
 
 列表正文.
 `
@@ -132,7 +132,7 @@ func TestUpdateSectionKeepsBytes(t *testing.T) {
 			t.Errorf("未改动区块 %s 字节变化: %q", id, section(after, id))
 		}
 	}
-	if got := section(after, "list"); got != "## 列表 <!-- #list -->\n\n新的列表正文.\n" {
+	if got := section(after, "list"); got != "## 列表 {#list}\n\n新的列表正文.\n" {
 		t.Errorf("list = %q", got)
 	}
 	if strings.Count(resp.Diff, "\n-") != 1 || !strings.Contains(resp.Diff, "-列表正文.") {
@@ -183,11 +183,11 @@ func TestUpdateMarksPending(t *testing.T) {
 	w := newWorkspace(t)
 	conf := must(w.Confirm(ctx, &pairv1.ConfirmRequest{Target: "discover#tabs"}))
 	confirmed := w.read(t, doc.KindModule, "discover").Meta("tabs").ConfirmedHash
-	added := "分类正文.\n\n- 推荐排序每 `30` 秒刷新\n  - 失败时退避 `2` 次\n- 切换分类保留滚动位置\n"
+	added := "分类正文.\n\n- 推荐排序每 {30} 秒刷新\n  - 失败时退避 {2} 次\n- 切换分类保留滚动位置\n"
 	resp := must(w.Update(ctx, &pairv1.UpdateRequest{Target: "discover#tabs", Base: conf.Base, Content: added}))
 	d := w.read(t, doc.KindModule, "discover")
 	if d.Status(d.Section("tabs")) != doc.StatusConfirmed || d.Meta("tabs").ConfirmedHash != confirmed ||
-		!slices.Equal(pendingHeads(d, "tabs"), []string{"推荐排序每 `30` 秒刷新", "切换分类保留滚动位置"}) {
+		!slices.Equal(pendingHeads(d, "tabs"), []string{"推荐排序每 {30} 秒刷新", "切换分类保留滚动位置"}) {
 		t.Fatalf("补充条目后:\n%s", d.Raw)
 	}
 	// stage 与 list 从未确认, 计入待核对区块; tabs 只计待核对条目.
@@ -195,7 +195,7 @@ func TestUpdateMarksPending(t *testing.T) {
 		t.Errorf("status = %v", st)
 	}
 	// 再次提交同样的内容并在待核对条目下追加细则: 整个条目仍待核对, 不因重写而变成已确认.
-	more := strings.Replace(added, "  - 失败时退避 `2` 次\n", "  - 失败时退避 `2` 次\n  - 退避间隔 `5` 秒\n", 1)
+	more := strings.Replace(added, "  - 失败时退避 {2} 次\n", "  - 失败时退避 {2} 次\n  - 退避间隔 {5} 秒\n", 1)
 	must(w.Update(ctx, &pairv1.UpdateRequest{Target: "discover#tabs", Base: resp.Base, Content: more}))
 	d = w.read(t, doc.KindModule, "discover")
 	if d.Status(d.Section("tabs")) != doc.StatusConfirmed || len(d.Meta("tabs").Pending) != 2 || len(d.Pending(d.Section("tabs"))) != 2 {
@@ -208,13 +208,13 @@ func TestUpdateMarksPending(t *testing.T) {
 		t.Fatalf("确认后 tabs = %+v", m)
 	}
 	// 改动已确认的文字: 区块转为待核对, 被改的条目同时记为待核对.
-	must(w.Update(ctx, &pairv1.UpdateRequest{Target: "discover#tabs", Base: conf.Base, Content: strings.Replace(more, "`30` 秒", "`60` 秒", 1)}))
+	must(w.Update(ctx, &pairv1.UpdateRequest{Target: "discover#tabs", Base: conf.Base, Content: strings.Replace(more, "{30} 秒", "{60} 秒", 1)}))
 	d = w.read(t, doc.KindModule, "discover")
-	if d.Status(d.Section("tabs")) != doc.StatusPending || !slices.Equal(pendingHeads(d, "tabs"), []string{"推荐排序每 `60` 秒刷新"}) {
+	if d.Status(d.Section("tabs")) != doc.StatusPending || !slices.Equal(pendingHeads(d, "tabs"), []string{"推荐排序每 {60} 秒刷新"}) {
 		t.Errorf("改动已确认文字后:\n%s", d.Raw)
 	}
 	// 未确认过的区块没有可对照的确认内容, 不标记条目.
-	must(w.Update(ctx, &pairv1.UpdateRequest{Target: "discover#list", Base: w.showBase(t, "discover"), Content: "列表正文.\n\n- 每页 `20` 条\n"}))
+	must(w.Update(ctx, &pairv1.UpdateRequest{Target: "discover#list", Base: w.showBase(t, "discover"), Content: "列表正文.\n\n- 每页 {20} 条\n"}))
 	if d = w.read(t, doc.KindModule, "discover"); d.Meta("list") != nil {
 		t.Errorf("list = %+v", d.Meta("list"))
 	}
@@ -225,7 +225,7 @@ func TestEditPoint(t *testing.T) {
 	w := newWorkspace(t)
 	conf := must(w.Confirm(ctx, &pairv1.ConfirmRequest{Target: "discover#tabs"}))
 	must(w.Update(ctx, &pairv1.UpdateRequest{Target: "discover#tabs", Base: conf.Base,
-		Content: "分类正文.\n\n- 推荐排序每 `30` 秒刷新\n  - 失败时退避 `2` 次\n- 切换分类保留滚动位置\n- 多余的条目\n"}))
+		Content: "分类正文.\n\n- 推荐排序每 {30} 秒刷新\n  - 失败时退避 {2} 次\n- 切换分类保留滚动位置\n- 多余的条目\n"}))
 	edit := func(point string, op pairv1.PointOp, old, value string) (*doc.Document, error) {
 		_, err := w.EditPoint(ctx, &pairv1.EditPointRequest{Target: "discover#tabs", Point: point, Op: op, OldValue: old, Value: value})
 		return w.read(t, doc.KindModule, "discover"), err
@@ -241,7 +241,7 @@ func TestEditPoint(t *testing.T) {
 	}{
 		"条目已变化":  {"000000000000", "2", "3", connect.CodeAborted},
 		"旧值不符":   {child.Hash, "9", "3", connect.CodeInvalidArgument},
-		"新值含反引号": {child.Hash, "2", "`3`", connect.CodeInvalidArgument},
+		"新值含花括号": {child.Hash, "2", "{3}", connect.CodeInvalidArgument},
 	} {
 		if got, err := edit(c.point, pairv1.PointOp_POINT_OP_SET_VALUE, c.old, c.value); connect.CodeOf(err) != c.code || string(got.Raw) != before {
 			t.Errorf("%s: err = %v", name, err)
@@ -253,11 +253,11 @@ func TestEditPoint(t *testing.T) {
 
 	// 改细则里的值: 包含它的待核对条目随之接受, 确认原文刷新为含该条目的内容.
 	d = must(edit(child.Hash, pairv1.PointOp_POINT_OP_SET_VALUE, "2", "3"))
-	if !strings.Contains(section(d, "tabs"), "  - 失败时退避 `3` 次\n") || d.Status(d.Section("tabs")) != doc.StatusConfirmed ||
+	if !strings.Contains(section(d, "tabs"), "  - 失败时退避 {3} 次\n") || d.Status(d.Section("tabs")) != doc.StatusConfirmed ||
 		!slices.Equal(pendingHeads(d, "tabs"), []string{"切换分类保留滚动位置", "多余的条目"}) {
 		t.Fatalf("改值后:\n%s", d.Raw)
 	}
-	if diff := must(w.SectionDiff(ctx, &pairv1.SectionDiffRequest{Target: "discover#tabs"})); !strings.Contains(diff.Confirmed, "`3` 次") || strings.Contains(diff.Confirmed, "切换分类") {
+	if diff := must(w.SectionDiff(ctx, &pairv1.SectionDiffRequest{Target: "discover#tabs"})); !strings.Contains(diff.Confirmed, "{3} 次") || strings.Contains(diff.Confirmed, "切换分类") {
 		t.Errorf("确认原文 = %q", diff.Confirmed)
 	}
 	// 更新其他区块不影响本区块的待核对条目.
@@ -278,7 +278,7 @@ func TestEditPoint(t *testing.T) {
 
 	// 区块因已确认文字被改而待核对时, 接受条目不会让区块变为已确认.
 	must(w.Update(ctx, &pairv1.UpdateRequest{Target: "discover#tabs", Base: w.showBase(t, "discover"),
-		Content: "分类正文.\n\n- 推荐排序每 `30` 秒刷新\n  - 失败时退避 `3` 次\n- 新增条目\n"}))
+		Content: "分类正文.\n\n- 推荐排序每 {30} 秒刷新\n  - 失败时退避 {3} 次\n- 新增条目\n"}))
 	d = w.read(t, doc.KindModule, "discover")
 	if !slices.Equal(pendingHeads(d, "tabs"), []string{"新增条目"}) || d.Status(d.Section("tabs")) != doc.StatusPending {
 		t.Fatalf("删去已确认条目后:\n%s", d.Raw)
@@ -293,23 +293,23 @@ func TestEditPoint(t *testing.T) {
 func TestUpdateBaseline(t *testing.T) {
 	w := newWorkspace(t)
 	skeleton := "---\nid: shop\nscope: [\"lib/shop/**\"]\n---\n\n# 选店\n"
-	created := must(w.Update(ctx, &pairv1.UpdateRequest{Target: "shop", Content: skeleton + "\n## 入口 <!-- #entry -->\n\n入口正文.\n", Baseline: true}))
+	created := must(w.Update(ctx, &pairv1.UpdateRequest{Target: "shop", Content: skeleton + "\n## 入口 {#entry}\n\n入口正文.\n", Baseline: true}))
 	d := w.read(t, doc.KindModule, "shop")
 	if !created.Created || d.Status(d.Section("entry")) != doc.StatusConfirmed {
 		t.Fatalf("新建 = %v\n%s", created, d.Raw)
 	}
 	// 同时改动已有区块并追加新区块: 只有新区块入库为已确认.
-	in := strings.Replace(string(d.Raw), "入口正文.", "入口正文, 补充.", 1) + "\n## 列表 <!-- #list -->\n\n列表正文.\n"
+	in := strings.Replace(string(d.Raw), "入口正文.", "入口正文, 补充.", 1) + "\n## 列表 {#list}\n\n列表正文.\n"
 	must(w.Update(ctx, &pairv1.UpdateRequest{Target: "shop", Base: created.Base, Content: in, Baseline: true}))
 	d = w.read(t, doc.KindModule, "shop")
 	if d.Status(d.Section("list")) != doc.StatusConfirmed || d.Status(d.Section("entry")) != doc.StatusPending {
 		t.Errorf("追加后:\n%s", d.Raw)
 	}
-	if got := must(w.store.GetConfirmed(d.Meta("list").ConfirmedHash)); string(got) != "## 列表 <!-- #list -->\n\n列表正文." {
+	if got := must(w.store.GetConfirmed(d.Meta("list").ConfirmedHash)); string(got) != "## 列表 {#list}\n\n列表正文." {
 		t.Errorf("确认原文 = %q", got)
 	}
 	// 不带 --baseline 追加的区块为待核对.
-	must(w.Update(ctx, &pairv1.UpdateRequest{Target: "shop#more", Base: w.showBase(t, "shop"), Content: "## 更多 <!-- #more -->\n\n更多.\n"}))
+	must(w.Update(ctx, &pairv1.UpdateRequest{Target: "shop#more", Base: w.showBase(t, "shop"), Content: "## 更多 {#more}\n\n更多.\n"}))
 	if d = w.read(t, doc.KindModule, "shop"); d.Meta("more") != nil {
 		t.Errorf("普通更新写入了 confirmed_hash: %+v", d.Meta("more"))
 	}
@@ -343,7 +343,7 @@ func TestEdit(t *testing.T) {
 func TestEditConfirms(t *testing.T) {
 	w := newWorkspace(t)
 	before := w.read(t, doc.KindModule, "discover")
-	must(w.Edit(ctx, &pairv1.EditRequest{Target: "discover#list", Base: w.showBase(t, "discover"), Content: "## 列表 <!-- #list -->\n\n列表正文.\n"}))
+	must(w.Edit(ctx, &pairv1.EditRequest{Target: "discover#list", Base: w.showBase(t, "discover"), Content: "## 列表 {#list}\n\n列表正文.\n"}))
 	d := w.read(t, doc.KindModule, "discover")
 	for _, s := range d.Sections {
 		if want := s.ID == "list"; (d.Status(s) == doc.StatusConfirmed) != want {
@@ -377,14 +377,14 @@ func TestConfirmThenChanged(t *testing.T) {
 		t.Errorf("tabs = %v", tabs)
 	}
 	diff := must(w.SectionDiff(ctx, &pairv1.SectionDiffRequest{Target: "discover#tabs"}))
-	if !diff.Available || diff.Confirmed != "## 分类栏 <!-- #tabs -->\n\n分类正文." || !strings.Contains(diff.Current, "修正错别字") {
+	if !diff.Available || diff.Confirmed != "## 分类栏 {#tabs}\n\n分类正文." || !strings.Contains(diff.Current, "修正错别字") {
 		t.Errorf("diff = %v", diff)
 	}
 }
 
 // 合并冲突留下的冲突标记使文档无法解析: scope 仍按可读的 Frontmatter 反查, 只能以完整文档覆盖, 覆盖时沿用确认状态.
 func TestUpdateConflictedDoc(t *testing.T) {
-	stage := "## 舞台 <!-- #stage -->\n\n舞台正文.\n"
+	stage := "## 舞台 {#stage}\n\n舞台正文.\n"
 	tests := []struct {
 		name     string
 		conflict func(front, body string) string

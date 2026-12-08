@@ -25,7 +25,7 @@ stdout '^- #tabs「分类栏」：已确认$'
 # 小幅修改已确认区块: 保留 confirmed_hash, 回到待核对.
 stdin in/tabs-typo.md
 pair update 'discover#tabs' --base $BASE
-grep 'confirmed_hash: "e593f3421de7"' .pair/modules/discover.md
+grep 'confirmed_hash: "ca564ec070c8"' .pair/modules/discover.md
 pair show 'discover#tabs'
 stdout '^- #tabs「分类栏」：待核对（'
 pair status
@@ -56,11 +56,11 @@ scope:
 
 # 发现页
 
-## 舞台 <!-- #stage -->
+## 舞台 {#stage}
 
 舞台正文.
 
-## 分类栏 <!-- #tabs -->
+## 分类栏 {#tabs}
 
 分类正文.
 -- in/tabs-typo.md --
@@ -73,16 +73,16 @@ scope:
   - "src/discover/**"
 sections:
   tabs:
-    confirmed_hash: "e593f3421de7"
+    confirmed_hash: "ca564ec070c8"
 ---
 
 # 发现页
 
-## 舞台 <!-- #stage -->
+## 舞台 {#stage}
 
 舞台正文.
 
-## 分类栏 <!-- #tabs -->
+## 分类栏 {#tabs}
 
 分类正文.
 -- in/external.md --
@@ -99,10 +99,10 @@ sections:
 
 # 发现页
 
-## 舞台 <!-- #stage -->
+## 舞台 {#stage}
 
 舞台正文, 开发者在编辑器里改的.
 
-## 分类栏 <!-- #tabs -->
+## 分类栏 {#tabs}
 
 分类正文 (修正错别字).

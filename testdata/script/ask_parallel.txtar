@@ -65,15 +65,15 @@ pair wait r-4
 stdout '^请求 r-4「歇业门店如何展示」已取消，未收到开发者回应$'
 stdout '^下一步：如实告知开发者该请求未收到回应，不要自行假定结论$'
 
-# 卡片校验: 缺少方案对比容器或默认方案不在其中时拒绝, 退出码 2.
+# 卡片校验: 缺少方案对比块或默认方案不在其中时拒绝, 退出码 2.
 stdin in/card-bad.md
 exitcode 2 pair ask
 stderr '^决策卡片未通过校验，未提交：$'
-stderr '^- 正文第 1 行：决策卡片缺少 pw:compare 方案对比容器$'
-stderr '^  修复操作：使用 `<!-- pw:compare id="options" -->`'
+stderr '^- 正文第 1 行：决策卡片缺少方案对比块 compare$'
+stderr '^  修复操作：以 ```` ```compare <标题> ```` 开始'
 stdin in/card-bad-default.md
 exitcode 2 pair ask
-stderr 'default_option「opt-z」不在 pw:compare 的方案列表中'
+stderr 'default_option「opt-z」不在 compare 块的方案列表中'
 
 -- .gitignore --
 .tmp/
@@ -86,7 +86,7 @@ scope:
 
 # 发现页
 
-## 列表 <!-- #list -->
+## 列表 {#list}
 
 列表正文.
 -- in/card.md --
@@ -97,24 +97,24 @@ default_option: opt-a
 ---
 歇业门店在 @discover#list 中的处理.
 
-<!-- pw:compare id="options" -->
-#### 发现页剔除 <!-- #opt-a -->
+```compare 方案 {#options}
+#### 发现页剔除 {#opt-a}
 从列表剔除.
-#### 全部保留 <!-- #opt-b -->
+#### 全部保留 {#opt-b}
 保留并置灰.
-<!-- /pw:compare -->
+```
 -- in/card-early.md --
 ---
 title: 早期取舍
 ---
 还没有模块文档时的取舍.
 
-<!-- pw:compare id="options" -->
-#### 方案 A <!-- #a -->
+```compare 方案 {#options}
+#### 方案 A {#a}
 甲.
-#### 方案 B <!-- #b -->
+#### 方案 B {#b}
 乙.
-<!-- /pw:compare -->
+```
 -- in/card-bad.md --
 ---
 title: 缺对比
@@ -126,7 +126,7 @@ default_option: opt-z
 title: 默认方案不存在
 default_option: opt-z
 ---
-<!-- pw:compare id="options" -->
-#### 方案 A <!-- #a -->
+```compare 方案 {#options}
+#### 方案 A {#a}
 甲.
-<!-- /pw:compare -->
+```

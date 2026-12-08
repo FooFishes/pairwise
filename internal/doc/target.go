@@ -5,11 +5,11 @@ import (
 	"strings"
 )
 
-// Target 是 doc、doc#sec 或 doc#container/item 形式的定位路径.
+// Target 是 doc、doc#sec 或 doc#sec/sub 形式的定位路径; sec/sub 是区块与小节, 或带类型的块与其中的方案、场景.
 type Target struct {
 	Doc     string
 	Section string
-	// Item 只在容器局部命名空间的路径中出现, 此时 Section 是容器 ID.
+	// Item 是 ### 小节的 ID, 或带类型的块中方案与场景的 ID (此时 Section 是块的 ID).
 	Item string
 }
 
@@ -22,7 +22,7 @@ func ParseTarget(s string) (Target, error) {
 		t.Section, t.Item, hasItem = strings.Cut(rest, "/")
 	}
 	if !idRe.MatchString(t.Doc) || hasSec && !idRe.MatchString(t.Section) || hasItem && !idRe.MatchString(t.Item) {
-		return Target{}, fmt.Errorf("目标路径 %q 无效：应为 doc、doc#sec 或 doc#container/item，各段 ID 仅支持字母、数字、- 与 _", s)
+		return Target{}, fmt.Errorf("目标路径 %q 无效：应为 doc、doc#sec 或 doc#sec/sub，各段 ID 仅支持字母、数字、- 与 _", s)
 	}
 	return t, nil
 }

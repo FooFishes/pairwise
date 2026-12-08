@@ -14,15 +14,7 @@ import (
 	"github.com/FooFishes/pairwise/internal/doc"
 )
 
-const card = `影响 @discover#list.
-
-<!-- pw:compare id="options" -->
-#### 发现页剔除 <!-- #opt-a -->
-剔除.
-#### 全部保留 <!-- #opt-b -->
-保留.
-<!-- /pw:compare -->
-`
+const card = "影响 @discover#list.\n\n```compare 方案 {#options}\n#### 发现页剔除 {#opt-a}\n剔除.\n#### 全部保留 {#opt-b}\n保留.\n```\n"
 
 func (w *Workspace) ask(t *testing.T, session, title string) *pairv1.Interaction {
 	t.Helper()
@@ -63,7 +55,7 @@ func TestAskValidation(t *testing.T) {
 	must(w.Ask(ctx, &pairv1.AskRequest{Title: "早期", Body: strings.Replace(card, "@discover#list", "列表", 1)}))
 	for name, req := range map[string]*pairv1.AskRequest{
 		"缺标题":     {Body: card},
-		"缺对比容器":   {Title: "x", Body: "正文\n"},
+		"缺对比块":    {Title: "x", Body: "正文\n"},
 		"默认方案不存在": {Title: "x", Body: card, DefaultOption: "opt-c"},
 		"目标不可解析":  {Title: "x", Body: card, Targets: []string{"discover#nope"}},
 	} {

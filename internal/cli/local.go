@@ -25,15 +25,18 @@ import (
 
 // 本文件中的命令在进程内执行, 不经常驻进程: CI 与 git merge 期间不应拉起后台进程.
 
-// mergeAttr 是 .pair/.gitattributes 中注册合并驱动的规则.
-const mergeAttr = "*.md merge=pair"
+// mergeAttr 与 sketchAttr 是 .pair/.gitattributes 中为文档与草图注册合并驱动的规则.
+const (
+	mergeAttr  = "*.md merge=pair"
+	sketchAttr = "artifacts/** merge=pair-sketch"
+)
 
 // migrationGuide 是 init 输出的轻迁移指引: 先建骨架, 按模块渐进补齐, 首次抽出的区块以基线确认态入库.
 const migrationGuide = `轻迁移指引（由 Agent 执行，无需一次迁完）：
 1. 先建骨架：扫描源码顶层结构，为每个页面或子系统创建仅含 id、scope（关联源码的 Glob 列表）与导语的模块骨架：
    ` + "`pair update <id> --kind module <<'EOF'`（或 `--file <doc.md>`）" + `。
-2. 按模块渐进补齐：首次处理某个模块时再拆分 ` + "`## 标题 <!-- #sec -->`" + ` 区块，使用 Mermaid、pw-layout 等可视化组件表达结构与流程；
-   跨模块链路写入流程文档（` + "`--kind flow`" + `，正文通过 ` + "`@module#sec`" + ` 引用），业务类代码 TODO 迁入 ` + "`<!-- pw:workaround id=\"...\" -->`" + ` 并写明解除条件。
+2. 按模块渐进补齐：首次处理某个模块时再拆分 ` + "`## 标题 {#sec}`" + ` 区块，每个区块依次写说明、视图、规则与例外，界面用草图表达（` + "`pair update <doc#sec> --sketch <file>`" + `）；
+   跨模块链路写入流程文档（` + "`--kind flow`" + `，正文通过 ` + "`@module#sec`" + ` 引用），业务类代码 TODO 迁入 ` + "```` ```workaround 标题 {until=\"<解除条件>\"} ````" + ` 块。
 3. 基线确认态入库：首次从已有代码抽取的区块附加 ` + "`--baseline`" + ` 写入（新建文档或向骨架追加区块时均可），直接记为已确认规则；
    需要开发者决策之处使用 ` + "`pair ask`" + ` 发起决策卡片。核对后归档或移除原有的重复长篇综述文档。
 4. 校验：执行 ` + "`pair check`" + ` 修复全部错误，并用 ` + "`pair lookup <path...>`" + ` 抽查源码能否反查到对应模块。
@@ -73,8 +76,10 @@ func (a *app) initCmd() *cobra.Command {
 			default:
 				t.Line("- 已保留现有 %s", r.Rel(cfg))
 			}
-			if err := ensureLine(filepath.Join(r.PairDir, ".gitattributes"), mergeAttr); err != nil {
-				return err
+			for _, line := range []string{mergeAttr, sketchAttr} {
+				if err := ensureLine(filepath.Join(r.PairDir, ".gitattributes"), line); err != nil {
+					return err
+				}
 			}
 			if err := r.Git.SetConfig(ctx, "merge.pair.name", "Pairwise 结构化三路合并"); err != nil {
 				return err
@@ -87,12 +92,16 @@ func (a *app) initCmd() *cobra.Command {
 				{"merge.pair-virtual.name", "Pairwise 结构化三路合并（交叉合并基）"},
 				{"merge.pair-virtual.driver", "pair merge-driver --virtual --marker-size %L %O %A %B"},
 				{"merge.pair.recursive", "pair-virtual"},
+				// 草图不自动合并: 两个分支都改了同一张草图时驱动保留 HEAD 的版本并报告冲突.
+				{"merge.pair-sketch.name", "Pairwise 草图合并"},
+				{"merge.pair-sketch.driver", "pair merge-driver --sketch %O %A %B %P"},
 			} {
 				if err := r.Git.SetConfig(ctx, kv[0], kv[1]); err != nil {
 					return err
 				}
 			}
 			t.Line("- 已注册 Git 合并驱动 merge.pair（.pair/.gitattributes：%s）", mergeAttr)
+			t.Line("- 已注册 Git 合并驱动 merge.pair-sketch（.pair/.gitattributes：%s）", sketchAttr)
 			t.Line("")
 			t.WriteString(migrationGuide)
 			_, err = io.WriteString(cmd.OutOrStdout(), t.String())
@@ -143,7 +152,7 @@ func load(ctx context.Context) (*repo.Repo, *repo.Index, error) {
 	if err != nil {
 		return nil, nil, err
 	}
-	ix, err := r.Load()
+	ix, err := r.Load(ctx)
 	return r, ix, err
 }
 
@@ -224,13 +233,25 @@ func missingDiags(ms []check.Missing) []*pairv1.Diagnostic {
 }
 
 func (a *app) mergeDriverCmd() *cobra.Command {
-	var virtual bool
+	var virtual, sketch bool
 	var markerSize int
 	cmd := &cobra.Command{
-		Use:   "merge-driver <base> <ours> <theirs>",
+		Use:   "merge-driver <base> <ours> <theirs> [<path>]",
 		Short: "供 Git merge/rebase 调用的结构化三路合并驱动（结果写回 <ours>）",
-		Args:  cobra.ExactArgs(3),
+		Args:  cobra.RangeArgs(3, 4),
 		RunE: func(cmd *cobra.Command, args []string) error {
+			if sketch {
+				// 不读取三个版本: <ours> 保持 HEAD 的版本, 以非零状态退出, Git 据此判为冲突.
+				path := "<草图>"
+				if len(args) == 4 {
+					path = args[3]
+				}
+				fmt.Fprint(cmd.ErrOrStderr(), output.SketchConflict(path))
+				return exitCode(1)
+			}
+			if len(args) != 3 {
+				return usagef("merge-driver 只在 --sketch 时接受第四个参数 <path>")
+			}
 			front, err := readFront(args)
 			if err != nil {
 				return err
@@ -279,6 +300,7 @@ func (a *app) mergeDriverCmd() *cobra.Command {
 			return exitCode(1)
 		},
 	}
+	cmd.Flags().BoolVar(&sketch, "sketch", false, "用于草图文件：不自动合并，保留 <ours>（HEAD）的版本并报告冲突；<path> 是草图在仓库中的路径")
 	cmd.Flags().BoolVar(&virtual, "virtual", false, "用于交叉合并多个合并基：存在冲突或无法解析时按行合并且以 0 退出，结果作为外层合并的虚拟 base")
 	cmd.Flags().IntVar(&markerSize, "marker-size", 7, "按行合并时冲突标记的长度（由 Git 通过 %L 传入）")
 	return cmd

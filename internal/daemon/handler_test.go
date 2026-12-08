@@ -9,6 +9,7 @@ import (
 	"io"
 	"net"
 	"net/http"
+	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -17,6 +18,7 @@ import (
 	"strings"
 	"sync/atomic"
 	"testing"
+	"testing/fstest"
 	"time"
 
 	"connectrpc.com/connect/v2"
@@ -500,5 +502,17 @@ func TestKeepErrorMessage(t *testing.T) {
 	}
 	if _, err := c.Status(context.Background(), &pairv1.StatusRequest{Project: "missing"}); connect.CodeOf(err) != connect.CodeNotFound {
 		t.Fatalf("未登记的项目: %v", err)
+	}
+}
+
+// TestUIFrameSrc 确认工作台页面禁止子框架加载任何地址: 草图的 iframe 只能是 srcdoc, 草图导航到别处时被拦截.
+func TestUIFrameSrc(t *testing.T) {
+	fsys := fstest.MapFS{"index.html": {Data: []byte("<!doctype html>")}}
+	for _, p := range []string{"/", "/index.html", "/#/p/x"} {
+		rec := httptest.NewRecorder()
+		ui(fsys)(rec, httptest.NewRequest(http.MethodGet, p, nil))
+		if got := rec.Header().Get("Content-Security-Policy"); got != "frame-src 'none'" {
+			t.Errorf("%s: Content-Security-Policy = %q", p, got)
+		}
 	}
 }

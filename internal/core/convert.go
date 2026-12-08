@@ -31,6 +31,11 @@ func summary(e *repo.Entry) *pairv1.DocSummary {
 		}
 		s.WorkaroundCount += workarounds(sec.Blocks)
 	}
+	for _, r := range d.Refs {
+		if r.Target.Doc != e.ID && !slices.Contains(s.Refs, r.Target.Doc) {
+			s.Refs = append(s.Refs, r.Target.Doc)
+		}
+	}
 	return s
 }
 
@@ -57,7 +62,16 @@ func toDoc(ix *repo.Index, e *repo.Entry) (*pairv1.Doc, error) {
 		return out, err
 	}
 	out.Title = d.Title
-	out.Base = doc.FileHash(d.Raw)
+	sketches := ix.Sketches(e.ID, d)
+	out.Base = doc.FileHash(doc.Bundle(d.Raw, sketches))
+	for _, r := range d.Sketches() {
+		rel := doc.SketchPath(e.ID, r.Key)
+		raw, ok := sketches[r.Key]
+		out.Sketches = append(out.Sketches, &pairv1.Sketch{
+			Key: r.Key, Title: r.Title, Path: repo.Dir + "/" + rel, Exists: ok,
+			Unmerged: ix.Unmerged[rel], ConflictMarkers: doc.HasMarkers(raw),
+		})
+	}
 	out.Scope = d.Front.Scope
 	out.PreambleMarkdown = string(d.Text(d.Preamble))
 	out.PreambleBlocks = toBlocks(d, d.PreambleBlocks)
@@ -101,28 +115,54 @@ func toPoints(d *doc.Document, ps []*doc.Point, pending []string) []*pairv1.Poin
 		if p.Block.Kind != doc.BlockMarkdown {
 			b = toBlocks(d, []doc.Block{p.Block})[0]
 		}
+		if p.Part == doc.PartHeading {
+			b.Title = p.Block.Title
+		}
 		out = append(out, &pairv1.Point{
 			Hash:     p.Hash,
 			Pending:  slices.Contains(pending, p.Hash),
 			Marker:   p.Marker,
 			Block:    b,
 			Children: toPoints(d, p.Children, pending),
+			Part:     pairv1.PointPart(p.Part),
+			Num:      int32(p.Num),
+			Row:      p.Row,
 		})
 	}
 	return out
 }
 
+// blockKinds 把文档模型的块种类映射到契约中的种类.
+var blockKinds = map[doc.BlockKind]pairv1.BlockKind{
+	doc.BlockMarkdown:   pairv1.BlockKind_BLOCK_KIND_MARKDOWN,
+	doc.BlockMermaid:    pairv1.BlockKind_BLOCK_KIND_MERMAID,
+	doc.BlockCompare:    pairv1.BlockKind_BLOCK_KIND_COMPARE,
+	doc.BlockScenarios:  pairv1.BlockKind_BLOCK_KIND_SCENARIOS,
+	doc.BlockWorkaround: pairv1.BlockKind_BLOCK_KIND_WORKAROUND,
+	doc.BlockSketch:     pairv1.BlockKind_BLOCK_KIND_SKETCH,
+}
+
 func toBlocks(d *doc.Document, bs []doc.Block) []*pairv1.Block {
 	var out []*pairv1.Block
 	for _, b := range bs {
+		var sketch string
+		if b.Kind == doc.BlockSketch {
+			for _, r := range d.Sketches() {
+				if r.Line == b.Line {
+					sketch = repo.Dir + "/" + doc.SketchPath(d.Front.ID, r.Key)
+				}
+			}
+		}
 		out = append(out, &pairv1.Block{
-			Kind:      pairv1.BlockKind(b.Kind),
+			Sketch:    sketch,
+			Kind:      blockKinds[b.Kind],
 			Markdown:  string(d.Text(b.Span)),
 			Code:      b.Code,
-			Layout:    toLayout(b.Layout),
 			Id:        b.ID,
 			Items:     toItems(d, b.Items),
 			Condition: b.Condition,
+			Title:     b.Title,
+			Body:      string(d.Text(b.Body)),
 		})
 	}
 	return out
@@ -141,14 +181,6 @@ func toItems(d *doc.Document, items []doc.Item) []*pairv1.BlockItem {
 	return out
 }
 
-func toLayout(ns []*doc.LayoutNode) []*pairv1.LayoutNode {
-	var out []*pairv1.LayoutNode
-	for _, n := range ns {
-		out = append(out, &pairv1.LayoutNode{Label: n.Label, Children: toLayout(n.Children)})
-	}
-	return out
-}
-
 func toDiagnostic(d check.Diagnostic) *pairv1.Diagnostic {
 	return &pairv1.Diagnostic{
 		Severity: pairv1.Severity(d.Severity),
@@ -160,7 +192,7 @@ func toDiagnostic(d check.Diagnostic) *pairv1.Diagnostic {
 	}
 }
 
-// toCard 转换决策卡片: 正文按预设组件切分 (## 区块以其标题行开头), 方案取首个 pw:compare 容器.
+// toCard 转换决策卡片: 正文按预设组件切分 (## 区块以其标题行开头), 方案取首个 compare 块.
 func toCard(d *doc.Document, targets []string, defaultOption string) *pairv1.AskCard {
 	out := &pairv1.AskCard{Body: string(d.Raw), Blocks: toBlocks(d, d.PreambleBlocks), Targets: targets, DefaultOption: defaultOption}
 	blocks := slices.Clone(d.PreambleBlocks)

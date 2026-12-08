@@ -110,7 +110,7 @@ func TestInitIdempotent(t *testing.T) {
 	if got := readFile(t, cfg); got != "ask_wait_timeout_secs = 30\n" {
 		t.Errorf("config.toml 被覆盖: %q", got)
 	}
-	if got := readFile(t, filepath.Join(root, ".pair/.gitattributes")); got != mergeAttr+"\n" {
+	if got := readFile(t, filepath.Join(root, ".pair/.gitattributes")); got != mergeAttr+"\n"+sketchAttr+"\n" {
 		t.Errorf(".gitattributes = %q", got)
 	}
 }
@@ -120,10 +120,10 @@ id: discover
 scope: ["src/**"]
 ---
 
-## 舞台 <!-- #stage -->
+## 舞台 {#stage}
 转盘
 
-## 列表 <!-- #list -->
+## 列表 {#list}
 按距离排序
 `
 

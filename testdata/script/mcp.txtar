@@ -25,6 +25,25 @@ stderr '^修复操作：先执行 `pair show discover`'
 ! mcpcall list kind=bad
 stderr '^修复操作：传入 kind=module 或 kind=flow'
 
+# 草图: update 的 sketches 与 sketch、show 的 sketch 与 CLI 的 --sketch 同义.
+mcpcall update target=sk content=@in/sk.md 'sketches:={"a":"<sketch><i n=\"1\"></i></sketch>\n"}'
+stdout '^已新建 sk（\.pair/modules/sk\.md）$'
+mcpcall show 'target=sk#a' sketch:=true
+stdout '^==> \.pair/artifacts/sk/a\.html（#a「甲图」）<==$'
+stdout '^<sketch><i n="1"></i></sketch>$'
+grab BASE 'base: ([0-9a-f]{12})' stdout
+mcpcall update 'target=sk#a' base=$BASE 'sketch=<sketch><i n="1">改</i></sketch>'
+stdout '^已更新 sk#a'
+grep '<i n="1">改</i>' .pair/artifacts/sk/a.html
+
+# delete: docs 中每篇文档带 base, 与 CLI 的 delete 同义.
+mcpcall show target=sk
+grab BASE 'base: ([0-9a-f]{12})' stdout
+mcpcall delete 'docs:=[{"id":"sk","base":"'$BASE'"}]'
+stdout '^已删除 sk（\.pair/modules/sk\.md）$'
+stdout '^- 草图 \.pair/artifacts/sk/a\.html$'
+! exists .pair/modules/sk.md .pair/artifacts/sk
+
 pair serve
 grab PORT 'http://127\.0\.0\.1:([0-9]+)/' stdout
 grab TOKEN '\?token=([A-Z0-9]+)' stdout
@@ -92,25 +111,41 @@ scope:
 
 # 发现页
 
-## 舞台 <!-- #stage -->
+## 舞台 {#stage}
 
 舞台正文.
 
-## 分类栏 <!-- #tabs -->
+## 分类栏 {#tabs}
 
 分类正文.
 -- want/tools.txt --
 ask
+delete
 list
 lookup
 review
 show
 status
 update
+-- in/sk.md --
+---
+id: sk
+scope:
+  - "src/sk/**"
+---
+
+## 甲 {#a}
+
+说明。
+
+```sketch 甲图
+```
+
+- (1) 规则。
 -- in/card.md --
-<!-- pw:compare id="options" -->
-#### 分页 <!-- #paged -->
+```compare 方案 {#options}
+#### 分页 {#paged}
 每页 20 条.
-#### 无限滚动 <!-- #infinite -->
+#### 无限滚动 {#infinite}
 滚到底加载.
-<!-- /pw:compare -->
+```

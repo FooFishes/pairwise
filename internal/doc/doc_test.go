@@ -1,7 +1,7 @@
 package doc
 
 import (
-	"reflect"
+	"bytes"
 	"slices"
 	"strings"
 	"testing"
@@ -53,17 +53,17 @@ func TestSections(t *testing.T) {
 		want  []string
 		diags []string
 	}{
-		{"普通区块", "# 标题\n\n## 甲 <!-- #a -->\n正文\n\n## 乙 <!-- #b -->\n", []string{"a|甲", "b|乙"}, nil},
-		{"代码块中的标题", "## 甲 <!-- #a -->\n```\n## 不是 <!-- #x -->\n```\n~~~md\n## 也不是\n~~~\n", []string{"a|甲"}, nil},
-		{"HTML 注释中的标题", "## 甲 <!-- #a -->\n<!--\n## 不是 <!-- #x -->\n-->\n", []string{"a|甲"}, nil},
-		{"引用块与列表中的标题", "## 甲 <!-- #a -->\n> ## 引用 <!-- #q -->\n\n- ## 列表 <!-- #l -->\n", []string{"a|甲"}, nil},
-		{"Setext 标题不是边界", "## 甲 <!-- #a -->\n乙\n---\n", []string{"a|甲"}, nil},
-		{"缩进的 ATX 标题", "   ## 甲 <!-- #a -->\n", []string{"a|甲"}, nil},
-		{"缺锚点仍是边界", "## 甲 <!-- #a -->\n## 乙\n正文\n", []string{"a|甲", "|乙"}, []string{"missing-anchor"}},
-		{"非法锚点", "## 甲 <!-- #a.b -->\n", []string{"|甲 <!-- #a.b -->"}, []string{"missing-anchor"}},
-		{"区块 ID 重复", "## 甲 <!-- #a -->\n## 乙 <!-- #a -->\n", []string{"a|甲", "a|乙"}, []string{"duplicate-id"}},
-		{"链接引用定义", "[r]: https://e.com\n\n## 甲 <!-- #a -->\n\n[s]: https://e.com\n\n## 乙 <!-- #b -->\n", []string{"a|甲", "b|乙"}, nil},
-		{"三级标题属于区块", "## 甲 <!-- #a -->\n### 子标题 <!-- #s -->\n", []string{"a|甲"}, nil},
+		{"普通区块", "# 标题\n\n## 甲 {#a}\n正文\n\n## 乙 {#b}\n", []string{"a|甲", "b|乙"}, nil},
+		{"代码块中的标题", "## 甲 {#a}\n```\n## 不是 {#x}\n```\n~~~md\n## 也不是\n~~~\n", []string{"a|甲"}, nil},
+		{"HTML 注释中的标题", "## 甲 {#a}\n<!--\n## 不是 {#x}\n-->\n", []string{"a|甲"}, nil},
+		{"引用块与列表中的标题", "## 甲 {#a}\n> ## 引用 {#q}\n\n- ## 列表 {#l}\n", []string{"a|甲"}, nil},
+		{"Setext 标题不是边界", "## 甲 {#a}\n乙\n---\n", []string{"a|甲"}, nil},
+		{"缩进的 ATX 标题", "   ## 甲 {#a}\n", []string{"a|甲"}, nil},
+		{"缺锚点仍是边界", "## 甲 {#a}\n## 乙\n正文\n", []string{"a|甲", "|乙"}, []string{"missing-anchor"}},
+		{"非法锚点", "## 甲 {#a.b}\n", []string{"|甲 {#a.b}"}, []string{"missing-anchor"}},
+		{"区块 ID 重复", "## 甲 {#a}\n## 乙 {#a}\n", []string{"a|甲", "a|乙"}, []string{"duplicate-id"}},
+		{"链接引用定义", "[r]: https://e.com\n\n## 甲 {#a}\n\n[s]: https://e.com\n\n## 乙 {#b}\n", []string{"a|甲", "b|乙"}, nil},
+		{"三级标题属于区块", "## 甲 {#a}\n### 子标题 {#s}\n", []string{"a|甲"}, nil},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -79,7 +79,7 @@ func TestSections(t *testing.T) {
 }
 
 func TestDocumentLayout(t *testing.T) {
-	raw := exampleFront + "\n# 发现页\n\n导语\n\n## 舞台与转盘 <!-- #stage -->\n舞台\n\n## 分类栏与排序 <!-- #tabs -->\n### 浮层交互\n内容\n"
+	raw := exampleFront + "\n# 发现页\n\n导语\n\n## 舞台与转盘 {#stage}\n舞台\n\n## 分类栏与排序 {#tabs}\n### 浮层交互\n内容\n"
 	d := mustParse(t, raw)
 	if d.Title != "发现页" || d.Front.ID != "discover" {
 		t.Fatalf("title=%q id=%q", d.Title, d.Front.ID)
@@ -88,7 +88,7 @@ func TestDocumentLayout(t *testing.T) {
 		t.Errorf("preamble = %q", got)
 	}
 	tabs := d.Section("tabs")
-	if got := string(d.Text(tabs.Span)); got != "## 分类栏与排序 <!-- #tabs -->\n### 浮层交互\n内容\n" {
+	if got := string(d.Text(tabs.Span)); got != "## 分类栏与排序 {#tabs}\n### 浮层交互\n内容\n" {
 		t.Errorf("tabs span = %q", got)
 	}
 	if got := string(d.Text(tabs.Body)); got != "### 浮层交互\n内容\n" {
@@ -113,8 +113,8 @@ func TestDocumentLayout(t *testing.T) {
 }
 
 func TestTitleChangeKeepsAnchor(t *testing.T) {
-	a := mustParse(t, "## 旧标题 <!-- #tabs -->\n正文\n")
-	b := mustParse(t, "## 新标题 <!-- #tabs -->\n正文\n")
+	a := mustParse(t, "## 旧标题 {#tabs}\n正文\n")
+	b := mustParse(t, "## 新标题 {#tabs}\n正文\n")
 	if a.Sections[0].ID != b.Sections[0].ID {
 		t.Fatal("anchor changed")
 	}
@@ -145,29 +145,24 @@ func TestNormalize(t *testing.T) {
 	}
 }
 
-const containerDoc = `## 对比 <!-- #policy -->
+const typedDoc = `## 对比 {#policy}
 导语
 
-<!-- pw:compare id="closed" -->
-#### 方案 A <!-- #opt-a -->
-剔除
+` + "```compare 方案 {#closed}\n#### 方案 A {#opt-a}\n剔除\n\n```mermaid\nflowchart LR\n  A --> B\n```\n\n#### 方案 B {#opt-b}\n保留\n```" + `
 
-` + "```mermaid\nflowchart LR\n  A --> B\n```" + `
+` + "```mermaid\nsequenceDiagram\n  A->>B: 请求\n```" + `
 
-#### 方案 B <!-- #opt-b -->
-保留
-<!-- /pw:compare -->
-
-` + "```pw-layout\nPage\n├── Header\n│   ├── Title\n│   └── Back\n└── Body\n    - Card\n      - Image\n```" + `
-
-<!-- pw:workaround id="temp" -->
-> **过渡做法（解除条件：推荐接口 v2 上线 (含排序)）**：前端本地排序
-<!-- /pw:workaround -->
+` + "````workaround 过渡 {#temp until=\"推荐接口 v2 上线 (含排序)\"}\n前端本地排序\n````" + `
 尾注
 `
 
 func TestBlocks(t *testing.T) {
-	d := mustParse(t, containerDoc)
+	d := mustParse(t, strings.Replace(typedDoc, "```compare 方案 {#closed}", "````compare 方案 {#closed}", 1)+"")
+	if len(d.Diags) != 1 || d.Diags[0].Code != "shallow-fence" {
+		t.Fatalf("外层反引号不够时应报告: %+v", d.Diags)
+	}
+	fixed := strings.Replace(strings.Replace(typedDoc, "```compare 方案 {#closed}", "````compare 方案 {#closed}", 1), "保留\n```", "保留\n````", 1)
+	d = mustParse(t, fixed)
 	if len(d.Diags) != 0 {
 		t.Fatalf("diags = %+v", d.Diags)
 	}
@@ -176,7 +171,7 @@ func TestBlocks(t *testing.T) {
 	for _, b := range s.Blocks {
 		kinds = append(kinds, b.Kind)
 	}
-	want := []BlockKind{BlockMarkdown, BlockCompare, BlockLayout, BlockWorkaround, BlockMarkdown}
+	want := []BlockKind{BlockMarkdown, BlockCompare, BlockMermaid, BlockWorkaround, BlockMarkdown}
 	if !slices.Equal(kinds, want) {
 		t.Fatalf("kinds = %v, want %v", kinds, want)
 	}
@@ -184,8 +179,8 @@ func TestBlocks(t *testing.T) {
 		t.Errorf("markdown = %q", got)
 	}
 	cmp := d.Container("closed")
-	if !strings.HasPrefix(string(d.Text(cmp.Span)), "<!-- pw:compare") || !strings.HasSuffix(string(d.Text(cmp.Span)), "<!-- /pw:compare -->\n") {
-		t.Errorf("compare span = %q", d.Text(cmp.Span))
+	if cmp.Title != "方案" || !strings.HasPrefix(string(d.Text(cmp.Span)), "````compare") || !strings.HasSuffix(string(d.Text(cmp.Span)), "保留\n````\n") {
+		t.Errorf("compare = %q %q", cmp.Title, d.Text(cmp.Span))
 	}
 	if len(cmp.Items) != 2 || cmp.Items[0].ID != "opt-a" || cmp.Items[1].Title != "方案 B" {
 		t.Fatalf("items = %+v", cmp.Items)
@@ -197,53 +192,30 @@ func TestBlocks(t *testing.T) {
 	if got := string(d.Text(d.Item("closed", "opt-b").Body)); got != "保留\n" {
 		t.Errorf("item body = %q", got)
 	}
-	if got := d.Container("temp").Condition; got != "推荐接口 v2 上线 (含排序)" {
-		t.Errorf("condition = %q", got)
+	if w := d.Container("temp"); w.Condition != "推荐接口 v2 上线 (含排序)" || string(d.Text(w.Body)) != "前端本地排序\n" {
+		t.Errorf("workaround = %+v", w)
 	}
-	layout := s.Blocks[2].Layout
-	type flat struct {
-		label string
-		depth int
-	}
-	var got []flat
-	var walk func([]*LayoutNode, int)
-	walk = func(ns []*LayoutNode, depth int) {
-		for _, n := range ns {
-			got = append(got, flat{n.Label, depth})
-			walk(n.Children, depth+1)
-		}
-	}
-	walk(layout, 0)
-	wantLayout := []flat{{"Page", 0}, {"Header", 1}, {"Title", 2}, {"Back", 2}, {"Body", 1}, {"Card", 2}, {"Image", 3}}
-	if !reflect.DeepEqual(got, wantLayout) {
-		t.Errorf("layout = %v", got)
+	if got := s.Blocks[2].Code; got != "sequenceDiagram\n  A->>B: 请求\n" {
+		t.Errorf("mermaid code = %q", got)
 	}
 }
 
-func TestLayoutList(t *testing.T) {
-	got := parseLayout("- 页面\n  - 头部\n  * 列表\n    - 卡片\n- 弹层\n")
-	if len(got) != 2 || len(got[0].Children) != 2 || got[0].Children[1].Children[0].Label != "卡片" || got[1].Label != "弹层" {
-		t.Errorf("layout = %+v", got)
-	}
-}
-
-func TestContainerDiags(t *testing.T) {
+func TestTypedDiags(t *testing.T) {
 	tests := []struct {
 		name  string
 		in    string
 		diags []string
 		lines []int
 	}{
-		{"未闭合", "## a <!-- #a -->\n<!-- pw:compare id=\"c\" -->\n#### x <!-- #x -->\n## b <!-- #b -->\n", []string{"unclosed-container"}, []int{2}},
-		{"嵌套", "## a <!-- #a -->\n<!-- pw:compare id=\"c\" -->\n<!-- pw:scenarios id=\"s\" -->\n<!-- /pw:compare -->\n", []string{"nested-container"}, []int{3}},
-		{"错配", "## a <!-- #a -->\n<!-- pw:compare id=\"c\" -->\n<!-- /pw:scenarios -->\n", []string{"mismatched-container", "unclosed-container"}, []int{3, 2}},
-		{"多余结束", "## a <!-- #a -->\n<!-- /pw:compare -->\n", []string{"unopened-container"}, []int{2}},
-		{"缺 id", "## a <!-- #a -->\n<!-- pw:compare -->\n<!-- /pw:compare -->\n", []string{"missing-container-id"}, []int{2}},
-		{"子项重复与缺锚点", "## a <!-- #a -->\n<!-- pw:scenarios id=\"s\" -->\n#### x <!-- #x -->\n#### y <!-- #x -->\n#### z\n<!-- /pw:scenarios -->\n", []string{"duplicate-item", "missing-item-anchor"}, []int{4, 5}},
-		{"容器与区块 ID 重复", "## a <!-- #a -->\n<!-- pw:compare id=\"a\" -->\n<!-- /pw:compare -->\n", []string{"duplicate-id"}, []int{2}},
-		{"子项 ID 不进文件命名空间", "## a <!-- #a -->\n<!-- pw:compare id=\"c\" -->\n#### x <!-- #a -->\n<!-- /pw:compare -->\n", nil, nil},
-		{"缺解除条件", "## a <!-- #a -->\n<!-- pw:workaround id=\"w\" -->\n> 过渡\n<!-- /pw:workaround -->\n", []string{"missing-condition"}, []int{2}},
-		{"代码块中的指令被忽略", "## a <!-- #a -->\n```\n<!-- pw:compare id=\"c\" -->\n```\n", nil, nil},
+		{"子项重复与缺锚点", "## a {#a}\n```scenarios 场景 {#s}\n#### x {#x}\n#### y {#x}\n#### z\n```\n", []string{"duplicate-item", "missing-item-anchor"}, []int{4, 5}},
+		{"块与区块 ID 重复", "## a {#a}\n```compare 方案 {#a}\n```\n", []string{"duplicate-id"}, []int{2}},
+		{"子项 ID 不进文件命名空间", "## a {#a}\n```compare 方案 {#c}\n#### x {#a}\n```\n", nil, nil},
+		{"缺解除条件", "## a {#a}\n```workaround 过渡\n本地兜底\n```\n", []string{"missing-condition"}, []int{2}},
+		{"草图引用不为空", "## a {#a}\n```sketch 图\n<sketch></sketch>\n```\n", []string{"sketch-content"}, []int{2}},
+		{"带属性的未知类型", "## a {#a}\n```table 表 {#t}\n```\n", []string{"unknown-type"}, []int{2}},
+		{"不带属性的代码示例", "## a {#a}\n```go\nfunc() {}\n```\n", nil, nil},
+		{"外层反引号不够", "## a {#a}\n```compare 方案\n#### x {#x}\n```mermaid\ngraph\n```\n", []string{"shallow-fence"}, []int{2}},
+		{"代码块中的块被忽略", "## a {#a}\n~~~\n```compare 方案 {#c}\n~~~\n", nil, nil},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -257,27 +229,35 @@ func TestContainerDiags(t *testing.T) {
 			}
 		})
 	}
-	d := mustParse(t, tests[0].in)
-	if bs := d.Section("a").Blocks; len(bs) != 1 || bs[0].Kind != BlockMarkdown {
-		t.Errorf("未闭合容器应退化为普通 Markdown: %+v", bs)
-	}
-	d = mustParse(t, "<!-- pw:workaround id=\"w\" -->\n> **过渡做法(解除条件:接口上线)**:本地兜底\n<!-- /pw:workaround -->\n")
+	d := mustParse(t, "```workaround 过渡 {#w until=\"接口上线\"}\n本地兜底\n```\n")
 	if c := d.Container("w"); c == nil || c.Condition != "接口上线" {
-		t.Errorf("前言区容器与半角符号: %+v", c)
+		t.Errorf("前言区的块: %+v", c)
+	}
+}
+
+func TestSketches(t *testing.T) {
+	d := mustParse(t, "# 文档\n\n```sketch 总览\n```\n\n## 甲 {#a}\n\n```sketch 甲图\n```\n\n## 乙 {#b}\n\n### 一 {#s1}\n\n```sketch 一图\n```\n\n### 二\n\n```sketch 无锚点\n```\n")
+	var got []string
+	for _, r := range d.Sketches() {
+		got = append(got, r.Key+"|"+r.Title+"|"+SketchPath("doc", r.Key))
+	}
+	want := []string{"|总览|artifacts/doc.html", "a|甲图|artifacts/doc/a.html", "b/s1|一图|artifacts/doc/b/s1.html"}
+	if !slices.Equal(got, want) {
+		t.Errorf("sketches = %q, want %q", got, want)
 	}
 }
 
 func TestRefs(t *testing.T) {
-	in := "前言见 @flow#start 与整篇 @discover。\n\n## a <!-- #a -->\n详见@discover#tabs 与 (@pick-shop#closed/opt_a)。\n邮箱 me@corp#x 不算, `@code#span` 不算.\n\n```\n@code#block\n```\n<!-- @html#comment -->\n"
+	in := "前言见 @flow#start 与整篇 @discover。\n\n## a {#a}\n详见@discover#tabs 与 (@pick-shop#closed/opt_a)。\n邮箱 me@corp#x 不算, `@code#span` 不算.\n\n```\n@code#block\n```\n<!-- @html#comment -->\n\n```compare 方案 {#c}\n#### x {#x}\n见 @inner#ref\n```\n\n"
 	d := mustParse(t, in)
 	var all []string
 	for _, r := range d.Refs {
 		all = append(all, r.Target.String())
 	}
-	if want := []string{"flow#start", "discover", "discover#tabs", "pick-shop#closed/opt_a"}; !slices.Equal(all, want) {
+	if want := []string{"flow#start", "discover", "discover#tabs", "pick-shop#closed/opt_a", "inner#ref"}; !slices.Equal(all, want) {
 		t.Errorf("refs = %q, want %q", all, want)
 	}
-	if rs := d.Section("a").Refs; len(rs) != 2 || rs[0].Line != 4 {
+	if rs := d.Section("a").Refs; len(rs) != 3 || rs[0].Line != 4 || rs[2].Line != 14 {
 		t.Errorf("section refs = %+v", rs)
 	}
 }
@@ -319,11 +299,11 @@ func TestSetMeta(t *testing.T) {
 }
 
 func TestFrontRoundTrip(t *testing.T) {
-	d := mustParse(t, exampleFront+"## a <!-- #a -->\n")
+	d := mustParse(t, exampleFront+"## a {#a}\n")
 	if got := string(d.Front.Encode()); got != exampleFront {
 		t.Errorf("encode =\n%s", got)
 	}
-	d = mustParse(t, "---\r\n# 顶部注释\r\n\r\nid: x\r\n---\r\n## a <!-- #a -->\r\n")
+	d = mustParse(t, "---\r\n# 顶部注释\r\n\r\nid: x\r\n---\r\n## a {#a}\r\n")
 	if d.Front.ID != "x" || d.FrontEnd != len("---\r\n# 顶部注释\r\n\r\nid: x\r\n---\r\n") || d.Sections[0].ID != "a" {
 		t.Errorf("crlf front = %+v end=%d", d.Front, d.FrontEnd)
 	}
@@ -366,8 +346,8 @@ func TestParseSectionInput(t *testing.T) {
 		body    string
 	}{
 		{"正文\n", "", "", "正文\n"},
-		{"## 新标题 <!-- #tabs -->\n正文\n", "## 新标题 <!-- #tabs -->\n", "tabs", "正文\n"},
-		{"\n## 标题 <!-- #s -->", "## 标题 <!-- #s -->\n", "s", ""},
+		{"## 新标题 {#tabs}\n正文\n", "## 新标题 {#tabs}\n", "tabs", "正文\n"},
+		{"\n## 标题 {#s}", "## 标题 {#s}\n", "s", ""},
 		{"### 小标题\n", "", "", "### 小标题\n"},
 	}
 	for _, tt := range tests {
@@ -417,14 +397,14 @@ func TestConflictMarkers(t *testing.T) {
 		in   string
 		line int
 	}{
-		{"正文冲突", front + "<<<<<<< ours\n## 舞台 <!-- #stage -->\n甲\n=======\n## 舞台 <!-- #stage -->\n乙\n>>>>>>> theirs\n", 4},
-		{"不带标签", front + "## 舞台 <!-- #stage -->\n<<<<<<<\n甲\n=======\n乙\n>>>>>>>\n", 5},
+		{"正文冲突", front + "<<<<<<< ours\n## 舞台 {#stage}\n甲\n=======\n## 舞台 {#stage}\n乙\n>>>>>>> theirs\n", 4},
+		{"不带标签", front + "## 舞台 {#stage}\n<<<<<<<\n甲\n=======\n乙\n>>>>>>>\n", 5},
 		{"Frontmatter 冲突", "---\n<<<<<<< ours\nid: a\n=======\nid: b\n>>>>>>> theirs\n---\n", 2},
-		{"围栏代码块内的示例", front + "## 冲突 <!-- #c -->\n~~~text\n<<<<<<< ours\n甲\n=======\n乙\n>>>>>>> theirs\n~~~\n", 0},
+		{"围栏代码块内的示例", front + "## 冲突 {#c}\n~~~text\n<<<<<<< ours\n甲\n=======\n乙\n>>>>>>> theirs\n~~~\n", 0},
 		{"只有开始标记", front + "<<<<<<< ours\n甲\n", 0},
 		{"多层引用而非结束标记", front + ">>>>>>> 引用\n", 0},
 		{"更长的符号串", front + "<<<<<<<< 甲\n>>>>>>>> 乙\n", 0},
-		{"一侧未闭合的围栏延续到另一侧", front + "<<<<<<< ours\n## 流程 <!-- #flow -->\n```mermaid\nA --> D\n=======\n## 流程 <!-- #flow -->\n```mermaid\nA --> C\n>>>>>>> theirs\n", 4},
+		{"一侧未闭合的围栏延续到另一侧", front + "<<<<<<< ours\n## 流程 {#flow}\n```mermaid\nA --> D\n=======\n## 流程 {#flow}\n```mermaid\nA --> C\n>>>>>>> theirs\n", 4},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -451,5 +431,28 @@ func TestReadFront(t *testing.T) {
 				t.Errorf("f = %+v, err = %v", f, err)
 			}
 		})
+	}
+}
+
+func TestBundle(t *testing.T) {
+	tests := []map[string][]byte{
+		nil,
+		{"": []byte("<sketch>总览</sketch>\n")},
+		{"a": []byte("甲"), "a/s": []byte(""), "b": []byte("含\x00\n换行")},
+	}
+	for _, sk := range tests {
+		b := Bundle([]byte("## a {#a}\n"), sk)
+		raw, got := SplitBundle(b)
+		if string(raw) != "## a {#a}\n" || len(got) != len(sk) {
+			t.Fatalf("SplitBundle = %q %v", raw, got)
+		}
+		for k, v := range sk {
+			if !bytes.Equal(got[k], v) {
+				t.Errorf("sketch %q = %q, want %q", k, got[k], v)
+			}
+		}
+	}
+	if FileHash(Bundle([]byte("x"), nil)) != FileHash([]byte("x")) {
+		t.Error("没有草图时快照应等于原文")
 	}
 }

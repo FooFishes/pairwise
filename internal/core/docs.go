@@ -20,11 +20,11 @@ import (
 // historyLimit 是沿 Git 历史回溯基准与确认原文时最多检查的版本数.
 const historyLimit = 200
 
-// parseTarget 解析 doc 或 doc#sec, 不接受容器子项路径.
+// parseTarget 解析 doc 或 doc#sec, 不接受小节或方案、场景的路径.
 func parseTarget(s string) (doc.Target, error) {
 	t, err := doc.ParseTarget(s)
 	if err == nil && t.Item != "" {
-		err = fmt.Errorf("目标路径 %q 指向容器子项，此处仅支持 doc 或 doc#sec", s)
+		err = fmt.Errorf("目标路径 %q 指向小节或方案、场景，此处仅支持 doc 或 doc#sec", s)
 	}
 	if err != nil {
 		return t, connect.NewError(connect.CodeInvalidArgument, err.Error()+
@@ -99,10 +99,14 @@ func (w *Workspace) GetDoc(ctx context.Context, req *pairv1.GetDocRequest) (*pai
 	if err != nil {
 		return nil, err
 	}
+	// 工作台渲染草图需要源码; 给 Agent 的 show 不经过这里.
+	for _, s := range d.Sketches {
+		s.Content = string(ix.Artifacts[doc.SketchPath(e.ID, s.Key)])
+	}
 	return &pairv1.GetDocResponse{Doc: d}, nil
 }
 
-// Show 返回整文件或单个区块的原文, 并把整文件写入基准快照.
+// Show 返回整文件或单个区块的原文, 或者所请求范围的草图源码, 并把整文件与草图写入基准快照.
 func (w *Workspace) Show(ctx context.Context, req *pairv1.ShowRequest) (*pairv1.ShowResponse, error) {
 	ix, _, err := w.sync(ctx)
 	if err != nil {
@@ -122,18 +126,43 @@ func (w *Workspace) Show(ctx context.Context, req *pairv1.ShowRequest) (*pairv1.
 		return nil, connect.NewError(connect.CodeNotFound,
 			fmt.Sprintf("未找到模块或流程「%s」。\n修复操作：执行 `pair list` 查看已有的模块与流程 ID", t.Doc))
 	}
+	switch {
+	case req.Sketch && req.Overview:
+		return nil, connect.NewError(connect.CodeInvalidArgument, "--sketch 与 --overview 不能同时使用。\n修复操作：区块的草图用 `pair show <doc#sec> --sketch`，总览草图用 `pair show <doc> --overview`")
+	case req.Sketch && t.Section == "":
+		return nil, connect.NewError(connect.CodeInvalidArgument, fmt.Sprintf(
+			"--sketch 需要指定区块。\n修复操作：执行 `pair show %s#<sec> --sketch`；总览草图改用 `pair show %[1]s --overview`", t.Doc))
+	case req.Overview && t.Section != "":
+		return nil, connect.NewError(connect.CodeInvalidArgument, fmt.Sprintf(
+			"总览草图属于前言区。\n修复操作：执行 `pair show %s --overview`", t.Doc))
+	case (req.Sketch || req.Overview) && e.Doc == nil:
+		if _, err := findDoc(ix, t.Doc); err != nil {
+			return nil, err
+		}
+	}
 	d, err := toDoc(ix, e)
 	if err != nil {
 		return nil, err
 	}
-	if d.Base, err = w.store.PutBase([]byte(d.Raw)); err != nil {
+	if d.Base, err = w.putBase(ix, e); err != nil {
 		return nil, err
 	}
-	content := d.Raw
-	if t.Section != "" {
-		content = string(e.Doc.Text(e.Doc.Section(t.Section).Span))
+	resp := &pairv1.ShowResponse{Doc: d, SectionId: t.Section, Base: d.Base}
+	switch {
+	case req.Sketch || req.Overview:
+		for _, s := range d.Sketches {
+			sec, _, _ := strings.Cut(s.Key, "/")
+			if req.Overview && s.Key == "" || req.Sketch && s.Key != "" && sec == t.Section {
+				s.Content = string(ix.Artifacts[doc.SketchPath(e.ID, s.Key)])
+				resp.Sketches = append(resp.Sketches, s)
+			}
+		}
+	case t.Section != "":
+		resp.Content = string(e.Doc.Text(e.Doc.Section(t.Section).Span))
+	default:
+		resp.Content = d.Raw
 	}
-	return &pairv1.ShowResponse{Doc: d, SectionId: t.Section, Content: content, Base: d.Base}, nil
+	return resp, nil
 }
 
 // Lookup 按源码路径反查 scope 命中的模块.
@@ -253,7 +282,7 @@ func (w *Workspace) confirmedText(ctx context.Context, e *repo.Entry, secID, has
 	if !isNotFound(err) {
 		return text, err
 	}
-	err = w.walkHistory(ctx, e.Rel, func(raw []byte) bool {
+	err = w.walkHistory(ctx, e.Rel, func(_ string, raw []byte) bool {
 		d, perr := doc.Parse(raw, e.Kind)
 		if perr != nil {
 			return false
@@ -271,14 +300,14 @@ func (w *Workspace) confirmedText(ctx context.Context, e *repo.Entry, secID, has
 }
 
 // walkHistory 从新到旧逐版本读取 rel 的内容, match 返回真时停止; 没有匹配的版本时返回 store.ErrNotFound.
-func (w *Workspace) walkHistory(ctx context.Context, rel string, match func(raw []byte) bool) error {
+func (w *Workspace) walkHistory(ctx context.Context, rel string, match func(rev string, raw []byte) bool) error {
 	revs, err := w.repo.Git.FileHistory(ctx, rel, historyLimit)
 	if err != nil {
 		return err
 	}
 	for _, rev := range revs {
 		// 该版本中文件可能已被删除, 跳过读取失败的版本.
-		if raw, err := w.repo.Git.ShowFile(ctx, rev, rel); err == nil && match(raw) {
+		if raw, err := w.repo.Git.ShowFile(ctx, rev, rel); err == nil && match(rev, raw) {
 			return nil
 		}
 	}
@@ -332,7 +361,7 @@ func (w *Workspace) Confirm(ctx context.Context, req *pairv1.ConfirmRequest) (*p
 	if err != nil {
 		return nil, err
 	}
-	if resp.Base, err = w.store.PutBase(raw); err != nil {
+	if resp.Base, err = w.store.PutBase(doc.Bundle(raw, ix.Sketches(e.ID, d))); err != nil {
 		return nil, err
 	}
 	return resp, nil

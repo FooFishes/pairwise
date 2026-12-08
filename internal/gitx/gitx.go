@@ -8,6 +8,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 )
@@ -100,6 +101,22 @@ func (r *Repo) Files(ctx context.Context, dir string) ([]string, error) {
 		return nil, err
 	}
 	return splitNUL(out), nil
+}
+
+// Unmerged 返回 dir 下有未解决合并冲突的文件, 路径相对工作树根目录, 不重复.
+func (r *Repo) Unmerged(ctx context.Context, dir string) ([]string, error) {
+	out, err := r.Run(ctx, "ls-files", "-z", "--unmerged", "--", dir)
+	if err != nil {
+		return nil, err
+	}
+	var paths []string
+	for _, rec := range splitNUL(out) {
+		// 每条记录为「模式 对象 阶段\t路径」, 同一路径每个阶段一条.
+		if _, p, ok := strings.Cut(rec, "\t"); ok && !slices.Contains(paths, p) {
+			paths = append(paths, p)
+		}
+	}
+	return paths, nil
 }
 
 // Ignored 报告 path 是否被 .gitignore 忽略.

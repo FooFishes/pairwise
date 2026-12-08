@@ -96,14 +96,14 @@ func newRoot(newService daemon.NewService) *cobra.Command {
 		SilenceUsage:  true,
 	}
 	root.SetVersionTemplate("{{.Version}}\n")
-	// 两个参数对全部命令生效; --session 只是 ask 与 review 请求上的会话标签.
+	// 两个参数对全部命令生效; --session 是 ask、review 请求与 update、delete 写入上的会话标签.
 	pf := root.PersistentFlags()
 	pf.BoolVar(&a.json, "json", false, "以 JSON 格式输出响应")
-	pf.StringVar(&a.session, "session", os.Getenv("PAIR_SESSION_ID"), "发起 ask 与 review 的会话 ID（默认读取环境变量 PAIR_SESSION_ID）")
+	pf.StringVar(&a.session, "session", os.Getenv("PAIR_SESSION_ID"), "发起 ask、review、update 与 delete 的会话 ID（默认读取环境变量 PAIR_SESSION_ID）")
 	root.AddCommand(
 		a.initCmd(), a.checkCmd(), a.mergeDriverCmd(),
 		a.serveCmd(), a.projectCmd(), a.statusCmd(), a.listCmd(), a.showCmd(), a.lookupCmd(),
-		a.updateCmd(), a.confirmCmd(), a.askCmd(), a.reviewCmd(), a.waitCmd(),
+		a.updateCmd(), a.deleteCmd(), a.exportCmd(), a.confirmCmd(), a.askCmd(), a.reviewCmd(), a.waitCmd(),
 		a.mcpCmd(), a.watchCmd(), a.hookCmd(), a.daemonCmd(),
 	)
 	wrapRun(root)
@@ -252,6 +252,25 @@ func rpc[Res proto.Message](a *app, cmd *cobra.Command,
 		return err
 	}
 	return a.reply(cmd, res, text(res))
+}
+
+// readOptional 与 readInput 相同, 但允许没有输入: 只交回草图时文字保持不变.
+// stdin 只在是普通文件 (heredoc) 或管道时读取; 终端与宿主保持打开的 socket 不读取, 否则会一直阻塞.
+func readOptional(cmd *cobra.Command, file string) (string, error) {
+	if file != "" {
+		return readInput(cmd, file)
+	}
+	in := cmd.InOrStdin()
+	if f, ok := in.(*os.File); ok {
+		if fi, err := f.Stat(); err != nil || !fi.Mode().IsRegular() && fi.Mode()&os.ModeNamedPipe == 0 {
+			return "", nil
+		}
+	}
+	b, err := io.ReadAll(in)
+	if len(bytes.TrimSpace(b)) == 0 {
+		return "", err
+	}
+	return string(b), err
 }
 
 // readInput 读取 --file 指定的文件; 未指定时读取 stdin. stdin 是终端、输入为空或只有空白时

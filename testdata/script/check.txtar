@@ -48,19 +48,19 @@ stdout '^联动检查：改动源码 1 个，命中 scope 的模块文档均已�
 ! pair check --diff nope
 stderr '无法比较 nope\.\.\.HEAD'
 
-# 各类错误: 缺锚点、文件级 ID 重复、容器未闭合、容器内子项重复、引用无法解析、id 与文件名不一致.
+# 各类错误: 缺锚点、文件级 ID 重复、子项重复、外层反引号不够、未知类型、引用无法解析、id 与文件名不一致.
 cp in/broken.md .pair/modules/broken.md
 cp in/badref.md .pair/flows/badref.md
 ! pair check
 stdout '\.pair/flows/badref.md:.* 错误 \[id-mismatch\] Frontmatter 中的 id「other」与文件名「badref.md」不一致'
-stdout '\.pair/flows/badref.md:.* 错误 \[unresolved-ref\] 引用 `@discover#nope` 无法解析：「discover」中未找到区块或顶层容器「nope」'
+stdout '\.pair/flows/badref.md:.* 错误 \[unresolved-ref\] 引用 `@discover#nope` 无法解析：「discover」中未找到区块或带类型的块「nope」'
 stdout '^\.pair/modules/broken.md:7: 错误 \[missing-anchor\] 二级标题「没有锚点的标题」缺少锚点$'
-stdout '^  修复操作：在标题行末尾补充锚点，例如 `## 没有锚点的标题 <!-- #<id> -->`'
+stdout '^  修复操作：在标题行末尾补充锚点，例如 `## 没有锚点的标题 \{#<id>\}`'
 stdout '^\.pair/modules/broken.md:15: 错误 \[duplicate-id\] ID「dup」在文件内重复，首次出现于第 11 行$'
-stdout '^\.pair/modules/broken.md:21: 错误 \[duplicate-item\] .*「opt-a」'
-stdout '^\.pair/modules/broken.md:[0-9]+: 错误 \[unclosed-container\] pw:scenarios 容器未闭合$'
-stdout '^  修复操作：在所属区块结束前补充 `<!-- /pw:scenarios -->`$'
-stdout '^  修复操作：'
+stdout '^\.pair/modules/broken.md:23: 错误 \[duplicate-item\] .*「opt-a」'
+stdout '^\.pair/modules/broken.md:36: 错误 \[shallow-fence\] 「compare」块的内容含有 3 个反引号的代码块，外层的 3 个反引号会被提前结束$'
+stdout '^  修复操作：外层改用 4 个反引号'
+stdout '^\.pair/modules/broken.md:31: 错误 \[unknown-type\] 带类型的块的类型「table」不认识$'
 stdout '^检查未通过：错误 [0-9]+'
 stdout '^下一步：按各条「修复操作」处理后，重新执行 `pair check`$'
 ! exists $PAIR_HOME/daemon.json
@@ -68,6 +68,22 @@ stdout '^下一步：按各条「修复操作」处理后，重新执行 `pair c
 # --json 输出结构化诊断.
 ! pair check --json
 stdout '"code": "id-mismatch"'
+
+rm .pair/modules/broken.md .pair/flows/badref.md
+
+# 草图: 引用的文件不存在、编号不在草图里、没有被引用的草图文件、根元素不是 <sketch>.
+cp in/sketchy.md .pair/modules/sketchy.md
+mkdir .pair/artifacts/sketchy
+cp in/a.html .pair/artifacts/sketchy/a.html
+cp in/stray.html .pair/artifacts/sketchy/stray.html
+! pair check
+stdout '^\.pair/modules/sketchy.md:15: 错误 \[unknown-number\] 编号 \(2\) 在草图 \.pair/artifacts/sketchy/a.html 中不存在$'
+stdout '^\.pair/modules/sketchy.md:21: 错误 \[missing-sketch\] 草图「乙图」的文件 \.pair/artifacts/sketchy/b.html 不存在$'
+stdout '^  修复操作：执行 `pair update sketchy#b --sketch <文件> --base <hash>` 写入草图，或去掉引用$'
+stdout '^\.pair/artifacts/sketchy/stray.html:1: 错误 \[sketch-root\] '
+stdout '^\.pair/artifacts/sketchy/stray.html:1: 警告 \[unreferenced-sketch\] '
+stdout '^检查未通过：错误 [0-9]+'
+stdout '^下一步：按各条「修复操作」处理后，重新执行 `pair check`$'
 
 -- .gitignore --
 .tmp/
@@ -80,19 +96,23 @@ scope:
 
 # 发现页
 
-## 列表 <!-- #list -->
+## 列表 {#list}
 
-<!-- pw:compare id="layouts" -->
+列表有两种布局.
 
-#### 卡片 <!-- #card -->
+```compare 方案 {#layouts}
+
+#### 卡片 {#card}
 
 卡片布局.
 
-#### 列表 <!-- #row -->
+#### 列表 {#row}
 
 行布局.
 
-<!-- /pw:compare -->
+```
+
+- 默认卡片布局.
 -- in/flow.md --
 ---
 id: browse
@@ -100,9 +120,11 @@ id: browse
 
 # 浏览流程
 
-## 步骤 <!-- #steps -->
+## 步骤 {#steps}
 
 先看 @discover#list, 再对比 @discover#layouts/card.
+
+- 按顺序浏览.
 -- in/skeleton.md --
 ---
 id: skeleton
@@ -129,19 +151,23 @@ scope:
 
 # 发现页
 
-## 列表 <!-- #list -->
+## 列表 {#list}
 
-<!-- pw:compare id="layouts" -->
+列表有两种布局.
 
-#### 卡片 <!-- #card -->
+```compare 方案 {#layouts}
+
+#### 卡片 {#card}
 
 卡片布局, 补充列表规则.
 
-#### 列表 <!-- #row -->
+#### 列表 {#row}
 
 行布局.
 
-<!-- /pw:compare -->
+```
+
+- 默认卡片布局.
 -- in/stale.md --
 ---
 id: stale
@@ -152,9 +178,11 @@ sections:
     confirmed_hash: "111111111111"
 ---
 
-## 现存 <!-- #here -->
+## 现存 {#here}
 
 正文.
+
+- 规则.
 -- in/broken.md --
 ---
 id: broken
@@ -166,32 +194,75 @@ scope:
 
 正文.
 
-## 第一处 <!-- #dup -->
+## 第一处 {#dup}
 
 正文.
 
-## 第二处 <!-- #dup -->
-
-<!-- pw:compare id="cmp" -->
-
-#### 方案 <!-- #opt-a -->
-
-#### 方案 <!-- #opt-a -->
-
-<!-- /pw:compare -->
-
-## 未闭合 <!-- #open -->
-
-<!-- pw:scenarios id="sc" -->
-
-#### 夜间 <!-- #night -->
+## 第二处 {#dup}
 
 正文.
+
+```compare 方案 {#cmp}
+
+#### 方案 {#opt-a}
+
+#### 方案 {#opt-a}
+
+```
+
+## 未知类型 {#unknown}
+
+正文.
+
+```table 表 {#t}
+```
+
+## 外层反引号不够 {#shallow}
+
+```compare 方案 {#cmp2}
+#### 甲 {#x}
+```mermaid
+graph TD
+```
+```
 -- in/badref.md --
 ---
 id: other
 ---
 
-## 步骤 <!-- #steps -->
+## 步骤 {#steps}
 
 见 @discover#nope.
+
+- 规则.
+-- in/sketchy.md --
+---
+id: sketchy
+scope:
+  - "src/sketchy/**"
+---
+
+## 甲 {#a}
+
+说明.
+
+```sketch 甲图
+```
+
+- (1) 规则.
+- (2) 规则.
+
+## 乙 {#b}
+
+说明.
+
+```sketch 乙图
+```
+
+- 规则.
+-- in/a.html --
+<sketch>
+  <button n="1">按钮</button>
+</sketch>
+-- in/stray.html --
+<div>多余</div>

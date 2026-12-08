@@ -58,7 +58,7 @@ func TestRequests(t *testing.T) {
 		Session: &pairv1.SessionRef{Id: "s2", Client: "claude-code"},
 		Branch:  "feat",
 		Title:   "过目",
-		Review:  &pairv1.ReviewSpec{Targets: []string{"a"}, Sections: []*pairv1.ReviewSection{{Target: "a#b", Content: "## B <!-- #b -->\n"}}},
+		Review:  &pairv1.ReviewSpec{Targets: []string{"a"}, Sections: []*pairv1.ReviewSection{{Target: "a#b", Content: "## B {#b}\n"}}},
 	}))
 	if a.Id != "r-1" || r.Id != "r-2" || a.State != pairv1.InteractionState_INTERACTION_STATE_PENDING || a.CreatedAt == 0 ||
 		a.Ask.GetDefaultOption() != "opt-a" || a.Session.GetCwd() != "/w" || r.Review.GetSections()[0].GetTarget() != "a#b" || r.Answer != nil {

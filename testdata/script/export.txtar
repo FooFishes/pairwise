@@ -1,0 +1,130 @@
+# export 生成适合阅读的 Markdown: 去掉 Frontmatter、锚点、草图引用与编号, 可改的值写成普通文字,
+# 带类型的块展开, 引用写成被引用区块的标题; 指定 --out 时每篇文档写成一个文件. 导出不读取草图, 不改动 .pair/.
+
+exec git init -q -b main
+pair init
+pair update cancel --file in/cancel.md --sketch cancel=in/cancel.html
+pair update flow --kind flow --file in/flow.md
+
+pair export cancel
+cmp stdout want/cancel.md
+
+pair export --out out
+stdout '^已导出 2 篇文档到 out：$'
+stdout '^- out/cancel.md$'
+stdout '^- out/flow.md$'
+cmp out/cancel.md want/cancel.md
+cmp out/flow.md want/flow.md
+exec git status --porcelain .pair
+stdout '^\?\? \.pair/$'
+
+! pair export nope
+stderr '未找到模块或流程「nope」'
+
+-- .gitignore --
+.tmp/
+out/
+-- in/cancel.md --
+---
+id: cancel
+scope:
+  - "src/cancel/**"
+---
+
+# 取消请求
+
+## 取消 {#cancel}
+
+开发者可以在工作台取消一个等待中的请求。
+
+```sketch 取消请求的两步操作
+```
+
+- (1) 请求等待中时，页头右侧显示「取消请求」按钮。
+- 「确认取消」出现后 {3} 秒内没有被点击时，按钮恢复为「取消请求」。
+
+例外：
+
+- 请求已结束时不显示按钮。
+
+## 方案 {#options}
+
+取消后的处理有两种方案。
+
+````compare 取消之后 {#after}
+#### 保留记录 {#keep}
+请求标为已取消，保留 {7} 天。
+```mermaid
+graph LR
+  A --> B
+```
+#### 直接删除 {#drop}
+不留记录。
+````
+
+- 采用保留记录。
+
+```workaround 本地计时 {until="服务端支持超时"}
+前端本地倒计时 {3} 秒。
+```
+-- in/cancel.html --
+<sketch>
+  <button n="1">取消请求</button>
+</sketch>
+-- in/flow.md --
+---
+id: flow
+---
+
+# 处理请求
+
+## 步骤 {#steps}
+
+先看 @cancel#cancel，方案见 @cancel#after/keep，全文见 @cancel。
+
+- 按顺序处理。
+-- want/cancel.md --
+# 取消请求
+
+## 取消
+
+开发者可以在工作台取消一个等待中的请求。
+
+- 请求等待中时，页头右侧显示「取消请求」按钮。
+- 「确认取消」出现后 3 秒内没有被点击时，按钮恢复为「取消请求」。
+
+例外：
+
+- 请求已结束时不显示按钮。
+
+## 方案
+
+取消后的处理有两种方案。
+
+### 取消之后
+
+#### 保留记录
+
+请求标为已取消，保留 7 天。
+```mermaid
+graph LR
+  A --> B
+```
+
+#### 直接删除
+
+不留记录。
+
+- 采用保留记录。
+
+> **过渡做法（解除条件：服务端支持超时）**
+>
+> 前端本地倒计时 3 秒。
+-- want/flow.md --
+# 处理请求
+
+## 步骤
+
+先看 「取消」（取消请求），方案见 「保留记录」（取消请求），全文见 「取消请求」。
+
+- 按顺序处理。

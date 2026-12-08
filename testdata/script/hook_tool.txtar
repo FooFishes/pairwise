@@ -62,7 +62,7 @@ scope:
 
 # 发现页
 
-## 规则 <!-- #rules -->
+## 规则 {#rules}
 
 规则正文.
 -- src/discover/page.go --

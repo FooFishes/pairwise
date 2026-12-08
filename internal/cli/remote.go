@@ -12,6 +12,7 @@ import (
 
 	"github.com/cli/browser"
 	"github.com/spf13/cobra"
+	"google.golang.org/protobuf/proto"
 
 	pairv1 "github.com/FooFishes/pairwise/gen/pair/v1"
 	"github.com/FooFishes/pairwise/internal/client"
@@ -224,16 +225,65 @@ func (a *app) listCmd() *cobra.Command {
 }
 
 func (a *app) showCmd() *cobra.Command {
-	return &cobra.Command{
-		Use:   "show <id[#sec]>",
-		Short: "查看文档或区块原文、状态标注与整文件基准哈希",
+	var sketch, overview bool
+	cmd := &cobra.Command{
+		Use:   "show <id[#sec]> [--sketch | --overview]",
+		Short: "查看文档或区块原文、状态标注与基准哈希；--sketch 与 --overview 只输出草图源码",
 		Args:  cobra.ExactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			return rpc(a, cmd, func(c *client.Client, ctx context.Context, project string) (*pairv1.ShowResponse, error) {
-				return c.Show(ctx, &pairv1.ShowRequest{Project: project, Target: args[0]})
-			}, output.Show)
+				return c.Show(ctx, &pairv1.ShowRequest{Project: project, Target: args[0], Sketch: sketch, Overview: overview})
+			}, func(res *pairv1.ShowResponse) string { return output.Show(res, sketch || overview) })
 		},
 	}
+	cmd.Flags().BoolVar(&sketch, "sketch", false, "只输出区块（及其小节）的草图源码，需要 <id#sec>")
+	cmd.Flags().BoolVar(&overview, "overview", false, "只输出前言区的总览草图源码，需要 <id>")
+	return cmd
+}
+
+func (a *app) exportCmd() *cobra.Command {
+	var out string
+	cmd := &cobra.Command{
+		Use:   "export [<id>...] [--out <dir>]",
+		Short: "导出适合阅读的 Markdown（省略 id 时导出全部文档）",
+		Long: "导出去掉 Frontmatter、锚点、草图引用与规则编号，带类型的块展开为小标题或引用块，引用写成被引用的标题。\n" +
+			"结果写到标准输出；指定 --out 时每篇文档写成 <dir>/<id>.md。导出是单向的，结果不提交进仓库。",
+		RunE: func(cmd *cobra.Command, args []string) error {
+			c, project, err := dial(cmd)
+			if err != nil {
+				return err
+			}
+			res, err := c.Export(cmd.Context(), &pairv1.ExportRequest{Project: project, Ids: args})
+			if err != nil {
+				return err
+			}
+			if out == "" {
+				if a.json {
+					return a.reply(cmd, res, "")
+				}
+				var parts []string
+				for _, d := range res.Docs {
+					parts = append(parts, d.Markdown)
+				}
+				_, err := io.WriteString(cmd.OutOrStdout(), strings.Join(parts, "\n"))
+				return err
+			}
+			if err := os.MkdirAll(out, 0o755); err != nil {
+				return err
+			}
+			var files []string
+			for _, d := range res.Docs {
+				path := filepath.Join(out, d.Id+".md")
+				if err := os.WriteFile(path, []byte(d.Markdown), 0o644); err != nil {
+					return err
+				}
+				files = append(files, path)
+			}
+			return a.reply(cmd, res, output.Exported(out, files))
+		},
+	}
+	cmd.Flags().StringVar(&out, "out", "", "每篇文档写成 `dir`/<id>.md")
+	return cmd
 }
 
 func (a *app) lookupCmd() *cobra.Command {
@@ -259,34 +309,94 @@ func (a *app) lookupCmd() *cobra.Command {
 
 func (a *app) updateCmd() *cobra.Command {
 	var (
-		file, base, kind string
-		baseline         bool
+		file, base, kind, overview string
+		sketches                   []string
+		baseline                   bool
 	)
 	cmd := &cobra.Command{
-		Use:   "update <id[#sec]> [--file <doc.md>] [--base <hash>] [--kind module|flow] [--baseline]",
-		Short: "三路合并更新文档或区块（未指定 --file 时从 stdin 读取）",
+		Use:   "update <id[#sec]> [--file <doc.md>] [--base <hash>] [--sketch [<key>=]<file>]... [--overview <file>] [--kind module|flow] [--baseline]",
+		Short: "三路合并更新文档或区块及其草图（未指定 --file 时从 stdin 读取）",
 		Long: "update <id> 接受含 Frontmatter 的完整文档；update <id#sec> 接受单个区块。\n" +
-			"区块输入首行为 `## 标题 <!-- #sec -->` 时整体替换区块，否则保留原标题仅替换正文。新增或改动的条目由常驻进程自动标记为待核对。\n" +
+			"区块输入首行为 `## 标题 {#sec}` 时整体替换区块，否则保留原标题仅替换正文。新增或改动的条目由常驻进程自动标记为待核对。\n" +
+			"草图与文字一次写入：区块目标用 `--sketch <file>`；小节与整篇文档目标用 `--sketch <sec>=<file>` 或 `--sketch <sec>/<sub>=<file>`，可重复；" +
+			"总览草图用 `--overview <file>`。只改草图时可以不提供文字输入。\n" +
 			"更新已有文档必须携带 `pair show` 输出的 --base。使用 --baseline 可将本次新增区块以已确认状态入库，适用于首次从已有代码抽取文档。",
 		Args: cobra.ExactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			if kind != "module" && kind != "flow" {
 				return usagef("--kind 仅支持 module 或 flow")
 			}
-			content, err := readInput(cmd, file)
+			req := &pairv1.UpdateRequest{Target: args[0], Base: base, Kind: kind, Baseline: baseline, Sketches: map[string]string{}}
+			_, sec, _ := strings.Cut(args[0], "#")
+			for _, v := range sketches {
+				key, path, ok := strings.Cut(v, "=")
+				if !ok {
+					if sec == "" {
+						return usagef("整篇文档目标的 --sketch 需要写明位置\n修复操作：写成 `--sketch <sec>=<file>` 或 `--sketch <sec>/<sub>=<file>`")
+					}
+					key, path = sec, v
+				}
+				b, err := os.ReadFile(path)
+				if err != nil {
+					return usagef("无法读取 --sketch：%v\n修复操作：检查草图文件路径是否正确（相对路径按当前目录解析）", err)
+				}
+				req.Sketches[key] = string(b)
+			}
+			if overview != "" {
+				b, err := os.ReadFile(overview)
+				if err != nil {
+					return usagef("无法读取 --overview：%v\n修复操作：检查草图文件路径是否正确（相对路径按当前目录解析）", err)
+				}
+				req.Overview = proto.String(string(b))
+			}
+			var err error
+			if len(req.Sketches) > 0 || req.Overview != nil {
+				req.Content, err = readOptional(cmd, file)
+			} else {
+				req.Content, err = readInput(cmd, file)
+			}
 			if err != nil {
 				return err
 			}
 			return rpc(a, cmd, func(c *client.Client, ctx context.Context, project string) (*pairv1.UpdateResponse, error) {
-				return c.Update(ctx, &pairv1.UpdateRequest{Project: project, Target: args[0], Content: content, Base: base, Kind: kind, Baseline: baseline})
+				req.Project, req.Session = project, a.sessionRef()
+				return c.Update(ctx, req)
 			}, func(res *pairv1.UpdateResponse) string { return output.Update(args[0], res) })
 		},
 	}
 	f := cmd.Flags()
 	f.StringVarP(&file, "file", "f", "", "输入文件路径")
-	f.StringVar(&base, "base", "", "pair show 输出的整文件基准哈希 `hash`")
+	f.StringArrayVar(&sketches, "sketch", nil, "草图文件：区块目标写 `<file>`，否则写 <sec>=<file> 或 <sec>/<sub>=<file>；可重复")
+	f.StringVar(&overview, "overview", "", "前言区的总览草图文件 `file`")
+	f.StringVar(&base, "base", "", "pair show 输出的基准哈希 `hash`")
 	f.StringVar(&kind, "kind", "module", "新建文档类型：module 或 flow")
 	f.BoolVar(&baseline, "baseline", false, "将本次新增区块以已确认状态入库")
+	return cmd
+}
+
+func (a *app) deleteCmd() *cobra.Command {
+	var bases []string
+	cmd := &cobra.Command{
+		Use:   "delete <id>... --base <hash>...",
+		Short: "删除文档及其全部草图（一次可删除多篇）",
+		Long: "每篇文档都要携带 `pair show <id>` 输出的 --base，按文档的顺序重复 --base。\n" +
+			"有等待中的请求涉及这些文档，或其他文档还引用它们时，一篇也不删除；互相引用的文档写进同一条命令一起删除。",
+		Args: cobra.MinimumNArgs(1),
+		RunE: func(cmd *cobra.Command, args []string) error {
+			if len(bases) != len(args) {
+				return usagef("--base 的个数（%d）与文档的个数（%d）不一致\n修复操作：按文档的顺序为每篇文档写一个 `--base <hash>`，base 取自 `pair show <id>`", len(bases), len(args))
+			}
+			req := &pairv1.DeleteRequest{}
+			for i, id := range args {
+				req.Targets = append(req.Targets, &pairv1.DeleteTarget{Id: id, Base: bases[i]})
+			}
+			return rpc(a, cmd, func(c *client.Client, ctx context.Context, project string) (*pairv1.DeleteResponse, error) {
+				req.Project, req.Session = project, a.sessionRef()
+				return c.Delete(ctx, req)
+			}, output.Delete)
+		},
+	}
+	cmd.Flags().StringArrayVar(&bases, "base", nil, "pair show 输出的基准哈希 `hash`，按文档的顺序重复")
 	return cmd
 }
 
@@ -319,7 +429,7 @@ func (a *app) askCmd() *cobra.Command {
 		Use:   "ask [--file <card.md>] [--timeout <s>]",
 		Short: "提交决策卡片并等待开发者决策（未指定 --file 时从 stdin 读取）",
 		Long: "输入为带 Frontmatter 的 Markdown：Frontmatter 包含 title，可选 targets（不带 @ 的 module#sec 列表）与 default_option；\n" +
-			"正文必须包含 pw:compare 方案对比容器。等待超过 --timeout 时返回续等命令 `pair wait <request-id>`，请求保持等待状态。",
+			"正文必须包含方案对比块 ```compare。等待超过 --timeout 时返回续等命令 `pair wait <request-id>`，请求保持等待状态。",
 		Args: cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			in, err := readInput(cmd, file)

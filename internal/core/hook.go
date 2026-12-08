@@ -45,6 +45,18 @@ func pairEditReason(ix *repo.Index, rel string) string {
 	dir, name := path.Split(strings.TrimPrefix(rel, repo.Dir+"/"))
 	id, md := strings.CutSuffix(name, ".md")
 	i := slices.IndexFunc(docKinds, func(k doc.Kind) bool { return k.Dir()+"/" == dir })
+	if key, ok := sketchKeyOf(strings.TrimPrefix(rel, repo.Dir+"/")); ok {
+		target, flag := key.doc, "--overview <file>"
+		if key.sec != "" {
+			target, flag = key.doc+"#"+key.sec, "--sketch <file>"
+			if key.sub != "" {
+				flag = "--sketch " + key.sec + "/" + key.sub + "=<file>"
+			}
+		}
+		return msg + fmt.Sprintf("草图通过 `pair update` 写入。先执行 `pair show %s %s` 读取草图源码与 base，把改好的草图写到 .pair/ 以外的临时文件，"+
+			"再执行 `pair update %[1]s %s --base <hash>`；MCP 工具 `show` 与 `update` 有同义的参数",
+			target, strings.Fields(flag)[0], flag)
+	}
 	switch {
 	case !md || i < 0:
 		return msg + "该文件没有对应的写入工具，请在回复中说明所需改动，由开发者修改"
@@ -75,4 +87,24 @@ func (w *Workspace) worktreePath(in *hook.Input) string {
 		return ""
 	}
 	return rel
+}
+
+// sketchPath 是草图文件路径中的文档、区块与小节.
+type sketchPath struct {
+	doc, sec, sub string
+}
+
+// sketchKeyOf 从相对 .pair/ 的路径中解析草图位置: artifacts/<doc>.html、artifacts/<doc>/<sec>.html 或 artifacts/<doc>/<sec>/<sub>.html.
+func sketchKeyOf(rel string) (sketchPath, bool) {
+	rest, ok := strings.CutPrefix(rel, repo.ArtifactsDir+"/")
+	if !ok {
+		return sketchPath{}, false
+	}
+	rest, ok = strings.CutSuffix(rest, ".html")
+	parts := strings.Split(rest, "/")
+	if !ok || len(parts) > 3 || slices.Contains(parts, "") {
+		return sketchPath{}, false
+	}
+	parts = append(parts, "", "")
+	return sketchPath{parts[0], parts[1], parts[2]}, true
 }

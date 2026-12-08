@@ -1,0 +1,117 @@
+# 原位编辑: 规则条目改文字与调整顺序, 写回只动条目所在的行; 草图中的文字直接改写, 只写草图文件,
+# 文档的字节与区块的状态不变 (D17). 工作台的编辑不记入 Agent 的改动.
+
+exec git init -q -b main
+pair init
+pair update wb --file in/wb.md --sketch cancel=in/cancel.html --baseline
+pair serve
+grab PORT 'http://127\.0\.0\.1:([0-9]+)/' stdout
+grab TOKEN '\?token=([A-Z0-9]+)' stdout
+grab PROJECT '#/p/([0-9a-f]{12})' stdout
+env UI=http://127.0.0.1:$PORT
+env RPC=$UI/pair.v1.PairService
+http GET $UI/?token=$TOKEN
+grab COOKIE 'Set-Cookie: ([^;]+);' stdout
+env H='Content-Type: application/json'
+env DOC='{"project":"'$PROJECT'","id":"wb","kind":"DOC_KIND_MODULE"}'
+
+# 改写规则的文字: 列表标记与编号之外的文字被替换, 已确认的区块仍是已确认.
+http -H 'Cookie: '$COOKIE -H $H POST $RPC/GetDoc $DOC
+grab P2 '"hash":\s*"([0-9a-f]{12})"[^}]*?"markdown":\s*"\(2\) ' stdout
+http -H 'Cookie: '$COOKIE -H $H POST $RPC/EditPoint '{"project":"'$PROJECT'","target":"wb#cancel","point":"'$P2'","op":"POINT_OP_SET_TEXT","text":"(2) 开发者确认后，请求变为已取消。"}'
+grep '^- \(2\) 开发者确认后，请求变为已取消。$' .pair/modules/wb.md
+http -H 'Cookie: '$COOKIE -H $H POST $RPC/GetDoc $DOC
+stdout '"status":\s*"SECTION_STATUS_CONFIRMED"'
+
+# 改变区块结构的文字被拒绝.
+grab P2 '"hash":\s*"([0-9a-f]{12})"[^}]*?"markdown":\s*"\(2\) ' stdout
+! http -H 'Cookie: '$COOKIE -H $H POST $RPC/EditPoint '{"project":"'$PROJECT'","target":"wb#cancel","point":"'$P2'","op":"POINT_OP_SET_TEXT","text":"甲\n- 乙"}'
+stdout '改变区块的结构'
+
+# 调整顺序: (2) 移到列表最前 (下标按同一层的全部条目计算), 规则的编号不变; 不能移出列表.
+http -H 'Cookie: '$COOKIE -H $H POST $RPC/EditPoint '{"project":"'$PROJECT'","target":"wb#cancel","point":"'$P2'","op":"POINT_OP_MOVE","to":2}'
+cmp .pair/modules/wb.md want/moved.md
+http -H 'Cookie: '$COOKIE -H $H POST $RPC/GetDoc $DOC
+stdout '"status":\s*"SECTION_STATUS_CONFIRMED"'
+grab P1 '"hash":\s*"([0-9a-f]{12})"[^}]*?"markdown":\s*"\(1\) ' stdout
+! http -H 'Cookie: '$COOKIE -H $H POST $RPC/EditPoint '{"project":"'$PROJECT'","target":"wb#cancel","point":"'$P1'","op":"POINT_OP_MOVE","to":0}'
+stdout '只能在同一列表或同一表格中移动'
+
+# 草图中的文字直接改写: 只写草图文件, 文档字节与区块状态不变.
+cp .pair/modules/wb.md before.md
+http -H 'Cookie: '$COOKIE -H $H POST $RPC/EditSketch '{"project":"'$PROJECT'","target":"wb#cancel","index":1,"oldText":"取消请求","text":"撤回请求"}'
+cmp .pair/modules/wb.md before.md
+cmp .pair/artifacts/wb/cancel.html want/cancel.html
+http -H 'Cookie: '$COOKIE -H $H POST $RPC/GetDoc $DOC
+stdout '"status":\s*"SECTION_STATUS_CONFIRMED"'
+stdout '撤回请求'
+
+# 旧文字对不上时拒绝; 有冲突标记的草图不能改写.
+! http -H 'Cookie: '$COOKIE -H $H POST $RPC/EditSketch '{"project":"'$PROJECT'","target":"wb#cancel","index":1,"oldText":"取消请求","text":"x"}'
+stdout '这段文字已变为「撤回请求」'
+cp in/conflict.html .pair/artifacts/wb/cancel.html
+! http -H 'Cookie: '$COOKIE -H $H POST $RPC/EditSketch '{"project":"'$PROJECT'","target":"wb#cancel","index":0,"oldText":"标题","text":"x"}'
+stdout '有未解决的合并冲突'
+
+# 工作台的编辑不算 Agent 的改动: 改动列表只有最初的写入.
+http -H 'Cookie: '$COOKIE -H $H POST $RPC/ListChanges '{"project":"'$PROJECT'"}'
+stdout '"id":\s*"c-1"'
+! stdout '"c-2"'
+
+-- .gitignore --
+.tmp/
+-- in/wb.md --
+---
+id: wb
+---
+
+# 工作台
+
+## 取消 {#cancel}
+
+开发者可以取消请求。
+
+```sketch 取消请求
+```
+
+- (1) 请求等待中时，页头显示「取消请求」按钮。
+- (2) 开发者确认后请求变为已取消。
+- (3) 取消后按钮消失。
+-- in/cancel.html --
+<sketch states="初始 待确认">
+  <span>标题</span>
+  <button n="1" goto="待确认">取消请求</button>
+</sketch>
+-- in/conflict.html --
+<sketch states="初始 待确认">
+<<<<<<< HEAD
+  <span>标题</span>
+=======
+  <span>别的标题</span>
+>>>>>>> other
+</sketch>
+-- want/cancel.html --
+<sketch states="初始 待确认">
+  <span>标题</span>
+  <button n="1" goto="待确认">撤回请求</button>
+</sketch>
+-- want/moved.md --
+---
+id: wb
+sections:
+  cancel:
+    confirmed_hash: "2e48b261cee9"
+---
+
+# 工作台
+
+## 取消 {#cancel}
+
+开发者可以取消请求。
+
+```sketch 取消请求
+```
+
+- (2) 开发者确认后，请求变为已取消。
+- (1) 请求等待中时，页头显示「取消请求」按钮。
+- (3) 取消后按钮消失。

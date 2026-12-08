@@ -6,7 +6,6 @@ import (
 	"regexp"
 	"sort"
 	"strings"
-	"unicode/utf8"
 
 	"github.com/yuin/goldmark"
 	"github.com/yuin/goldmark/ast"
@@ -16,24 +15,29 @@ import (
 const idPattern = `[A-Za-z0-9_-]+`
 
 var (
-	idRe        = regexp.MustCompile(`^` + idPattern + `$`)
-	atxRe       = regexp.MustCompile(`^ {0,3}(#{1,6})(?:[ \t]+(.*?))?[ \t]*$`)
-	anchorRe    = regexp.MustCompile(`^(.*?)[ \t]*<!--[ \t]*#(` + idPattern + `)[ \t]*-->$`)
-	directiveRe = regexp.MustCompile(`^ {0,3}<!--[ \t]*(/?)pw:(compare|scenarios|workaround)(?:[ \t]+id="([^"\n]*)")?[ \t]*-->$`)
-	conditionRe = regexp.MustCompile(`(?m)^ {0,3}>[ \t]*\*\*过渡做法[（(]解除条件[：:][ \t]*(.+?)[）)]\*\*`)
-	refRe       = regexp.MustCompile(`@(` + idPattern + `)(?:#(` + idPattern + `)(?:/(` + idPattern + `))?)?`)
-	// layoutPrefixRe 匹配 pw-layout 行首的缩进、树形连线与列表标记.
-	layoutPrefixRe = regexp.MustCompile("^[ \t│├└┬┼─|`+]*(?:-{2,}[ \t]*)?(?:[-*][ \t]+)?")
+	idRe     = regexp.MustCompile(`^` + idPattern + `$`)
+	atxRe    = regexp.MustCompile(`^ {0,3}(#{1,6})(?:[ \t]+(.*?))?[ \t]*$`)
+	anchorRe = regexp.MustCompile(`^(.*?)[ \t]*\{#(` + idPattern + `)\}$`)
+	// infoRe 把带类型的块的首行信息切成类型、标题与花括号中的属性.
+	infoRe = regexp.MustCompile(`^([A-Za-z][A-Za-z0-9-]*)(?:[ \t]+(.*?))?[ \t]*(?:\{([^{}]*)\})?[ \t]*$`)
+	// attrRe 匹配属性中的 #id 与 key="value".
+	attrRe = regexp.MustCompile(`#(` + idPattern + `)|([A-Za-z][A-Za-z0-9-]*)="([^"]*)"`)
+	refRe  = regexp.MustCompile(`@(` + idPattern + `)(?:#(` + idPattern + `)(?:/(` + idPattern + `))?)?`)
+	// openFenceRe 匹配带信息串的围栏开始行, 用于发现外层反引号不够的带类型的块.
+	openFenceRe = regexp.MustCompile("^ {0,3}(`{3,})[ \t]*[^`\\s]")
 )
 
-var containerKinds = map[string]BlockKind{
+// typedKinds 是带类型的块的类型名.
+var typedKinds = map[string]BlockKind{
 	"compare":    BlockCompare,
 	"scenarios":  BlockScenarios,
 	"workaround": BlockWorkaround,
+	"sketch":     BlockSketch,
 }
 
-func containerName(k BlockKind) string {
-	for name, v := range containerKinds {
+// KindName 返回带类型的块的类型名, 其他种类返回空.
+func KindName(k BlockKind) string {
+	for name, v := range typedKinds {
 		if v == k {
 			return name
 		}
@@ -47,17 +51,10 @@ type node struct {
 	start, end int
 }
 
-// opening 是尚未闭合的容器开始注释.
-type opening struct {
-	kind BlockKind
-	id   string
-	at   int
-	line int
-}
-
 type parser struct {
 	d *Document
-	// src 是 Frontmatter 之后的正文, goldmark 的偏移都相对它, 加上 off 即为 Raw 中的偏移.
+	// src 是本次解析的原文片段, goldmark 的偏移都相对它, 加上 off 即为 Raw 中的偏移.
+	// 正文的解析器从 Frontmatter 之后开始; 带类型的块的内容另起一个解析器.
 	src        []byte
 	off        int
 	lineStarts []int
@@ -75,19 +72,30 @@ func newParser(d *Document) *parser {
 	return p
 }
 
-func (p *parser) parse() {
-	d := p.d
+// sub 返回解析 Raw 中 s 区间的解析器, 与 p 共用行号与 ID 命名空间.
+func (p *parser) sub(s Span) *parser {
+	return &parser{d: p.d, src: p.d.Raw[s.Start:s.End], off: s.Start, lineStarts: p.lineStarts, ids: p.ids}
+}
+
+// nodes 解析 src, 返回文档级节点及其行区间, 最后一个节点延伸到 end.
+func (p *parser) nodes(end int) (ast.Node, []node) {
 	root := goldmark.New().Parser().Parse(text.NewReader(p.src))
-	var nodes []node
+	var out []node
 	for n := root.FirstChild(); n != nil; n = n.NextSibling() {
-		nodes = append(nodes, node{n: n, start: p.lineStart(p.off + n.Pos())})
+		out = append(out, node{n: n, start: p.lineStart(p.off + n.Pos())})
 	}
-	for i := range nodes {
-		nodes[i].end = len(d.Raw)
-		if i+1 < len(nodes) {
-			nodes[i].end = nodes[i+1].start
+	for i := range out {
+		out[i].end = end
+		if i+1 < len(out) {
+			out[i].end = out[i+1].start
 		}
 	}
+	return root, out
+}
+
+func (p *parser) parse() {
+	d := p.d
+	root, nodes := p.nodes(len(d.Raw))
 	var heads []int
 	for i, n := range nodes {
 		if p.headingLevel(n) == 2 {
@@ -117,12 +125,12 @@ func (p *parser) parse() {
 		if s.ID == "" {
 			p.diag(SeverityError, s.Line, "missing-anchor",
 				fmt.Sprintf("二级标题「%s」缺少锚点", s.Title),
-				fmt.Sprintf("在标题行末尾补充锚点，例如 `## %s <!-- #<id> -->`（id 仅支持字母、数字、- 与 _）", s.Title))
+				fmt.Sprintf("在标题行末尾补充锚点，例如 `## %s {#<id>}`（id 仅支持字母、数字、- 与 _）", s.Title))
 		} else {
 			p.claim(s.ID, s.Line)
 		}
 		s.Blocks = p.blocks(nodes[hi+1:next], s.Body, true)
-		s.Points = p.points(nodes[hi+1:next], s.Blocks)
+		s.Points, s.Units = p.points(nodes[hi+1:next], s.Blocks)
 		s.Full = Hash(d.Text(s.Span))
 		s.Hash = s.Full
 		if m := d.Meta(s.ID); m != nil && len(m.Pending) > 0 {
@@ -133,8 +141,8 @@ func (p *parser) parse() {
 	p.refs(root)
 }
 
-// blocks 把区间内的文档级节点切成 Blocks; containers 为假时不识别容器注释 (用于子项正文).
-func (p *parser) blocks(nodes []node, region Span, containers bool) []Block {
+// blocks 把区间内的文档级节点切成 Blocks; typed 为假时不识别带类型的块 (用于方案与场景的正文).
+func (p *parser) blocks(nodes []node, region Span, typed bool) []Block {
 	var out []Block
 	md := -1
 	flush := func(end int) {
@@ -145,47 +153,12 @@ func (p *parser) blocks(nodes []node, region Span, containers bool) []Block {
 		}
 		md = -1
 	}
-	var open *opening
-	for i, n := range nodes {
-		if containers {
-			if kind, closing, id, ok := p.directive(n); ok {
-				line := p.lineNo(n.start)
-				name := containerName(kind)
-				switch {
-				case !closing && open == nil:
-					if !idRe.MatchString(id) {
-						p.diag(SeverityError, line, "missing-container-id",
-							fmt.Sprintf("pw:%s 容器缺少有效的 id 属性", name),
-							fmt.Sprintf("改为 `<!-- pw:%s id=\"<id>\" -->`（id 仅支持字母、数字、- 与 _）", name))
-						id = ""
-					}
-					open = &opening{kind: kind, id: id, at: i, line: line}
-					continue
-				case !closing:
-					p.diag(SeverityError, line, "nested-container",
-						fmt.Sprintf("pw:%s 不能嵌套在第 %d 行打开的 pw:%s 内", name, open.line, containerName(open.kind)),
-						fmt.Sprintf("先使用 `<!-- /pw:%s -->` 闭合外层容器", containerName(open.kind)))
-				case open == nil:
-					p.diag(SeverityError, line, "unopened-container",
-						fmt.Sprintf("结束注释 /pw:%s 缺少对应的开始注释", name),
-						fmt.Sprintf("删除该行，或在容器内容之前补充 `<!-- pw:%s id=\"<id>\" -->`", name))
-				case kind != open.kind:
-					p.diag(SeverityError, line, "mismatched-container",
-						fmt.Sprintf("结束注释 /pw:%s 与第 %d 行打开的 pw:%s 不匹配", name, open.line, containerName(open.kind)),
-						fmt.Sprintf("改为 `<!-- /pw:%s -->`", containerName(open.kind)))
-				default:
-					start := nodes[open.at].start
-					flush(start)
-					out = append(out, p.container(open, nodes[open.at+1:i], Span{start, p.trimBlank(Span{n.start, n.end}).End}, n.start))
-					open = nil
-					continue
-				}
-			}
+	for _, n := range nodes {
+		b, ok := p.code(n)
+		if !ok && typed {
+			b, ok = p.typed(n)
 		}
-		if open != nil {
-			continue
-		}
-		if b, ok := p.code(n); ok {
+		if ok {
 			flush(n.start)
 			out = append(out, b)
 			continue
@@ -194,86 +167,24 @@ func (p *parser) blocks(nodes []node, region Span, containers bool) []Block {
 			md = n.start
 		}
 	}
-	if open != nil {
-		name := containerName(open.kind)
-		p.diag(SeverityError, open.line, "unclosed-container",
-			fmt.Sprintf("pw:%s 容器未闭合", name),
-			fmt.Sprintf("在所属区块结束前补充 `<!-- /pw:%s -->`", name))
-		if md < 0 {
-			md = nodes[open.at].start
-		}
-	}
 	flush(region.End)
 	return out
 }
 
-// container 构造容器块, inner 是首尾注释之间的节点, closeAt 是结束注释的行首.
-func (p *parser) container(o *opening, inner []node, span Span, closeAt int) Block {
-	b := Block{Kind: o.kind, Span: span, ID: o.id, Line: o.line}
-	if b.ID != "" {
-		p.claim(b.ID, b.Line)
+// fence 返回围栏代码块的信息串与内容区间; 内容为空时区间起止相同.
+func (p *parser) fence(n node, fc *ast.FencedCodeBlock) (info string, body Span) {
+	if fc.Info != nil {
+		info = strings.TrimSpace(string(fc.Info.Segment.Value(p.src)))
 	}
-	if o.kind == BlockWorkaround {
-		for _, n := range inner {
-			if _, ok := n.n.(*ast.Blockquote); ok {
-				if m := conditionRe.FindSubmatch(p.d.Raw[n.start:n.end]); m != nil {
-					b.Condition = strings.TrimSpace(string(m[1]))
-					break
-				}
-			}
-		}
-		if b.Condition == "" {
-			p.diag(SeverityWarning, b.Line, "missing-condition",
-				fmt.Sprintf("pw:workaround「%s」缺少解除条件", b.ID),
-				"在容器内写入 `> **过渡做法（解除条件：<条件>）**：<说明>`")
-		}
-		return b
+	at := p.lineEnd(n.start)
+	body = Span{at, at}
+	if l := fc.Lines(); l.Len() > 0 {
+		body = Span{p.lineStart(p.off + l.At(0).Start), p.lineEnd(p.off + l.At(l.Len()-1).Start)}
 	}
-	var heads []int
-	for i, n := range inner {
-		if p.headingLevel(n) == 4 {
-			heads = append(heads, i)
-		}
-	}
-	seen := map[string]bool{}
-	for k, hi := range heads {
-		next, end := len(inner), closeAt
-		if k+1 < len(heads) {
-			next, end = heads[k+1], inner[heads[k+1]].start
-		}
-		h := inner[hi]
-		it := Item{Span: Span{h.start, end}, Body: Span{p.lineEnd(h.start), end}, Line: p.lineNo(h.start)}
-		it.Title, it.ID = p.heading(h.n)
-		switch {
-		case it.ID == "":
-			p.diag(SeverityError, it.Line, "missing-item-anchor",
-				fmt.Sprintf("容器「%s」的子项「%s」缺少锚点", b.ID, it.Title),
-				fmt.Sprintf("在标题行末尾补充锚点，例如 `#### %s <!-- #<id> -->`", it.Title))
-		case seen[it.ID]:
-			p.diag(SeverityError, it.Line, "duplicate-item",
-				fmt.Sprintf("容器「%s」内的子项 ID「%s」重复", b.ID, it.ID),
-				"为其中一个子项改用容器内唯一的 ID")
-		}
-		seen[it.ID] = true
-		it.Blocks = p.blocks(inner[hi+1:next], it.Body, false)
-		b.Items = append(b.Items, it)
-	}
-	return b
+	return info, body
 }
 
-// directive 识别独占一行的 pw: 容器注释.
-func (p *parser) directive(n node) (kind BlockKind, closing bool, id string, ok bool) {
-	if _, isHTML := n.n.(*ast.HTMLBlock); !isHTML {
-		return 0, false, "", false
-	}
-	m := directiveRe.FindSubmatch(bytes.TrimRight(p.d.Raw[n.start:n.end], " \t\r\n"))
-	if m == nil {
-		return 0, false, "", false
-	}
-	return containerKinds[string(m[2])], len(m[1]) > 0, string(m[3]), true
-}
-
-// code 识别 mermaid 与 pw-layout 围栏代码块.
+// code 识别 mermaid 围栏代码块.
 func (p *parser) code(n node) (Block, bool) {
 	fc, ok := n.n.(*ast.FencedCodeBlock)
 	if !ok {
@@ -285,49 +196,151 @@ func (p *parser) code(n node) (Block, bool) {
 		code.Write(seg.Value(p.src))
 	}
 	b := Block{Span: p.trimBlank(Span{n.start, n.end}), Code: code.String(), Line: p.lineNo(n.start)}
-	switch string(fc.Language(p.src)) {
-	case "mermaid":
-		b.Kind = BlockMermaid
-	case "pw-layout":
-		b.Kind, b.Layout = BlockLayout, parseLayout(b.Code)
-	default:
+	if string(fc.Language(p.src)) != "mermaid" {
 		return Block{}, false
+	}
+	b.Kind = BlockMermaid
+	return b, true
+}
+
+// typed 识别带类型的块: 首行为 ```类型 标题 {#id 属性="值"} 的围栏代码块.
+func (p *parser) typed(n node) (Block, bool) {
+	fc, ok := n.n.(*ast.FencedCodeBlock)
+	if !ok {
+		return Block{}, false
+	}
+	info, body := p.fence(n, fc)
+	m := infoRe.FindStringSubmatch(info)
+	if m == nil {
+		return Block{}, false
+	}
+	line := p.lineNo(n.start)
+	kind, known := typedKinds[m[1]]
+	if !known {
+		// 只有写了花括号属性的围栏才是带类型的块, 其余是普通的代码示例.
+		if strings.Contains(info, "{") {
+			p.diag(SeverityError, line, "unknown-type",
+				fmt.Sprintf("带类型的块的类型「%s」不认识", m[1]),
+				"类型只能是 compare、scenarios、workaround 或 sketch；普通代码示例去掉首行的花括号属性")
+		}
+		return Block{}, false
+	}
+	b := Block{Kind: kind, Span: p.trimBlank(Span{n.start, n.end}), Body: body, Title: m[2], Line: line}
+	for _, a := range attrRe.FindAllStringSubmatch(m[3], -1) {
+		switch {
+		case a[1] != "":
+			b.ID = a[1]
+		case a[2] == "until":
+			b.Condition = strings.TrimSpace(a[3])
+		}
+	}
+	if b.ID != "" {
+		p.claim(b.ID, line)
+	}
+	p.fenceDepth(b, fc)
+	switch kind {
+	case BlockSketch:
+		if len(bytes.TrimSpace(p.d.Text(body))) > 0 {
+			p.diag(SeverityError, line, "sketch-content",
+				fmt.Sprintf("草图引用「%s」的内容不为空", b.Title),
+				"草图的源码不写在文档里：引用只保留首尾两行，草图通过 `pair update <doc#sec> --sketch <file>` 写入 .pair/artifacts/")
+		}
+	case BlockWorkaround:
+		if b.Condition == "" {
+			p.diag(SeverityWarning, line, "missing-condition",
+				fmt.Sprintf("过渡做法「%s」缺少解除条件", b.Title),
+				"在首行写明解除条件，例如 ```` ```workaround 标题 {until=\"<条件>\"} ````")
+		}
+	default:
+		b.Items = p.sub(body).items(b)
 	}
 	return b, true
 }
 
-// parseLayout 按标签起始列把缩进树解析为节点: 每个节点挂在它之前最近的、起始列更小的节点下.
-func parseLayout(code string) []*LayoutNode {
-	type entry struct {
-		col int
-		n   *LayoutNode
+// fenceDepth 报告内容里出现了与外层一样长的开始围栏: 这样的内容会提前结束外层的块.
+func (p *parser) fenceDepth(b Block, fc *ast.FencedCodeBlock) {
+	first := bytes.TrimLeft(p.d.Raw[b.Span.Start:p.lineEnd(b.Span.Start)], " ")
+	outer := len(first) - len(bytes.TrimLeft(first, "`"))
+	for i := 0; i < fc.Lines().Len(); i++ {
+		seg := fc.Lines().At(i)
+		if m := openFenceRe.FindSubmatch(seg.Value(p.src)); m != nil && len(m[1]) >= outer {
+			p.diag(SeverityError, b.Line, "shallow-fence",
+				fmt.Sprintf("「%s」块的内容含有 %d 个反引号的代码块，外层的 %d 个反引号会被提前结束", KindName(b.Kind), len(m[1]), outer),
+				fmt.Sprintf("外层改用 %d 个反引号：首行写成 `%s%s %s`，末行写成 `%[2]s`", len(m[1])+1, strings.Repeat("`", len(m[1])+1), KindName(b.Kind), b.Title))
+			return
+		}
 	}
-	var roots []*LayoutNode
-	var stack []entry
-	for _, line := range strings.Split(code, "\n") {
-		line = strings.TrimRight(line, " \t\r")
-		prefix := layoutPrefixRe.FindString(line)
-		if len(prefix) == len(line) {
-			continue
-		}
-		e := entry{utf8.RuneCountInString(prefix), &LayoutNode{Label: line[len(prefix):]}}
-		for len(stack) > 0 && stack[len(stack)-1].col >= e.col {
-			stack = stack[:len(stack)-1]
-		}
-		if len(stack) == 0 {
-			roots = append(roots, e.n)
-		} else {
-			parent := stack[len(stack)-1].n
-			parent.Children = append(parent.Children, e.n)
-		}
-		stack = append(stack, e)
-	}
-	return roots
 }
 
-// refs 在正文中查找引用, 跳过代码块、行内代码与 HTML.
+// items 解析 compare 与 scenarios 块的内容: 以 #### 标题 {#id} 分隔方案或场景.
+func (p *parser) items(b Block) []Item {
+	_, inner := p.nodes(p.off + len(p.src))
+	var heads []int
+	for i, n := range inner {
+		if p.headingLevel(n) == 4 {
+			heads = append(heads, i)
+		}
+	}
+	name := KindName(b.Kind)
+	var out []Item
+	seen := map[string]bool{}
+	for k, hi := range heads {
+		next, end := len(inner), p.off+len(p.src)
+		if k+1 < len(heads) {
+			next, end = heads[k+1], inner[heads[k+1]].start
+		}
+		h := inner[hi]
+		it := Item{Span: Span{h.start, end}, Body: Span{p.lineEnd(h.start), end}, Line: p.lineNo(h.start)}
+		it.Title, it.ID = p.heading(h.n)
+		switch {
+		case it.ID == "":
+			p.diag(SeverityError, it.Line, "missing-item-anchor",
+				fmt.Sprintf("「%s」块「%s」的子项「%s」缺少锚点", name, b.Title, it.Title),
+				fmt.Sprintf("在标题行末尾补充锚点，例如 `#### %s {#<id>}`", it.Title))
+		case seen[it.ID]:
+			p.diag(SeverityError, it.Line, "duplicate-item",
+				fmt.Sprintf("「%s」块「%s」内的子项 ID「%s」重复", name, b.Title, it.ID),
+				"为其中一个子项改用块内唯一的 ID")
+		}
+		seen[it.ID] = true
+		it.Blocks = p.blocks(inner[hi+1:next], it.Body, false)
+		out = append(out, it)
+	}
+	return out
+}
+
+// refs 在正文中查找引用, 跳过代码块、行内代码与 HTML. 方案对比、场景与过渡做法的内容是 Markdown, 另行查找.
 func (p *parser) refs(root ast.Node) {
-	var excl []Span
+	excl, inner := p.scan(root)
+	d := p.d
+	for _, m := range refRe.FindAllSubmatchIndex(p.src, -1) {
+		if m[0] > 0 && isAlnum(p.src[m[0]-1]) || overlaps(excl, m[0], m[1]) {
+			continue
+		}
+		t := Target{Doc: string(p.src[m[2]:m[3]])}
+		if m[4] >= 0 {
+			t.Section = string(p.src[m[4]:m[5]])
+		}
+		if m[6] >= 0 {
+			t.Item = string(p.src[m[6]:m[7]])
+		}
+		at := p.off + m[0]
+		r := Ref{Target: t, Line: p.lineNo(at), Span: Span{at, p.off + m[1]}}
+		d.Refs = append(d.Refs, r)
+		if i := sort.Search(len(d.Sections), func(i int) bool { return d.Sections[i].Span.Start > at }); i > 0 && d.Sections[i-1].Span.End > at {
+			d.Sections[i-1].Refs = append(d.Sections[i-1].Refs, r)
+		}
+	}
+	for _, s := range inner {
+		sp := p.sub(s)
+		r, _ := sp.nodes(s.End)
+		sp.refs(r)
+	}
+}
+
+// scan 返回正文中不按 Markdown 文字处理的区间 (代码块、行内代码、HTML 与围栏首行, 相对 src),
+// 以及内容是 Markdown 的带类型的块 (方案对比、场景、过渡做法) 的内容区间 (相对 Raw).
+func (p *parser) scan(root ast.Node) (excl, inner []Span) {
 	add := func(s, e int) { excl = append(excl, Span{s, e}) }
 	addLines := func(n ast.Node) {
 		for i := 0; i < n.Lines().Len(); i++ {
@@ -343,6 +356,12 @@ func (p *parser) refs(root ast.Node) {
 			addLines(n)
 			if n.Info != nil {
 				add(n.Info.Segment.Start, n.Info.Segment.Stop)
+				if m := infoRe.FindStringSubmatch(strings.TrimSpace(string(p.src[n.Info.Segment.Start:n.Info.Segment.Stop]))); m != nil {
+					if k := typedKinds[m[1]]; k != 0 && k != BlockSketch && n.Parent() == root && n.Lines().Len() > 0 {
+						l := n.Lines()
+						inner = append(inner, Span{p.off + l.At(0).Start, p.off + l.At(l.Len()-1).Stop})
+					}
+				}
 			}
 			return ast.WalkSkipChildren, nil
 		case *ast.CodeBlock:
@@ -368,25 +387,7 @@ func (p *parser) refs(root ast.Node) {
 		}
 		return ast.WalkContinue, nil
 	})
-	d := p.d
-	for _, m := range refRe.FindAllSubmatchIndex(p.src, -1) {
-		if m[0] > 0 && isAlnum(p.src[m[0]-1]) || overlaps(excl, m[0], m[1]) {
-			continue
-		}
-		t := Target{Doc: string(p.src[m[2]:m[3]])}
-		if m[4] >= 0 {
-			t.Section = string(p.src[m[4]:m[5]])
-		}
-		if m[6] >= 0 {
-			t.Item = string(p.src[m[6]:m[7]])
-		}
-		at := p.off + m[0]
-		r := Ref{Target: t, Line: p.lineNo(at)}
-		d.Refs = append(d.Refs, r)
-		if i := sort.Search(len(d.Sections), func(i int) bool { return d.Sections[i].Span.Start > at }); i > 0 {
-			d.Sections[i-1].Refs = append(d.Sections[i-1].Refs, r)
-		}
-	}
+	return excl, inner
 }
 
 func overlaps(spans []Span, s, e int) bool {
@@ -425,6 +426,7 @@ func (p *parser) heading(n ast.Node) (title, id string) {
 	return splitAnchor(strings.TrimSpace(b.String()))
 }
 
+// splitAnchor 从标题文字中分离末尾的 {#id}.
 func splitAnchor(s string) (title, id string) {
 	if m := anchorRe.FindStringSubmatch(s); m != nil {
 		return strings.TrimSpace(m[1]), m[2]
@@ -437,7 +439,7 @@ func (p *parser) claim(id string, line int) {
 	if first, ok := p.ids[id]; ok {
 		p.diag(SeverityError, line, "duplicate-id",
 			fmt.Sprintf("ID「%s」在文件内重复，首次出现于第 %d 行", id, first),
-			"区块锚点与顶层容器 id 共享文件级命名空间，为其中一处改用唯一 ID")
+			"区块锚点与带类型的块的 #id 共享文件级命名空间，为其中一处改用唯一 ID")
 		return
 	}
 	p.ids[id] = line

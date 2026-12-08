@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"strings"
 	"time"
 
 	"connectrpc.com/connect/v2"
@@ -41,10 +42,11 @@ func Serve(ctx context.Context, version string) error {
 	srv := mcp.NewServer(&mcp.Implementation{Name: "pair", Version: version}, nil)
 	mcp.AddTool(srv, &mcp.Tool{Name: "status", Description: "查看文档概况、待核对计数与等待中的请求"}, s.status)
 	mcp.AddTool(srv, &mcp.Tool{Name: "list", Description: "列出模块与流程文档"}, s.list)
-	mcp.AddTool(srv, &mcp.Tool{Name: "show", Description: "查看文档或区块原文，附各区块状态标注（已确认规则必须遵守）与整文件基准哈希"}, s.show)
+	mcp.AddTool(srv, &mcp.Tool{Name: "show", Description: "查看文档或区块原文，附各区块状态标注（已确认规则必须遵守）与基准哈希；sketch 或 overview 为真时只输出草图源码"}, s.show)
 	mcp.AddTool(srv, &mcp.Tool{Name: "lookup", Description: "根据源码路径反查关联的模块文档"}, s.lookup)
-	mcp.AddTool(srv, &mcp.Tool{Name: "update", Description: "三路合并更新文档或单个区块；更新已有文档必须携带 show 输出的 base"}, s.update)
-	mcp.AddTool(srv, &mcp.Tool{Name: "ask", Description: "提交决策卡片并阻塞等待开发者决策；body 必须包含 pw:compare 方案对比容器"}, s.ask)
+	mcp.AddTool(srv, &mcp.Tool{Name: "update", Description: "三路合并更新文档或单个区块及其草图；更新已有文档必须携带 show 输出的 base"}, s.update)
+	mcp.AddTool(srv, &mcp.Tool{Name: "delete", Description: "删除文档及其全部草图；每篇文档都要携带 show 输出的 base，互相引用的文档一起删除"}, s.delete)
+	mcp.AddTool(srv, &mcp.Tool{Name: "ask", Description: "提交决策卡片并阻塞等待开发者决策；body 必须包含方案对比块 ```compare"}, s.ask)
 	mcp.AddTool(srv, &mcp.Tool{Name: "review", Description: "发起文档审阅并阻塞等待开发者回应，返回意见与修改差异"}, s.review)
 	return srv.Run(ctx, &mcp.StdioTransport{})
 }
@@ -56,7 +58,9 @@ type listIn struct {
 }
 
 type showIn struct {
-	Target string `json:"target" jsonschema:"文档 ID 或 module#sec"`
+	Target   string `json:"target" jsonschema:"文档 ID 或 module#sec"`
+	Sketch   bool   `json:"sketch,omitempty" jsonschema:"只输出区块（及其小节）的草图源码，target 须为 module#sec"`
+	Overview bool   `json:"overview,omitempty" jsonschema:"只输出前言区的总览草图源码，target 须为文档 ID"`
 }
 
 type lookupIn struct {
@@ -64,16 +68,28 @@ type lookupIn struct {
 }
 
 type updateIn struct {
-	Target   string `json:"target" jsonschema:"文档 ID 或 module#sec"`
-	Content  string `json:"content" jsonschema:"target 为文档时传入含 Frontmatter 的完整文档；为区块时传入该区块，首行为 '## 标题 <!-- #sec -->' 时整体替换，否则仅替换正文"`
-	Base     string `json:"base,omitempty" jsonschema:"show 输出的整文件基准哈希（新建文档时省略）"`
-	Kind     string `json:"kind,omitempty" jsonschema:"新建文档类型：module（默认）或 flow"`
-	Baseline bool   `json:"baseline,omitempty" jsonschema:"将本次新增区块以已确认状态入库，适用于首次从已有代码抽取文档"`
+	Target   string            `json:"target" jsonschema:"文档 ID 或 module#sec"`
+	Content  string            `json:"content,omitempty" jsonschema:"target 为文档时传入含 Frontmatter 的完整文档；为区块时传入该区块，首行为 '## 标题 {#sec}' 时整体替换，否则仅替换正文；只交回草图时省略"`
+	Sketch   string            `json:"sketch,omitempty" jsonschema:"target 为区块时，该区块的草图源码（<sketch> 根元素）"`
+	Sketches map[string]string `json:"sketches,omitempty" jsonschema:"草图源码，键为草图位置：区块写 sec，小节写 sec/sub"`
+	Overview *string           `json:"overview,omitempty" jsonschema:"target 为文档时，前言区的总览草图源码"`
+	Base     string            `json:"base,omitempty" jsonschema:"show 输出的基准哈希（新建文档时省略）"`
+	Kind     string            `json:"kind,omitempty" jsonschema:"新建文档类型：module（默认）或 flow"`
+	Baseline bool              `json:"baseline,omitempty" jsonschema:"将本次新增区块以已确认状态入库，适用于首次从已有代码抽取文档"`
+}
+
+type deleteIn struct {
+	Docs []deleteDoc `json:"docs" jsonschema:"待删除的文档；互相引用的文档写在同一次调用中"`
+}
+
+type deleteDoc struct {
+	ID   string `json:"id" jsonschema:"文档 ID"`
+	Base string `json:"base" jsonschema:"show 输出的基准哈希"`
 }
 
 type askIn struct {
 	Title         string   `json:"title" jsonschema:"决策标题"`
-	Body          string   `json:"body" jsonschema:"决策卡片 Markdown 正文，必须包含 pw:compare 容器"`
+	Body          string   `json:"body" jsonschema:"决策卡片 Markdown 正文，必须包含方案对比块 compare：首行为三个反引号加 compare 与标题，每个方案以 '#### 方案 A {#opt-a}' 开头"`
 	Targets       []string `json:"targets,omitempty" jsonschema:"受影响的区块（不带 @ 的 module#sec）"`
 	DefaultOption string   `json:"default_option,omitempty" jsonschema:"开发者选择使用默认方案时采用的方案 ID"`
 }
@@ -103,8 +119,8 @@ func (s *server) list(ctx context.Context, _ *mcp.CallToolRequest, in listIn) (*
 
 func (s *server) show(ctx context.Context, _ *mcp.CallToolRequest, in showIn) (*mcp.CallToolResult, any, error) {
 	return call(ctx, s, func(c *client.Client, project string) (*pairv1.ShowResponse, error) {
-		return c.Show(ctx, &pairv1.ShowRequest{Project: project, Target: in.Target})
-	}, output.Show)
+		return c.Show(ctx, &pairv1.ShowRequest{Project: project, Target: in.Target, Sketch: in.Sketch, Overview: in.Overview})
+	}, func(res *pairv1.ShowResponse) string { return output.Show(res, in.Sketch || in.Overview) })
 }
 
 func (s *server) lookup(ctx context.Context, _ *mcp.CallToolRequest, in lookupIn) (*mcp.CallToolResult, any, error) {
@@ -120,12 +136,35 @@ func (s *server) lookup(ctx context.Context, _ *mcp.CallToolRequest, in lookupIn
 	}, output.Lookup)
 }
 
-func (s *server) update(ctx context.Context, _ *mcp.CallToolRequest, in updateIn) (*mcp.CallToolResult, any, error) {
+func (s *server) delete(ctx context.Context, req *mcp.CallToolRequest, in deleteIn) (*mcp.CallToolResult, any, error) {
+	r := &pairv1.DeleteRequest{}
+	for _, d := range in.Docs {
+		r.Targets = append(r.Targets, &pairv1.DeleteTarget{Id: d.ID, Base: d.Base})
+	}
+	return call(ctx, s, func(c *client.Client, project string) (*pairv1.DeleteResponse, error) {
+		r.Project, r.Session = project, s.ref(req)
+		return c.Delete(ctx, r)
+	}, output.Delete)
+}
+
+func (s *server) update(ctx context.Context, req *mcp.CallToolRequest, in updateIn) (*mcp.CallToolResult, any, error) {
 	if in.Kind == "" {
 		in.Kind = "module"
 	}
+	sketches := map[string]string{}
+	for k, v := range in.Sketches {
+		sketches[k] = v
+	}
+	if in.Sketch != "" {
+		_, sec, ok := strings.Cut(in.Target, "#")
+		if !ok {
+			return nil, nil, errors.New("sketch 只用于区块目标\n修复操作：target 写成 module#sec，或改用 sketches 写明草图位置")
+		}
+		sketches[sec] = in.Sketch
+	}
 	return call(ctx, s, func(c *client.Client, project string) (*pairv1.UpdateResponse, error) {
-		return c.Update(ctx, &pairv1.UpdateRequest{Project: project, Target: in.Target, Content: in.Content, Base: in.Base, Kind: in.Kind, Baseline: in.Baseline})
+		return c.Update(ctx, &pairv1.UpdateRequest{Project: project, Target: in.Target, Content: in.Content, Base: in.Base, Kind: in.Kind,
+			Baseline: in.Baseline, Sketches: sketches, Overview: in.Overview, Session: s.ref(req)})
 	}, func(res *pairv1.UpdateResponse) string { return output.Update(in.Target, res) })
 }
 
@@ -169,11 +208,7 @@ func (s *server) block(ctx context.Context, req *mcp.CallToolRequest,
 	if err != nil {
 		return nil, nil, toolErr(err)
 	}
-	ref := &pairv1.SessionRef{Id: s.session, Cwd: s.dir}
-	if p := req.Session.InitializeParams(); p != nil && p.ClientInfo != nil {
-		ref.Client = p.ClientInfo.Name
-	}
-	r, err := create(c, project, ref)
+	r, err := create(c, project, s.ref(req))
 	if err != nil {
 		return nil, nil, toolErr(err)
 	}
@@ -191,6 +226,15 @@ func (s *server) block(ctx context.Context, req *mcp.CallToolRequest,
 			return nil, nil, toolErr(err)
 		}
 	}
+}
+
+// ref 返回本会话的标签: 会话 ID、宿主名与工作目录.
+func (s *server) ref(req *mcp.CallToolRequest) *pairv1.SessionRef {
+	ref := &pairv1.SessionRef{Id: s.session, Cwd: s.dir}
+	if p := req.Session.InitializeParams(); p != nil && p.ClientInfo != nil {
+		ref.Client = p.ClientInfo.Name
+	}
+	return ref
 }
 
 // progress 在请求带进度令牌时定期发送进度通知, 重置宿主的工具空闲计时. 返回停止函数.

@@ -27,10 +27,14 @@ service PairService {
   rpc Show(ShowRequest) returns (ShowResponse);
   rpc Lookup(LookupRequest) returns (LookupResponse);
   rpc Check(CheckRequest) returns (CheckResponse);
+  // Export 生成适合阅读的 Markdown, 单向且不写入仓库.
+  rpc Export(ExportRequest) returns (ExportResponse);
   rpc SectionDiff(SectionDiffRequest) returns (SectionDiffResponse);
 
   // 写入
   rpc Update(UpdateRequest) returns (UpdateResponse);
+  // Delete 删除文档及其草图; 一次可删除多篇, 互相引用的文档需要一起删除.
+  rpc Delete(DeleteRequest) returns (DeleteResponse);
   rpc Edit(EditRequest) returns (EditResponse);
   rpc EditPoint(EditPointRequest) returns (EditPointResponse);
   rpc Confirm(ConfirmRequest) returns (ConfirmResponse);
@@ -44,6 +48,22 @@ service PairService {
 
   // 宿主
   rpc Hook(HookRequest) returns (HookResponse);
+
+  // 意见: 开发者主动写下的意见先进入队列, 由开发者决定何时、以何种方式送出, 不自动送达 Agent.
+  rpc AddNote(AddNoteRequest) returns (AddNoteResponse);
+  rpc EditNote(EditNoteRequest) returns (EditNoteResponse);
+  rpc DeleteNote(DeleteNoteRequest) returns (DeleteNoteResponse);
+  // ListNotes 列出意见, 并把未送出的意见整理成带位置的文字.
+  rpc ListNotes(ListNotesRequest) returns (ListNotesResponse);
+  // DeliverNotes 把意见标为已送达, 记下送出方式.
+  rpc DeliverNotes(DeliverNotesRequest) returns (DeliverNotesResponse);
+
+  // EditSketch 改写草图中的一段文字, 只改草图文件, 不影响区块的状态.
+  rpc EditSketch(EditSketchRequest) returns (EditSketchResponse);
+
+  // 改动与会话活动
+  rpc ListChanges(ListChangesRequest) returns (ListChangesResponse);
+  rpc ListSessions(ListSessionsRequest) returns (ListSessionsResponse);
 }
 
 // ---------- 项目 ----------
@@ -88,20 +108,28 @@ enum SectionStatus {
 enum BlockKind {
   BLOCK_KIND_UNSPECIFIED = 0;
   BLOCK_KIND_MARKDOWN = 1;
+  // Mermaid 代码块, 只用于时序图.
   BLOCK_KIND_MERMAID = 2;
-  BLOCK_KIND_LAYOUT = 3;
+  reserved 3;
   BLOCK_KIND_COMPARE = 4;
   BLOCK_KIND_SCENARIOS = 5;
   BLOCK_KIND_WORKAROUND = 6;
+  // 草图引用, 草图本身在 .pair/artifacts/ 中.
+  BLOCK_KIND_SKETCH = 7;
 }
 
-// LayoutNode 是 pw-layout 缩进树的一个节点.
-message LayoutNode {
-  string label = 1;
-  repeated LayoutNode children = 2;
+// PointPart 是条目在单元中所属的部分.
+enum PointPart {
+  POINT_PART_UNSPECIFIED = 0;
+  POINT_PART_INTRO = 1;
+  POINT_PART_VIEW = 2;
+  POINT_PART_RULE = 3;
+  POINT_PART_EXCEPTION = 4;
+  // ### 小节的标题, 小节的条目是它的下级.
+  POINT_PART_HEADING = 5;
 }
 
-// BlockItem 是 pw:compare 的方案或 pw:scenarios 的场景.
+// BlockItem 是 compare 块的方案或 scenarios 块的场景.
 message BlockItem {
   string id = 1;
   string title = 2;
@@ -112,16 +140,22 @@ message BlockItem {
 // Block 是区块正文按预设组件切分后的一段.
 message Block {
   BlockKind kind = 1;
-  // MARKDOWN 的原文, 容器类为容器内完整原文.
+  // MARKDOWN 的原文; 带类型的块为含首尾围栏的完整原文.
   string markdown = 2;
-  // MERMAID 与 LAYOUT 的代码块源码.
+  // MERMAID 的代码块源码.
   string code = 3;
-  repeated LayoutNode layout = 4;
-  // 容器 ID.
+  reserved 4;
+  // 带类型的块首行的 #id.
   string id = 5;
   repeated BlockItem items = 6;
   // WORKAROUND 的解除条件.
   string condition = 7;
+  // 带类型的块首行的标题; 小节标题条目为去掉锚点的标题.
+  string title = 8;
+  // 带类型的块首尾围栏之间的内容.
+  string body = 9;
+  // SKETCH 引用的草图文件路径, 与 Sketch.path 相同; 无法定位的引用 (小节没有锚点) 为空.
+  string sketch = 10;
 }
 
 // Point 是区块正文大纲中的一个条目: 上层条目是要点, children 是挂在它下面的细则.
@@ -135,6 +169,29 @@ message Point {
   // 条目自身的内容块; MARKDOWN 的原文已去掉缩进与列表标记.
   Block block = 4;
   repeated Point children = 5;
+  // 只在单元的顶层条目上设置.
+  PointPart part = 6;
+  // 规则或表格行开头的编号 (3), 没有时为 0.
+  int32 num = 7;
+  // 表格行.
+  bool row = 8;
+}
+
+// Sketch 是文档中的一处草图引用及其文件.
+message Sketch {
+  // 草图位置: 总览为空, 区块为 sec, 小节为 sec/sub.
+  string key = 1;
+  // 引用的标题.
+  string title = 2;
+  // 相对工作树根目录的文件路径.
+  string path = 3;
+  bool exists = 4;
+  // 草图源码, 只在 GetDoc 与 show --sketch、--overview 的结果中填写; 给 Agent 的 show 不带源码.
+  string content = 5;
+  // 草图文件有未解决的 Git 合并冲突, 工作树中是 HEAD 的版本.
+  bool unmerged = 6;
+  // 草图文件中有冲突标记, 显示端不运行这张草图.
+  bool conflict_markers = 7;
 }
 
 message Section {
@@ -181,6 +238,8 @@ message DocSummary {
   // 已确认区块内的待核对条目数.
   int32 point_count = 7;
   int32 workaround_count = 8;
+  // 文档正文引用的其他文档 ID, 去重后按出现顺序排列.
+  repeated string refs = 9;
 }
 
 message Doc {
@@ -198,6 +257,8 @@ message Doc {
   repeated string refs = 10;
   repeated Diagnostic diagnostics = 11;
   string raw = 12;
+  // 文档引用的草图, 不含源码.
+  repeated Sketch sketches = 13;
 }
 
 // DocBase 是某个文档的整文件 base 哈希.
@@ -241,7 +302,7 @@ message AskCard {
   // body 按预设组件切分后的结果.
   repeated Block blocks = 2;
   repeated string targets = 3;
-  // 首个 pw:compare 容器的方案.
+  // 首个 compare 块的方案.
   repeated BlockItem options = 4;
   string default_option = 5;
 }
@@ -402,14 +463,20 @@ message ShowRequest {
   string project = 15;
   // doc 或 doc#sec.
   string target = 1;
+  // 只输出区块 (及其小节) 的草图源码, 需要 doc#sec.
+  bool sketch = 2;
+  // 只输出前言区的总览草图源码, 需要 doc.
+  bool overview = 3;
 }
 
 message ShowResponse {
   Doc doc = 1;
   string section_id = 2;
-  // 所请求范围的原文.
+  // 所请求范围的原文; sketch 或 overview 时为空.
   string content = 3;
   string base = 4;
+  // sketch 或 overview 时所请求范围的草图, 带源码.
+  repeated Sketch sketches = 5;
 }
 
 message LookupRequest {
@@ -436,6 +503,22 @@ message CheckResponse {
   repeated Diagnostic diagnostics = 1;
 }
 
+message ExportRequest {
+  string project = 15;
+  // 文档 ID, 为空时导出全部文档.
+  repeated string ids = 1;
+}
+
+// ExportedDoc 是一篇文档的导出结果.
+message ExportedDoc {
+  string id = 1;
+  string markdown = 2;
+}
+
+message ExportResponse {
+  repeated ExportedDoc docs = 1;
+}
+
 message SectionDiffRequest {
   string project = 15;
   // doc#sec
@@ -459,6 +542,12 @@ message UpdateRequest {
   string kind = 4;
   // 为本次新增的区块写入 confirmed_hash.
   bool baseline = 5;
+  // 草图源码, 键为草图位置: 区块为 sec, 小节为 sec/sub.
+  map<string, string> sketches = 6;
+  // 前言区的总览草图源码.
+  optional string overview = 7;
+  // 写入的会话, 记入改动, 用于会话活动.
+  SessionRef session = 8;
 }
 
 message UpdateResponse {
@@ -468,6 +557,33 @@ message UpdateResponse {
   bool created = 4;
   bool changed = 5;
   string diff = 6;
+}
+
+message DeleteRequest {
+  string project = 15;
+  repeated DeleteTarget targets = 1;
+  // 删除的会话, 记入改动.
+  SessionRef session = 2;
+}
+
+// DeleteTarget 是一篇待删除的文档与调用方读到的基准哈希.
+message DeleteTarget {
+  string id = 1;
+  string base = 2;
+}
+
+message DeleteResponse {
+  repeated DeletedDoc docs = 1;
+}
+
+message DeletedDoc {
+  string id = 1;
+  // 文档文件的相对路径.
+  string path = 2;
+  // 一并删除的草图文件的相对路径.
+  repeated string sketches = 3;
+  // 针对该文档、还没有送出的意见数; 意见保留.
+  int32 queued_notes = 4;
 }
 
 message EditRequest {
@@ -489,8 +605,12 @@ enum PointOp {
   POINT_OP_ACCEPT = 1;
   // 从正文删除条目.
   POINT_OP_REMOVE = 2;
-  // 改写条目自身文字中的一个行内代码.
+  // 改写条目自身文字中的一个可改的值 {…}.
   POINT_OP_SET_VALUE = 3;
+  // 改写条目自身的文字, 缩进与列表标记保持不变.
+  POINT_OP_SET_TEXT = 4;
+  // 把条目移到同一列表 (或同一表格) 中的另一个位置.
+  POINT_OP_MOVE = 5;
 }
 
 message EditPointRequest {
@@ -500,10 +620,14 @@ message EditPointRequest {
   // 条目哈希.
   string point = 2;
   PointOp op = 3;
-  // SET_VALUE: 行内代码在条目自身文字中的序号 (从 0 开始)、旧值与新值.
+  // SET_VALUE: 可改的值 {…} 在条目自身文字中的序号 (从 0 开始)、旧值与新值.
   int32 index = 4;
   string old_value = 5;
   string value = 6;
+  // SET_TEXT: 条目自身的新文字, 不含缩进与列表标记.
+  string text = 7;
+  // MOVE: 移动后在兄弟条目中的下标 (从 0 开始).
+  int32 to = 8;
 }
 
 message EditPointResponse {
@@ -605,14 +729,210 @@ message HookResponse {
   bytes output = 1;
 }
 
+// ---------- 意见 ----------
+
+enum NoteState {
+  NOTE_STATE_UNSPECIFIED = 0;
+  // 在队列中, 还没有送出.
+  NOTE_STATE_QUEUED = 1;
+  // 已送达. 送达即结束, 不要求 Agent 登记结果.
+  NOTE_STATE_DELIVERED = 2;
+}
+
+// NoteMethod 是意见的送出方式. 目前只有复制; 之后增加的送出方式各占一个取值.
+enum NoteMethod {
+  NOTE_METHOD_UNSPECIFIED = 0;
+  // 工作台把意见整理成文字, 开发者复制后粘贴给 Agent.
+  NOTE_METHOD_COPY = 1;
+}
+
+// NotePlace 是意见的位置, 写下意见时记下: 文档之后被改动, 位置的文字仍然看得懂.
+message NotePlace {
+  string doc = 1;
+  DocKind kind = 2;
+  string doc_title = 3;
+  // 区块 ID, 对整篇文档的意见为空.
+  string section = 4;
+  string section_title = 5;
+  // 条目哈希, 只用于在工作台中定位; 条目被改动后不再对应.
+  string point = 6;
+  // 条目自身的原文.
+  string quote = 7;
+  // 规则的编号, 或草图中元素的编号; 没有时为 0.
+  int32 num = 8;
+  // 草图位置 (区块为 sec, 小节为 sec/sub, 总览为空), sketch 为真时有效.
+  string sketch_key = 9;
+  // 意见针对草图: num 为 0 时针对整张草图, 否则针对编号为 num 的元素.
+  bool sketch = 10;
+  // 草图标题.
+  string sketch_title = 11;
+}
+
+message Note {
+  // n-<n>
+  string id = 1;
+  NoteState state = 2;
+  NotePlace place = 3;
+  string text = 4;
+  int64 created_at = 5;
+  int64 updated_at = 6;
+  int64 delivered_at = 7;
+  NoteMethod method = 8;
+}
+
+message AddNoteRequest {
+  string project = 15;
+  // doc、doc#sec 或 doc#sec/sub (小节的草图).
+  string target = 1;
+  // 条目哈希, 意见针对单个条目时填写.
+  string point = 2;
+  // 意见针对 target 处的草图.
+  bool sketch = 3;
+  // 草图中元素的编号, 针对整张草图时为 0.
+  int32 num = 4;
+  string text = 5;
+}
+
+message AddNoteResponse {
+  Note note = 1;
+}
+
+message EditNoteRequest {
+  string project = 15;
+  string id = 1;
+  string text = 2;
+}
+
+message EditNoteResponse {
+  Note note = 1;
+}
+
+message DeleteNoteRequest {
+  string project = 15;
+  string id = 1;
+}
+
+message DeleteNoteResponse {}
+
+message ListNotesRequest {
+  string project = 15;
+}
+
+message ListNotesResponse {
+  // 新的在前.
+  repeated Note notes = 1;
+  // 未送出的意见整理成的文字, 按写下的顺序排列; 没有未送出的意见时为空.
+  string text = 2;
+  // text 包含的意见 ID, 复制后以它们调用 DeliverNotes.
+  repeated string text_ids = 3;
+}
+
+message DeliverNotesRequest {
+  string project = 15;
+  repeated string ids = 1;
+  NoteMethod method = 2;
+}
+
+message DeliverNotesResponse {
+  repeated Note notes = 1;
+}
+
+// ---------- 草图编辑 ----------
+
+message EditSketchRequest {
+  string project = 15;
+  // 草图所在位置: doc (总览)、doc#sec 或 doc#sec/sub.
+  string target = 1;
+  // 文字在草图 <sketch> 根元素内全部非空白文字中的序号 (从 0 开始), 与 preset/sketch.js 的 sk-text 一致.
+  int32 index = 2;
+  // 改写前的文字, 与文件中的不一致时拒绝.
+  string old_text = 3;
+  string text = 4;
+}
+
+message EditSketchResponse {
+  string doc_id = 1;
+  string base = 2;
+}
+
+// ---------- 改动与会话活动 ----------
+
+enum ChangePartKind {
+  CHANGE_PART_KIND_UNSPECIFIED = 0;
+  CHANGE_PART_KIND_SECTION = 1;
+  // 前言区.
+  CHANGE_PART_KIND_PREAMBLE = 2;
+  CHANGE_PART_KIND_SKETCH = 3;
+}
+
+// ChangePart 是一次改动中的一处: 区块、前言区或草图, 带改动前后的原文. Frontmatter 不记.
+message ChangePart {
+  ChangePartKind kind = 1;
+  // 区块 ID; 草图为草图位置 (区块为 sec, 小节为 sec/sub, 总览为空).
+  string id = 2;
+  string title = 3;
+  // 改动前后的原文, 新增时 before 为空, 删除时 after 为空.
+  string before = 4;
+  string after = 5;
+}
+
+// Change 是 Agent 的一次写入 (Update) 带来的改动. 工作台的编辑不记.
+message Change {
+  // c-<n>
+  string id = 1;
+  string doc_id = 2;
+  DocKind kind = 3;
+  string doc_title = 4;
+  // 写入的目标: doc 或 doc#sec.
+  string target = 5;
+  SessionRef session = 6;
+  int64 at = 7;
+  // 本次写入新建了文档.
+  bool created = 8;
+  repeated ChangePart parts = 9;
+  // 本次写入删除了文档.
+  bool deleted = 10;
+}
+
+message ListChangesRequest {
+  string project = 15;
+  // 最多返回的条数, 0 表示默认的 100 条.
+  int32 limit = 1;
+}
+
+message ListChangesResponse {
+  // 新的在前.
+  repeated Change changes = 1;
+}
+
+// SessionActivity 是一个正在工作的会话: 最近 30 分钟内写入过文档, 或有等待回应的请求.
+message SessionActivity {
+  SessionRef session = 1;
+  // 最近一次写入或发起请求的时间.
+  int64 last_at = 2;
+  // 最近 30 分钟内写入的文档 ID, 最近写入的在前.
+  repeated string docs = 3;
+  // 等待回应的请求.
+  repeated Interaction waiting = 4;
+}
+
+message ListSessionsRequest {
+  string project = 15;
+}
+
+message ListSessionsResponse {
+  // 最近活动的在前.
+  repeated SessionActivity sessions = 1;
+}
+
 // Event 经 SSE 以 JSON 推送. seq 在项目内递增, 按项目订阅时同时作为 SSE 的 id.
 message Event {
   int64 seq = 1;
-  // doc_changed | branch_changed | request_changed | projects_changed
+  // doc_changed | branch_changed | request_changed | note_changed | projects_changed
   string type = 2;
   int64 at = 3;
   string branch = 4;
-  // 文档 ID 或请求 ID.
+  // 文档 ID、请求 ID 或意见 ID.
   repeated string ids = 5;
   // 事件所属的项目 ID; projects_changed 是项目登记的变化, 不属于任何项目.
   string project = 6;

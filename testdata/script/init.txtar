@@ -33,6 +33,7 @@ stdout '检查通过'
 
 -- want/gitattributes --
 *.md merge=pair
+artifacts/** merge=pair-sketch
 -- want/config.toml --
 # check --diff 忽略的源码路径（相对工作树根目录），采用 doublestar Glob 语法，例如 "vendor/**"
 ignore_globs = []

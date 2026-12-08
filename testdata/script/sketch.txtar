@@ -1,0 +1,155 @@
+# 草图与文字一次写入: update --sketch 与 --overview 写入 .pair/artifacts/, show 只给出草图引用不给源码,
+# show --sketch 与 --overview 只给源码; 草图的改动不影响区块状态; 去掉引用或删除区块时删除草图文件;
+# 引用缺草图或草图缺引用时拒绝; 基准哈希覆盖草图, 开发者在读取之后改了草图时按冲突拒绝.
+
+exec git init -q -b main
+pair init
+
+# 新建文档: 引用的草图没有一起交回时拒绝, 一次交回全部草图时写入.
+! pair update cancel --file in/cancel.md
+stderr '无法更新：前言区、区块「cancel」、小节「steps/confirm」有草图引用，但草图文件不存在'
+stderr '修复操作：在同一次写入中交回草图 `pair update cancel --overview <文件> --sketch cancel=<文件> --sketch steps/confirm=<文件>`，或去掉引用$'
+! exists .pair/modules/cancel.md
+pair update cancel --file in/cancel.md --sketch cancel=in/cancel.html --sketch steps/confirm=in/confirm.html --overview in/overview.html --baseline
+stdout '^已新建 cancel（.pair/modules/cancel.md）$'
+cmp .pair/artifacts/cancel/cancel.html in/cancel.html
+cmp .pair/artifacts/cancel/steps/confirm.html in/confirm.html
+cmp .pair/artifacts/cancel.html in/overview.html
+pair check
+stdout '^检查通过$'
+
+# show 输出原文与草图位置, 不输出草图源码.
+pair show 'cancel#cancel'
+! stdout '<sketch'
+stdout '^```sketch 取消请求的两步操作$'
+stdout '^- #cancel「取消请求的两步操作」：\.pair/artifacts/cancel/cancel\.html$'
+stdout '基准哈希'
+grab BASE 'base: ([0-9a-f]{12})' stdout
+
+# show --sketch 只输出这个区块及其小节的草图源码; --overview 只输出总览草图.
+pair show 'cancel#steps' --sketch
+stdout '^==> \.pair/artifacts/cancel/steps/confirm\.html（#steps/confirm「确认」）<==$'
+stdout '<button n="1">确认取消</button>'
+! stdout '取消请求</button>'
+stdout '^下一步：修改后执行 `pair update cancel#steps --sketch steps/confirm=<文件> --base [0-9a-f]{12}` 交回'
+pair show cancel --overview
+stdout '^==> \.pair/artifacts/cancel\.html（总览「全貌」）<==$'
+! pair show cancel --sketch
+stderr '--sketch 需要指定区块'
+
+# 只改草图: 不提供文字, 区块保持已确认.
+pair update 'cancel#cancel' --sketch in/cancel-v2.html --base $BASE
+stdout '^已更新 cancel#cancel'
+cmp .pair/artifacts/cancel/cancel.html in/cancel-v2.html
+grab BASE '新 base: ([0-9a-f]{12})' stdout
+pair show cancel
+stdout '^- #cancel「取消」：已确认$'
+stdout '^- #steps「步骤」：已确认$'
+
+# 交回的草图所在单元没有引用时拒绝; 草图位置不属于目标区块时拒绝.
+! pair update 'cancel#steps' --sketch steps/intro=in/cancel.html --base $BASE
+stderr '交回了小节「steps/intro」的草图，但小节「steps/intro」里没有草图引用'
+! pair update 'cancel#steps' --sketch cancel=in/cancel.html --base $BASE
+stderr '草图位置「cancel」不属于目标区块「cancel#steps」'
+
+# 开发者在读取之后改了草图 (模拟工作台), Agent 用旧 base 改同一区块的文字: 冲突, 开发者的改动不被覆盖.
+pair show 'cancel#cancel'
+grab OLD 'base: ([0-9a-f]{12})' stdout
+pair update 'cancel#cancel' --sketch in/cancel.html --base $OLD
+stdin in/cancel-text.md
+! pair update 'cancel#cancel' --base $OLD
+stderr '以下位置与本次更新存在冲突：sketch:cancel'
+cmp .pair/artifacts/cancel/cancel.html in/cancel.html
+
+# 去掉引用时删除草图文件; 引用原样保留而不交回草图时草图不变.
+pair show cancel
+grab BASE 'base: ([0-9a-f]{12})' stdout
+stdin in/steps-no-sketch.md
+pair update 'cancel#steps' --base $BASE
+stdout '已更新 cancel#steps'
+! exists .pair/artifacts/cancel/steps/confirm.html
+! exists .pair/artifacts/cancel/steps
+exists .pair/artifacts/cancel/cancel.html
+pair check
+stdout '^检查通过'
+
+-- .gitignore --
+.tmp/
+-- in/cancel.md --
+---
+id: cancel
+scope:
+  - "src/cancel/**"
+---
+
+# 取消请求
+
+```sketch 全貌
+```
+
+## 取消 {#cancel}
+
+开发者可以在工作台取消一个等待中的请求。
+
+```sketch 取消请求的两步操作
+```
+
+- (1) 请求等待中时，页头右侧显示「取消请求」按钮。
+- 「确认取消」出现后 {3} 秒内没有被点击时，按钮恢复为「取消请求」。
+
+## 步骤 {#steps}
+
+取消分两步。
+
+### 确认 {#confirm}
+
+第二步需要确认。
+
+```sketch 确认
+```
+
+- (1) 开发者点击「取消请求」时，按钮变为「确认取消」。
+
+### 说明 {#intro}
+
+说明这两步。
+
+- 第一步不会取消请求。
+-- in/cancel.html --
+<sketch states="初始 待确认">
+  <button n="1">取消请求</button>
+</sketch>
+-- in/cancel-v2.html --
+<sketch states="初始 待确认 已取消">
+  <button n="1">取消请求</button>
+</sketch>
+-- in/confirm.html --
+<sketch>
+  <button n="1">确认取消</button>
+</sketch>
+-- in/overview.html --
+<sketch>
+  <div class="box">工作台</div>
+</sketch>
+-- in/cancel-text.md --
+开发者可以在工作台取消一个等待中的请求，取消需要两步。
+
+```sketch 取消请求的两步操作
+```
+
+- (1) 请求等待中时，页头右侧显示「取消请求」按钮。
+- 「确认取消」出现后 {3} 秒内没有被点击时，按钮恢复为「取消请求」。
+-- in/steps-no-sketch.md --
+取消分两步。
+
+### 确认 {#confirm}
+
+第二步需要确认。
+
+- 开发者点击「取消请求」时，按钮变为「确认取消」。
+
+### 说明 {#intro}
+
+说明这两步。
+
+- 第一步不会取消请求。

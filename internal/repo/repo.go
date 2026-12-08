@@ -150,16 +150,24 @@ type Entry struct {
 	Front *doc.Front
 }
 
-// Index 是某一时刻 .pair/ 全部文档的快照.
+// ArtifactsDir 是 .pair/ 下存放草图文件的目录名.
+const ArtifactsDir = "artifacts"
+
+// Index 是某一时刻 .pair/ 全部文档与草图文件的快照.
 type Index struct {
 	// Entries 按类型(模块、流程)再按 ID 排序.
 	Entries []*Entry
+	// Artifacts 是 .pair/artifacts/ 下的全部文件, 键为相对 .pair/ 的路径, 如 artifacts/doc/sec.html.
+	Artifacts map[string][]byte
+	// Unmerged 是 .pair/artifacts/ 下有未解决合并冲突的文件, 键同 Artifacts. 草图的合并驱动让工作树保留 HEAD 的版本,
+	// 不写冲突标记, 只能从 Git 的索引发现.
+	Unmerged map[string]bool
 }
 
-// Load 读取 .pair/modules 与 .pair/flows 下的全部 .md 文件.
-// 目录不存在视为没有该类文档, 子目录不递归.
-func (r *Repo) Load() (*Index, error) {
-	ix := &Index{}
+// Load 读取 .pair/modules 与 .pair/flows 下的全部 .md 文件, 以及 .pair/artifacts/ 下的全部文件.
+// 目录不存在视为没有该类文档, 文档目录的子目录不递归.
+func (r *Repo) Load(ctx context.Context) (*Index, error) {
+	ix := &Index{Artifacts: map[string][]byte{}, Unmerged: map[string]bool{}}
 	for _, kind := range []doc.Kind{doc.KindModule, doc.KindFlow} {
 		des, err := os.ReadDir(filepath.Join(r.PairDir, kind.Dir()))
 		if errors.Is(err, fs.ErrNotExist) {
@@ -188,7 +196,41 @@ func (r *Repo) Load() (*Index, error) {
 	slices.SortFunc(ix.Entries, func(a, b *Entry) int {
 		return cmp.Or(cmp.Compare(a.Kind, b.Kind), strings.Compare(a.ID, b.ID))
 	})
+	err := filepath.WalkDir(filepath.Join(r.PairDir, ArtifactsDir), func(path string, de fs.DirEntry, err error) error {
+		// 以 . 开头的是 WriteFileAtomic 的临时文件.
+		if err != nil || de.IsDir() || strings.HasPrefix(de.Name(), ".") {
+			return err
+		}
+		raw, err := os.ReadFile(path)
+		if err != nil {
+			return err
+		}
+		rel, _ := filepath.Rel(r.PairDir, path)
+		ix.Artifacts[filepath.ToSlash(rel)] = raw
+		return nil
+	})
+	if err != nil && !errors.Is(err, fs.ErrNotExist) {
+		return nil, err
+	}
+	unmerged, err := r.Git.Unmerged(ctx, filepath.Join(r.PairDir, ArtifactsDir))
+	if err != nil {
+		return nil, err
+	}
+	for _, p := range unmerged {
+		ix.Unmerged[strings.TrimPrefix(p, Dir+"/")] = true
+	}
 	return ix, nil
+}
+
+// Sketches 返回文档引用的、文件存在的草图, 键为草图位置.
+func (ix *Index) Sketches(id string, d *doc.Document) map[string][]byte {
+	out := map[string][]byte{}
+	for _, r := range d.Sketches() {
+		if raw, ok := ix.Artifacts[doc.SketchPath(id, r.Key)]; ok {
+			out[r.Key] = raw
+		}
+	}
+	return out
 }
 
 // Doc 在模块与流程的共享命名空间中按 ID 查找.

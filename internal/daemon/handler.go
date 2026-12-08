@@ -28,6 +28,7 @@ import (
 
 	pairv1 "github.com/FooFishes/pairwise/gen/pair/v1"
 	"github.com/FooFishes/pairwise/gen/pair/v1/pairv1connect"
+	"github.com/FooFishes/pairwise/preset"
 	"github.com/FooFishes/pairwise/web"
 )
 
@@ -60,6 +61,8 @@ func newHandler(h *hub, home string, port int) (http.Handler, error) {
 	mux.HandleFunc("GET "+EventsPath, events(h))
 	mux.HandleFunc("POST "+TokenPath, g.issue)
 	// 不带方法限定: "GET /" 与 Connect 挂载的 "/pair.v1.PairService/" 互不包含, 注册时会冲突.
+	// 草图预设与工作台分开提供, 包装 pair 的其他显示端同样从这里取用.
+	mux.Handle("GET "+PresetPath, http.StripPrefix(PresetPath, http.FileServerFS(preset.FS)))
 	mux.Handle("/", ui(web.FS()))
 	return g.wrap(mux), nil
 }
@@ -322,6 +325,9 @@ func ui(fsys fs.FS) http.HandlerFunc {
 			http.Error(w, "工作台前端尚未构建", http.StatusServiceUnavailable)
 			return
 		}
+		// 草图在 srcdoc 的 iframe 里运行, 草图自己的内容安全策略管不到 iframe 的跳转.
+		// 工作台页面禁止子框架加载任何地址, srcdoc 不受影响, 草图把 iframe 导航到别处时被拦截.
+		w.Header().Set("Content-Security-Policy", "frame-src 'none'")
 		name := strings.TrimPrefix(path.Clean(r.URL.Path), "/")
 		if fi, err := fs.Stat(fsys, name); err != nil || !fi.Mode().IsRegular() {
 			name = "index.html"

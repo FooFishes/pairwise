@@ -1,0 +1,94 @@
+# 草图的合并驱动: 只有一个分支改了草图时 Git 直接取改动的一侧; 两个分支都改了同一张草图时驱动不合并,
+# 工作树保留 HEAD 的版本并以非零退出, 输出 Pairwise 的提示; pair check 从 Git 的索引报告未解决的草图,
+# 选定一侧并 git add 后通过. 区块文字照常按区块合并.
+
+exec git init -q -b main
+pair init
+exec git check-attr merge -- .pair/artifacts/cancel/cancel.html
+stdout 'merge: pair-sketch$'
+exec git config merge.pair-sketch.driver
+stdout '^pair merge-driver --sketch %O %A %B %P$'
+pair update cancel --file in/cancel.md --sketch cancel=in/base.html
+exec git add -A
+exec git commit -q -m base
+
+# 只有 feature 改了草图: 不冲突.
+exec git checkout -q -b feature
+pair show cancel
+grab BASE 'base: ([0-9a-f]{12})' stdout
+pair update 'cancel#cancel' --sketch in/feature.html --base $BASE
+exec git commit -q -am feature
+exec git checkout -q main
+exec git merge -q --no-edit feature
+cmp .pair/artifacts/cancel/cancel.html in/feature.html
+
+# 两个分支都改了同一张草图 (改的是不同的行): 冲突, 工作树保留 HEAD 的版本, 没有冲突标记.
+exec git checkout -q -b side
+pair show cancel
+grab BASE 'base: ([0-9a-f]{12})' stdout
+pair update 'cancel#cancel' --sketch in/side.html --base $BASE
+exec git commit -q -am side
+exec git checkout -q main
+pair show cancel
+grab BASE 'base: ([0-9a-f]{12})' stdout
+pair update 'cancel#cancel' --sketch in/main.html --base $BASE
+exec git commit -q -am main
+! exec git merge --no-edit side
+stdout 'CONFLICT \(content\): Merge conflict in \.pair/artifacts/cancel/cancel\.html'
+stderr '^草图 \.pair/artifacts/cancel/cancel\.html 在两个分支都被改动，Pairwise 不自动合并草图。$'
+stderr '^工作树中保留的是 HEAD 的版本。$'
+stderr '^  git checkout --theirs \.pair/artifacts/cancel/cancel\.html # 改用另一侧的版本$'
+cmp .pair/artifacts/cancel/cancel.html in/main.html
+exec git status --porcelain
+stdout '^UU \.pair/artifacts/cancel/cancel\.html$'
+
+! pair check
+stdout '^\.pair/artifacts/cancel/cancel\.html:1: 错误 \[sketch-unmerged\] 草图 \.pair/artifacts/cancel/cancel\.html 有未解决的合并冲突，工作树中保留的是 HEAD 的版本$'
+stdout '修复操作：执行 `git checkout --ours \.pair/artifacts/cancel/cancel\.html` 保留 HEAD 的版本'
+
+exec git checkout --theirs .pair/artifacts/cancel/cancel.html
+exec git add .pair/artifacts/cancel/cancel.html
+cmp .pair/artifacts/cancel/cancel.html in/side.html
+pair check
+stdout '^检查通过$'
+exec git commit -q --no-edit
+
+-- .gitignore --
+.tmp/
+-- in/cancel.md --
+---
+id: cancel
+scope:
+  - "src/cancel/**"
+---
+
+# 取消请求
+
+## 取消 {#cancel}
+
+开发者可以在工作台取消一个等待中的请求。
+
+```sketch 取消请求的两步操作
+```
+
+- (1) 请求等待中时，页头右侧显示「取消请求」按钮。
+-- in/base.html --
+<sketch>
+  <div class="box">请求</div>
+  <button n="1">取消请求</button>
+</sketch>
+-- in/feature.html --
+<sketch>
+  <div class="box">请求卡片</div>
+  <button n="1">取消请求</button>
+</sketch>
+-- in/side.html --
+<sketch>
+  <div class="box">请求卡片</div>
+  <button n="1">取消</button>
+</sketch>
+-- in/main.html --
+<sketch>
+  <div class="box">等待中的请求</div>
+  <button n="1">取消请求</button>
+</sketch>

@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"os"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -17,7 +16,6 @@ import (
 	"github.com/FooFishes/pairwise/internal/daemon"
 	"github.com/FooFishes/pairwise/internal/doc"
 	"github.com/FooFishes/pairwise/internal/merge"
-	"github.com/FooFishes/pairwise/internal/repo"
 	"github.com/FooFishes/pairwise/internal/store"
 )
 
@@ -317,7 +315,7 @@ func (w *Workspace) reviewAnswer(ctx context.Context, spec *pairv1.ReviewSpec, r
 		}
 		answer.Sections = append(answer.Sections, out)
 		if e != nil && !slices.ContainsFunc(answer.Bases, func(b *pairv1.DocBase) bool { return b.DocId == e.ID }) {
-			base, err := w.fileBase(e)
+			base, err := w.putBase(ix, e)
 			if err != nil {
 				return nil, err
 			}
@@ -325,18 +323,6 @@ func (w *Workspace) reviewAnswer(ctx context.Context, spec *pairv1.ReviewSpec, r
 		}
 	}
 	return answer, nil
-}
-
-// fileBase 把文档当前内容存入基准快照并返回其整文件哈希.
-func (w *Workspace) fileBase(e *repo.Entry) (string, error) {
-	if e.Doc != nil {
-		return w.store.PutBase(e.Doc.Raw)
-	}
-	raw, err := os.ReadFile(e.Path)
-	if err != nil {
-		return "", err
-	}
-	return w.store.PutBase(raw)
 }
 
 // ListRequests 按创建顺序列出请求, 默认只列出等待中的.

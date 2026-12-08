@@ -38,6 +38,12 @@ func Run(ix *repo.Index, opts Options) []Diagnostic {
 			out = append(out, Diagnostic{Diagnostic: d, Path: e.Rel})
 		}
 	}
+	for _, d := range artifacts(ix) {
+		if opts.Strict {
+			d.Severity = doc.SeverityError
+		}
+		out = append(out, d)
+	}
 	return out
 }
 
@@ -56,11 +62,12 @@ func Doc(ix *repo.Index, e *repo.Entry) []doc.Diagnostic {
 	}
 	c.refs()
 	c.sections()
+	c.units()
 	return c.sorted()
 }
 
-// Card 校验 ask 的决策卡片: 正文的解析诊断与引用, 必须含 pw:compare 容器;
-// targets 与 defaultOption 可省略, 非空时 targets 必须是可解析的 module#sec, defaultOption 必须是 pw:compare 中的方案.
+// Card 校验 ask 的决策卡片: 正文的解析诊断与引用, 必须含 compare 块;
+// targets 与 defaultOption 可省略, 非空时 targets 必须是可解析的 module#sec, defaultOption 必须是 compare 块中的方案.
 // 卡片只有正文, Line 为正文中的行号, Frontmatter 字段的问题记在第 1 行.
 func Card(ix *repo.Index, body *doc.Document, targets []string, defaultOption string) []doc.Diagnostic {
 	c := &checker{ix: ix, d: body, diags: slices.Clone(body.Diags), resubmit: "修正后重新执行 `pair ask`"}
@@ -163,8 +170,8 @@ func (c *checker) targets(targets []string) {
 		}
 		if o := c.ix.Doc(t.Doc); o != nil && o.Doc != nil && o.Doc.Section(t.Section) == nil && o.Doc.Container(t.Section) != nil {
 			c.add(doc.SeverityError, 1, "invalid-target",
-				fmt.Sprintf("targets 中的 `%s` 指向容器而非 ## 区块", s),
-				fmt.Sprintf("改为容器所在区块的路径（执行 `pair show %s` 查看区块 ID）；%s", t.Doc, c.resubmit))
+				fmt.Sprintf("targets 中的 `%s` 指向带类型的块而非 ## 区块", s),
+				fmt.Sprintf("改为块所在区块的路径（执行 `pair show %s` 查看区块 ID）；%s", t.Doc, c.resubmit))
 			continue
 		}
 		if reason, fix := c.resolve(t); reason != "" {
@@ -175,7 +182,7 @@ func (c *checker) targets(targets []string) {
 	}
 }
 
-// options 校验决策卡片含 pw:compare 容器, 且非空的 defaultOption 是其中的方案.
+// options 校验决策卡片含 compare 块, 且非空的 defaultOption 是其中的方案.
 func (c *checker) options(defaultOption string) {
 	var options []string
 	compares := 0
@@ -195,14 +202,14 @@ func (c *checker) options(defaultOption string) {
 		}
 	}
 	if compares == 0 {
-		c.add(doc.SeverityError, 1, "missing-compare", "决策卡片缺少 pw:compare 方案对比容器",
-			"使用 `<!-- pw:compare id=\"options\" -->` 与 `<!-- /pw:compare -->` 包裹各候选方案，"+
-				"每个方案以 `#### 方案 A <!-- #opt-a -->` 开头；"+c.resubmit)
+		c.add(doc.SeverityError, 1, "missing-compare", "决策卡片缺少方案对比块 compare",
+			"以 ```` ```compare <标题> ```` 开始、以 ```` ``` ```` 结束包住各候选方案，"+
+				"每个方案以 `#### 方案 A {#opt-a}` 开头；方案中含代码块时外层改用四个反引号；"+c.resubmit)
 		return
 	}
 	if defaultOption != "" && !slices.Contains(options, defaultOption) {
 		c.add(doc.SeverityError, 1, "invalid-default-option",
-			fmt.Sprintf("default_option「%s」不在 pw:compare 的方案列表中", defaultOption),
+			fmt.Sprintf("default_option「%s」不在 compare 块的方案列表中", defaultOption),
 			fmt.Sprintf("将 default_option 改为已有方案的 ID（可选值：%s）或省略；%s", strings.Join(options, ", "), c.resubmit))
 	}
 }
@@ -222,17 +229,22 @@ func (c *checker) resolve(t doc.Target) (reason, fix string) {
 		}
 		d = o.Doc
 	}
-	show := fmt.Sprintf("执行 `pair show %s` 查看可引用的区块与容器 ID", t.Doc)
+	show := fmt.Sprintf("执行 `pair show %s` 查看可引用的区块、小节与带类型的块的 ID", t.Doc)
+	s := d.Section(t.Section)
 	switch {
 	case t.Section == "":
 	case t.Item == "":
-		if d.Section(t.Section) == nil && d.Container(t.Section) == nil {
-			return fmt.Sprintf("「%s」中未找到区块或顶层容器「%s」", t.Doc, t.Section), show
+		if s == nil && d.Container(t.Section) == nil {
+			return fmt.Sprintf("「%s」中未找到区块或带类型的块「%s」", t.Doc, t.Section), show
+		}
+	case s != nil:
+		if s.Sub(t.Item) == nil {
+			return fmt.Sprintf("区块「%s#%s」中未找到小节「%s」", t.Doc, t.Section, t.Item), show
 		}
 	case d.Container(t.Section) == nil:
-		return fmt.Sprintf("「%s」中未找到容器「%s」", t.Doc, t.Section), show
+		return fmt.Sprintf("「%s」中未找到区块或带类型的块「%s」", t.Doc, t.Section), show
 	case d.Item(t.Section, t.Item) == nil:
-		return fmt.Sprintf("容器「%s#%s」中未找到子项「%s」", t.Doc, t.Section, t.Item), show
+		return fmt.Sprintf("「%s#%s」中未找到方案或场景「%s」", t.Doc, t.Section, t.Item), show
 	}
 	return "", ""
 }
@@ -244,7 +256,7 @@ func (c *checker) sections() {
 		if c.d.Section(id) == nil {
 			c.add(doc.SeverityWarning, line, "stale-meta",
 				fmt.Sprintf("Frontmatter sections 中的「%s」没有对应区块", id),
-				fmt.Sprintf("若锚点被改名或区块被误删，恢复锚点为 `<!-- #%s -->` 的区块；%s", id, c.resubmit))
+				fmt.Sprintf("若锚点被改名或区块被误删，恢复锚点为 `{#%s}` 的区块；%s", id, c.resubmit))
 		}
 	}
 }

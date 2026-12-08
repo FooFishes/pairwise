@@ -47,7 +47,7 @@ func module(id string, scope ...string) string {
 	for _, g := range scope {
 		s += "  - \"" + g + "\"\n"
 	}
-	return s + "---\n\n## 概述 <!-- #intro -->\n正文\n"
+	return s + "---\n\n## 概述 {#intro}\n正文\n"
 }
 
 func TestOpen(t *testing.T) {
@@ -127,7 +127,7 @@ func TestLoad(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	ix, err := r.Load()
+	ix, err := r.Load(t.Context())
 	if err != nil {
 		t.Fatal(err)
 	}

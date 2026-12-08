@@ -155,8 +155,20 @@ func List(res *pairv1.ListDocsResponse, kind pairv1.DocKind) string {
 	return t.String()
 }
 
+// baseNote 说明基准哈希覆盖的范围.
+func baseNote(d *pairv1.Doc) string {
+	if len(d.GetSketches()) > 0 {
+		return fmt.Sprintf("%s 及其草图的基准哈希", d.GetPath())
+	}
+	return fmt.Sprintf("%s 的整文件基准哈希", d.GetPath())
+}
+
 // Show 渲染 pair show: 原文原样输出, 可直接作为 update 的输入底稿; 其后按区块顺序标注两层状态与待核对条目.
-func Show(res *pairv1.ShowResponse) string {
+// sketch 为真时只输出所请求范围的草图源码.
+func Show(res *pairv1.ShowResponse, sketch bool) string {
+	if sketch {
+		return showSketches(res)
+	}
 	var t Text
 	t.WriteString(res.Content)
 	if !strings.HasSuffix(res.Content, "\n") {
@@ -164,7 +176,7 @@ func Show(res *pairv1.ShowResponse) string {
 	}
 	t.Line("")
 	d := res.GetDoc()
-	t.Line("base: %s（%s 的整文件基准哈希）", res.Base, d.GetPath())
+	t.Line("base: %s（%s）", res.Base, baseNote(d))
 	// 无法解析的文档不能按区块合并, 只能以完整文档覆盖.
 	if i := slices.IndexFunc(d.GetDiagnostics(), func(g *pairv1.Diagnostic) bool { return g.Code == "parse-error" }); i >= 0 {
 		t.Line("该文件无法解析：%s", d.Diagnostics[i].Message)
@@ -187,13 +199,102 @@ func Show(res *pairv1.ShowResponse) string {
 		states = append(states, line)
 	}
 	t.List("区块状态（已确认规则必须遵守）：", states)
+	var sketches []string
+	for _, s := range d.GetSketches() {
+		sec, _, _ := strings.Cut(s.Key, "/")
+		if res.SectionId != "" && sec != res.SectionId {
+			continue
+		}
+		line := fmt.Sprintf("%s「%s」：%s", sketchPlace(s.Key), s.Title, s.Path)
+		if !s.Exists {
+			line += "（文件不存在）"
+		}
+		sketches = append(sketches, line)
+	}
+	if len(sketches) > 0 {
+		read := fmt.Sprintf("`pair show %s#<sec> --sketch`", d.GetId())
+		if res.SectionId != "" {
+			read = fmt.Sprintf("`pair show %s#%s --sketch`", d.GetId(), res.SectionId)
+		}
+		t.List(fmt.Sprintf("草图（源码不在此输出；需要修改草图时执行 %s 读取，总览草图执行 `pair show %s --overview`）：", read, d.GetId()), sketches)
+	}
 	if res.SectionId == "" {
 		t.Line("下一步：更新单个区块执行 `pair update %s#<sec> --base %s <<'EOF'`（仅输入该区块）；"+
 			"提交完整文档（含 Frontmatter）执行 `pair update %[1]s --base %[2]s <<'EOF'`（或 `--file <doc.md>`）", d.GetId(), res.Base)
 		return t.String()
 	}
-	t.Line("下一步：修改后执行 `pair update %s#%s --base %s <<'EOF'` 提交；输入首行为 `## 标题 <!-- #%[2]s -->` 时整体替换区块，"+
-		"否则保留原标题仅替换正文", d.GetId(), res.SectionId, res.Base)
+	t.Line("下一步：修改后执行 `pair update %s#%s --base %s <<'EOF'` 提交；输入首行为 `## 标题 {#%[2]s}` 时整体替换区块，"+
+		"否则保留原标题仅替换正文；草图引用原样保留时草图文件不变", d.GetId(), res.SectionId, res.Base)
+	return t.String()
+}
+
+// sketchPlace 返回草图位置的说法: 总览、区块 #sec 或小节 #sec/sub.
+func sketchPlace(key string) string {
+	if key == "" {
+		return "总览"
+	}
+	return "#" + key
+}
+
+// showSketches 渲染 show --sketch 与 --overview: 每张草图以文件路径开头, 其后是源码.
+func showSketches(res *pairv1.ShowResponse) string {
+	var t Text
+	d := res.GetDoc()
+	target := d.GetId()
+	if res.SectionId != "" {
+		target += "#" + res.SectionId
+	}
+	if len(res.Sketches) == 0 {
+		t.Line("%s 没有草图引用", target)
+		t.Line("下一步：需要草图时，在单元的说明之后加入引用 ```` ```sketch <标题> ```` 与结束行 ```` ``` ````，与草图一起执行 `pair update %s --sketch <文件> --base %s` 写入", target, res.Base)
+		return t.String()
+	}
+	var flags []string
+	for _, s := range res.Sketches {
+		t.Line("==> %s（%s「%s」）<==", s.Path, sketchPlace(s.Key), s.Title)
+		if s.Exists {
+			t.WriteString(s.Content)
+			if !strings.HasSuffix(s.Content, "\n") {
+				t.WriteByte('\n')
+			}
+		} else {
+			t.Line("（文件不存在）")
+		}
+		t.Line("")
+		switch s.Key {
+		case "":
+			flags = append(flags, "--overview <文件>")
+		case res.SectionId:
+			flags = append(flags, "--sketch <文件>")
+		default:
+			flags = append(flags, "--sketch "+s.Key+"=<文件>")
+		}
+	}
+	t.Line("base: %s（%s）", res.Base, baseNote(d))
+	t.Line("下一步：修改后执行 `pair update %s %s --base %s` 交回；只交回改动的草图，规则里的编号 (3) 与草图元素的 n=\"3\" 在同一次写入中对应", target, strings.Join(flags, " "), res.Base)
+	return t.String()
+}
+
+// SketchConflict 是草图合并驱动报告冲突时写给 Git 输出的提示.
+func SketchConflict(path string) string {
+	var t Text
+	t.Line("草图 %s 在两个分支都被改动，Pairwise 不自动合并草图。", path)
+	t.Line("工作树中保留的是 HEAD 的版本。")
+	t.Line("修复操作：")
+	t.Line("  git checkout --ours %s   # 保留 HEAD 的版本", path)
+	t.Line("  git checkout --theirs %s # 改用另一侧的版本", path)
+	t.Line("  git add %s", path)
+	return t.String()
+}
+
+// Exported 渲染 pair export --out 的结果.
+func Exported(dir string, files []string) string {
+	var t Text
+	t.Line("已导出 %d 篇文档到 %s：", len(files), dir)
+	for _, f := range files {
+		t.Line("- %s", f)
+	}
+	t.Line("下一步：导出结果只供阅读，不提交进仓库；文档有改动时重新执行 `pair export --out %s`", dir)
 	return t.String()
 }
 
@@ -260,6 +361,28 @@ func Update(target string, res *pairv1.UpdateResponse) string {
 	}
 	t.Line("新 base: %s", res.Base)
 	t.Line("下一步：继续修改该文档时携带 `--base %s`", res.Base)
+	return t.String()
+}
+
+// Delete 渲染 pair delete.
+func Delete(res *pairv1.DeleteResponse) string {
+	var t Text
+	notes := 0
+	for _, d := range res.Docs {
+		t.Line("已删除 %s（%s）", d.Id, d.Path)
+		for _, s := range d.Sketches {
+			t.Line("- 草图 %s", s)
+		}
+		if d.QueuedNotes > 0 {
+			t.Line("- 开发者对该文档有 %d 条意见还没有送出，意见保留在工作台的意见页", d.QueuedNotes)
+			notes += int(d.QueuedNotes)
+		}
+	}
+	if notes > 0 {
+		t.Line("下一步：执行 `pair check` 确认没有遗留的引用；未送出的意见由开发者决定送出或删除")
+	} else {
+		t.Line("下一步：执行 `pair check` 确认没有遗留的引用")
+	}
 	return t.String()
 }
 
@@ -465,4 +588,57 @@ func Projects(res *pairv1.ListProjectsResponse) string {
 		t.Line("下一步：执行 `pair serve --open` 在工作台中查看全部项目")
 	}
 	return t.String()
+}
+
+// Notes 把开发者写下的意见整理成带位置的文字, 供开发者复制后粘贴给 Agent. 意见按写下的顺序排列.
+func Notes(notes []*pairv1.Note) string {
+	var t Text
+	t.Line("开发者在工作台写了 %d 条意见：", len(notes))
+	for i, n := range notes {
+		t.WriteByte('\n')
+		t.Line("%d. 位置：%s", i+1, NotePlace(n.Place))
+		if q := n.Place.GetQuote(); q != "" && !n.Place.GetSketch() {
+			t.Line("   原文：")
+			for l := range strings.Lines(strings.TrimRight(q, "\n")) {
+				t.WriteString("   > " + strings.TrimRight(l, "\n") + "\n")
+			}
+		}
+		lines := strings.Split(strings.TrimSpace(n.Text), "\n")
+		t.Line("   意见：%s", lines[0])
+		for _, l := range lines[1:] {
+			t.Line("   %s", l)
+		}
+	}
+	t.WriteByte('\n')
+	t.Line("下一步：逐条处理上述意见；需要修改文档时，先执行 `pair show <文档>#<区块>` 读取最新内容与 base，再执行 `pair update <文档>#<区块> --base <hash>` 写入")
+	return t.String()
+}
+
+// NotePlace 写出意见的位置: 文档、区块, 以及条目、草图或草图中的元素.
+func NotePlace(p *pairv1.NotePlace) string {
+	s := p.GetDoc()
+	if p.GetDocTitle() != "" {
+		s += "「" + p.DocTitle + "」"
+	}
+	if p.GetSection() != "" {
+		s = p.Doc + "#" + p.Section
+		if p.SectionTitle != "" {
+			s += "「" + p.SectionTitle + "」"
+		}
+	}
+	switch {
+	case p.GetSketch():
+		s += "的草图"
+		if p.SketchTitle != "" {
+			s += "「" + p.SketchTitle + "」"
+		}
+		if p.Num > 0 {
+			s += fmt.Sprintf("中编号为 (%d) 的元素", p.Num)
+		}
+	case p.GetQuote() != "" && p.Num > 0:
+		s += fmt.Sprintf("中编号为 (%d) 的条目", p.Num)
+	case p.GetQuote() != "":
+		s += "中的条目"
+	}
+	return s
 }
