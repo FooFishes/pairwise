@@ -50,7 +50,7 @@
 ## 6. Web 工作台
 
 - **技术栈**：React + TypeScript + Vite。组件基于 shadcn/ui（Radix + Tailwind），遵循 macOS 交互范式；动效使用 Motion（原 framer-motion）；服务端状态通过 TanStack Query 管理，收到 SSE 事件后使对应查询失效并重新拉取。
-- **窄屏优先**：布局按 400–520px 的伴随宽度设计，使用 Tailwind 断点在更宽视口下让方案卡片并排展示，不设最小宽度限制。
+- **窄屏优先**：布局按 400–520px 的伴随宽度设计，使用 Tailwind 断点在更宽视口下让方案卡片并排展示，不设最小宽度限制；视口不小于 960px 时左侧常驻侧栏，断点经 `matchMedia` 判断。
 - **就地编辑**：使用 CodeMirror 6（`@uiw/react-codemirror` + `@codemirror/lang-markdown`）编辑区块的 Markdown 源码，保存时将原文提交给常驻进程执行合并与写回；不采用所见即所得编辑器，避免改写 Markdown 字节从而破坏原文字节区间写回。
 - **条目的拖动排序**：使用浏览器原生拖放，不引入拖放库；放下后只提交目标位置，移动由常驻进程按字节区间完成。
 - **字词差异**：使用 `diff`（jsdiff）在前端计算，仅在开发者切换「对比确认原文」时按需渲染。

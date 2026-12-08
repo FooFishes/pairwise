@@ -9,7 +9,6 @@ import {
   FileTextIcon,
   FolderIcon,
   InboxIcon,
-  LayoutGridIcon,
   MessageSquareIcon,
   SearchIcon,
   WorkflowIcon,
@@ -17,11 +16,12 @@ import {
 import { cn } from "cn"
 
 import { PathText } from "@/components/kit"
-import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
+import { SidebarToggle } from "@/components/sidebar"
 import { DocKind, NoteState, type DocSummary } from "@/gen/pair/v1/pair_pb"
 import { useNav } from "@/lib/nav"
 import { useNotes, usePending, useProject, useProjects, useStatus } from "@/lib/queries"
 import { kindName } from "@/lib/rpc"
+import { useSidebar } from "@/lib/sidebar"
 import { dialogContent, dialogHeading, dialogItem, dialogOverlay } from "@/lib/ui"
 
 const groups = [
@@ -31,66 +31,59 @@ const groups = [
 
 const needsReview = (d: DocSummary) => d.pendingCount + d.pointCount > 0
 
-/** AppBar 是半透明材质的顶栏: 左侧项目总览入口与切换器, 右侧意见队列 (有未送出的意见时) 与等待列表入口. */
+/**
+ * AppBar 是半透明材质的顶栏: 左侧侧栏开关与切换器, 右侧意见队列 (有未送出的意见时) 与等待列表入口.
+ * 侧栏常驻时开关与等待列表入口都在侧栏里, 顶栏不重复.
+ */
 export function AppBar({ connected }: { connected: boolean }) {
-  const { route, go } = useNav()
-  const pending = usePending()
-  const home = route.view === "home"
-  const waiting = route.view === "waiting"
-
+  const { docked } = useSidebar()
   return (
     <header className="material hairline-b z-20 shrink-0">
       <div className="mx-auto flex h-[52px] w-full max-w-[44rem] items-center gap-1 px-4">
-        <Tooltip>
-          <TooltipTrigger asChild>
-            <button
-              type="button"
-              aria-label="全部项目"
-              aria-pressed={home}
-              onClick={() => go({ view: "home" })}
-              className={cn(
-                "-ml-2 inline-flex size-8 shrink-0 items-center justify-center rounded-lg transition-colors outline-none hover:bg-fill focus-visible:ring-[3px] focus-visible:ring-ring/40",
-                home ? "text-foreground" : "text-muted-foreground hover:text-foreground",
-              )}
-            >
-              <LayoutGridIcon className="size-[17px]" />
-            </button>
-          </TooltipTrigger>
-          <TooltipContent>全部项目</TooltipContent>
-        </Tooltip>
+        {!docked && <SidebarToggle className="-ml-2" />}
         <Switcher />
         <NotesButton />
-        <button
-          type="button"
-          aria-pressed={waiting}
-          onClick={() => go({ view: "waiting" })}
-          className={cn(
-            "inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full pr-3 pl-[10.5px] text-[14px] font-medium transition-colors duration-200 outline-none focus-visible:ring-[3px] focus-visible:ring-ring/40",
-            pending.length > 0
-              ? "bg-primary/12 pr-1.5 text-primary hover:bg-primary/18"
-              : cn("bg-fill hover:bg-muted", waiting ? "text-foreground" : "text-muted-foreground hover:text-foreground"),
-          )}
-        >
-          <InboxIcon className="size-[17px]" />
-          待回应
-          <AnimatePresence initial={false} mode="popLayout">
-            {pending.length > 0 && (
-              <motion.span
-                key={pending.length}
-                initial={{ scale: 0.5, opacity: 0 }}
-                animate={{ scale: 1, opacity: 1 }}
-                exit={{ scale: 0.5, opacity: 0 }}
-                transition={{ type: "spring", bounce: 0.4, duration: 0.4 }}
-                className="min-w-5 rounded-full bg-primary px-1.5 text-center text-[12px] leading-5 font-semibold text-primary-foreground tabular-nums"
-              >
-                {pending.length}
-              </motion.span>
-            )}
-          </AnimatePresence>
-        </button>
+        {!docked && <WaitingButton />}
       </div>
       <AnimatePresence initial={false}>{!connected && <Disconnected />}</AnimatePresence>
     </header>
+  )
+}
+
+/** WaitingButton 是等待列表入口, 带全部项目中等待回应的请求数. */
+function WaitingButton() {
+  const { route, go } = useNav()
+  const pending = usePending()
+  const waiting = route.view === "waiting"
+  return (
+    <button
+      type="button"
+      aria-pressed={waiting}
+      onClick={() => go({ view: "waiting" })}
+      className={cn(
+        "inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full pr-3 pl-[10.5px] text-[14px] font-medium transition-colors duration-200 outline-none focus-visible:ring-[3px] focus-visible:ring-ring/40",
+        pending.length > 0
+          ? "bg-primary/12 pr-1.5 text-primary hover:bg-primary/18"
+          : cn("bg-fill hover:bg-muted", waiting ? "text-foreground" : "text-muted-foreground hover:text-foreground"),
+      )}
+    >
+      <InboxIcon className="size-[17px]" />
+      待回应
+      <AnimatePresence initial={false} mode="popLayout">
+        {pending.length > 0 && (
+          <motion.span
+            key={pending.length}
+            initial={{ scale: 0.5, opacity: 0 }}
+            animate={{ scale: 1, opacity: 1 }}
+            exit={{ scale: 0.5, opacity: 0 }}
+            transition={{ type: "spring", bounce: 0.4, duration: 0.4 }}
+            className="min-w-5 rounded-full bg-primary px-1.5 text-center text-[12px] leading-5 font-semibold text-primary-foreground tabular-nums"
+          >
+            {pending.length}
+          </motion.span>
+        )}
+      </AnimatePresence>
+    </button>
   )
 }
 

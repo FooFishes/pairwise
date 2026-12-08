@@ -116,6 +116,10 @@
     text-box: trim-both text;
 }
 
+@utility hairline-r {
+    box-shadow: inset -0.5px 0 0 var(--border);
+}
+
 @utility hairline-t {
     box-shadow: inset 0 0.5px 0 var(--border);
 }

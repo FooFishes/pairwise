@@ -9,22 +9,27 @@ import { NotesView } from "@/components/notes-view"
 import { OverviewView } from "@/components/overview-view"
 import { ProjectsView } from "@/components/projects-view"
 import { RequestView } from "@/components/request-view"
+import { Sidebar } from "@/components/sidebar"
 import { Button } from "@/components/ui/button"
 import { WaitingView } from "@/components/waiting-view"
 import { NavContext, routeKey, useHashRoute, useNav, type Nav, type Route } from "@/lib/nav"
 import { ProjectContext, scopedKey, useAllRequests, useEvents, usePending, useProjects } from "@/lib/queries"
 import { kindLabels } from "@/lib/rpc"
+import { SidebarContext, useSidebarState } from "@/lib/sidebar"
 
 export default function App() {
   const connected = useEvents()
   const [route, go] = useHashRoute()
   const nav = useMemo<Nav>(() => ({ route, go }), [route, go])
+  const sidebar = useSidebarState(route)
   return (
     <NavContext value={nav}>
-      {/* 顶栏随当前路由所属的项目; 视图各自携带项目, 见 View. */}
-      <ProjectContext value={"project" in route ? route.project : ""}>
-        <Shell connected={connected} />
-      </ProjectContext>
+      <SidebarContext value={sidebar}>
+        {/* 顶栏随当前路由所属的项目; 视图各自携带项目, 见 View. */}
+        <ProjectContext value={"project" in route ? route.project : ""}>
+          <Shell connected={connected} />
+        </ProjectContext>
+      </SidebarContext>
     </NavContext>
   )
 }
@@ -67,23 +72,27 @@ function Shell({ connected }: { connected: boolean }) {
     scroller.current?.scrollTo({ top: 0 })
   }, [key])
 
+  // 侧栏与内容各自滚动, 侧栏在路由切换的动画之外, 不随视图重建.
   return (
-    <div className="flex h-dvh flex-col overflow-hidden">
-      <AppBar connected={connected} />
-      <main ref={scroller} className="min-h-0 flex-1 overflow-y-auto overscroll-contain [scrollbar-gutter:stable]">
-        <AnimatePresence mode="wait" initial={false}>
-          <motion.div
-            key={key}
-            initial={{ opacity: 0, y: 8 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0 }}
-            transition={{ duration: 0.22, ease: [0.25, 0.1, 0.25, 1] }}
-            className={`mx-auto flex min-h-full w-full max-w-[44rem] flex-col px-4 pt-5 ${route.view === "request" ? "pb-0" : "pb-24"}`}
-          >
-            <View route={route} filter={filter} setFilter={setFilter} />
-          </motion.div>
-        </AnimatePresence>
-      </main>
+    <div className="flex h-dvh overflow-hidden">
+      <Sidebar />
+      <div className="flex min-w-0 flex-1 flex-col">
+        <AppBar connected={connected} />
+        <main ref={scroller} className="min-h-0 flex-1 overflow-y-auto overscroll-contain [scrollbar-gutter:stable]">
+          <AnimatePresence mode="wait" initial={false}>
+            <motion.div
+              key={key}
+              initial={{ opacity: 0, y: 8 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0 }}
+              transition={{ duration: 0.22, ease: [0.25, 0.1, 0.25, 1] }}
+              className={`mx-auto flex min-h-full w-full max-w-[44rem] flex-col px-4 pt-5 ${route.view === "request" ? "pb-0" : "pb-24"}`}
+            >
+              <View route={route} filter={filter} setFilter={setFilter} />
+            </motion.div>
+          </AnimatePresence>
+        </main>
+      </div>
     </div>
   )
 }
