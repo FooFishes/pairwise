@@ -1,14 +1,12 @@
-import { useState, type ReactNode } from "react"
+import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode, type RefObject } from "react"
 import { AnimatePresence, motion } from "motion/react"
 import { Dialog } from "radix-ui"
 import {
   ChevronRightIcon,
   FileTextIcon,
   FolderIcon,
-  HistoryIcon,
   InboxIcon,
   LayoutGridIcon,
-  MessageSquareIcon,
   PanelLeftIcon,
   PlusIcon,
   WorkflowIcon,
@@ -18,9 +16,9 @@ import { cn } from "cn"
 
 import { AddProject } from "@/components/add-project"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
-import { DocKind, NoteState, type DocSummary, type Project, type StatusResponse } from "@/gen/pair/v1/pair_pb"
-import { useNav } from "@/lib/nav"
-import { ProjectContext, useNotes, usePending, useProjects, useStatuses } from "@/lib/queries"
+import { DocKind, type DocSummary, type Project, type StatusResponse } from "@/gen/pair/v1/pair_pb"
+import { routeHash, useNav, type Route } from "@/lib/nav"
+import { usePending, useProjects, useStatuses } from "@/lib/queries"
 import { kindName } from "@/lib/rpc"
 import { useSidebar } from "@/lib/sidebar"
 import { dialogOverlay } from "@/lib/ui"
@@ -92,7 +90,7 @@ export function Sidebar() {
             ;(e.currentTarget as HTMLElement).focus()
           }}
           onCloseAutoFocus={(e) => e.preventDefault()}
-          className="fixed inset-y-0 left-0 z-50 w-[min(18rem,85vw)] bg-background shadow-[0_0_0_0.5px_rgb(0_0_0/0.12),0_24px_60px_rgb(0_0_0/0.22)] outline-none duration-250 ease-[cubic-bezier(0.25,0.1,0.25,1)] data-[state=closed]:animate-out data-[state=closed]:slide-out-to-left data-[state=open]:animate-in data-[state=open]:slide-in-from-left dark:shadow-[0_0_0_0.5px_rgb(255_255_255/0.12),0_24px_60px_rgb(0_0_0/0.6)]"
+          className="fixed inset-y-0 left-0 z-50 w-[min(260px,85vw)] bg-background shadow-[0_0_0_0.5px_rgb(0_0_0/0.12),0_24px_60px_rgb(0_0_0/0.22)] outline-none duration-250 ease-[cubic-bezier(0.25,0.1,0.25,1)] data-[state=closed]:animate-out data-[state=closed]:slide-out-to-left data-[state=open]:animate-in data-[state=open]:slide-in-from-left dark:shadow-[0_0_0_0.5px_rgb(255_255_255/0.12),0_24px_60px_rgb(0_0_0/0.6)]"
         >
           <Dialog.Title className="sr-only">侧栏</Dialog.Title>
           <div className="h-full bg-fill">
@@ -104,19 +102,23 @@ export function Sidebar() {
   )
 }
 
-/** SidebarBody 列出待回应、全部项目与每个项目; 当前项目默认展开, 其下是改动、意见与按流程和模块分组的文档. */
+/**
+ * SidebarBody 列出待回应、全部项目与每个项目; 展开的项目其下是按流程和模块分组的文档.
+ * 项目内的总览、改动与意见由内容区的分段控件切换, 侧栏不重复.
+ */
 function SidebarBody() {
-  const { route, go } = useNav()
+  const { route } = useNav()
   const projects = useProjects().data ?? []
   const statuses = useStatuses(projects)
   const pending = usePending()
   const [adding, setAdding] = useState(false)
-  // 用户未操作过的项目只在是当前项目时展开.
   const { expanded, setExpanded } = useSidebar()
-  const current = "project" in route ? route.project : ""
+  // 同名项目带上所在目录, 否则无法区分.
+  const names = new Map<string, number>()
+  for (const p of projects) names.set(p.name, (names.get(p.name) ?? 0) + 1)
 
   return (
-    <nav aria-label="侧栏" className="flex h-full flex-col">
+    <nav aria-label="侧栏" className="flex h-full flex-col" onKeyDown={moveFocus}>
       <div className="flex h-[52px] shrink-0 items-center px-2.5">
         <SidebarToggle />
       </div>
@@ -124,19 +126,20 @@ function SidebarBody() {
         <Item
           icon={InboxIcon}
           label="待回应"
+          to={{ view: "waiting" }}
           active={route.view === "waiting"}
-          onClick={() => go({ view: "waiting" })}
           trailing={<Badge count={pending.length} />}
         />
-        <Item icon={LayoutGridIcon} label="全部项目" active={route.view === "home"} onClick={() => go({ view: "home" })} />
-        <div className="px-2 pt-4 pb-1 text-[12px] font-semibold text-muted-foreground">项目</div>
+        <Item icon={LayoutGridIcon} label="全部项目" to={{ view: "home" }} active={route.view === "home"} />
+        {projects.length > 0 && <div className="px-2 pt-4 pb-1 text-[12px] font-semibold text-muted-foreground">项目</div>}
         {projects.map((p, i) => (
           <ProjectNode
             key={p.id}
             project={p}
+            detail={names.get(p.name)! > 1 ? parentName(p.root) : undefined}
             status={statuses[i]?.data}
             waiting={pending.filter((s) => s.project.id === p.id).length}
-            open={!p.error && (expanded[p.id] ?? p.id === current)}
+            open={!p.error && !!expanded[p.id]}
             onToggle={(open) => setExpanded(p.id, open)}
           />
         ))}
@@ -147,49 +150,76 @@ function SidebarBody() {
   )
 }
 
+const parentName = (root: string) => root.split(/[\\/]/).filter(Boolean).at(-2)
+
+/** moveFocus 让上下方向键在侧栏的行之间移动焦点, 与 macOS 源列表一致. */
+function moveFocus(e: KeyboardEvent<HTMLElement>) {
+  if (e.key !== "ArrowDown" && e.key !== "ArrowUp") return
+  const items = [...e.currentTarget.querySelectorAll<HTMLElement>("[data-sidebar-item]")]
+  const i = items.indexOf(document.activeElement as HTMLElement)
+  if (i < 0) return
+  e.preventDefault()
+  items[Math.min(items.length - 1, Math.max(0, i + (e.key === "ArrowDown" ? 1 : -1)))].focus()
+}
+
 function ProjectNode({
   project: p,
+  detail,
   status,
   waiting,
   open,
   onToggle,
 }: {
   project: Project
+  detail?: string
   status?: StatusResponse
   waiting: number
   open: boolean
   onToggle: (open: boolean) => void
 }) {
-  const { route, go } = useNav()
+  const { route } = useNav()
+  const here = "project" in route && route.project === p.id
+  const docs = status?.docs ?? []
+  const expandable = !p.error && docs.length > 0
   return (
     <div className="flex flex-col gap-px">
-      <Item
-        icon={FolderIcon}
-        tone={p.error ? "destructive" : undefined}
-        label={p.name}
-        title={p.error ? p.error.split("\n")[0] : p.root}
-        active={route.view === "project" && route.project === p.id}
-        onClick={() => go({ view: "project", project: p.id })}
-        leading={
+      <div className="group/project relative">
+        <Item
+          icon={FolderIcon}
+          tone={p.error ? "destructive" : undefined}
+          label={p.name}
+          detail={detail}
+          title={p.error ? p.error.split("\n")[0] : p.root}
+          to={{ view: "project", project: p.id }}
+          // 文档行可见时由文档行标出所在位置, 否则由项目行标出.
+          active={here && (route.view !== "doc" || !open)}
+          onKeyDown={(e) => {
+            if (!expandable) return
+            if (e.key === "ArrowRight" && !open) onToggle(true)
+            else if (e.key === "ArrowLeft" && open) onToggle(false)
+          }}
+          trailing={
+            <>
+              {/* 收起时项目行代为提示其中有待核对的文档. */}
+              {!open && docs.some(needsReview) && <Dot />}
+              <Badge count={waiting} />
+              <span className="w-4 shrink-0" />
+            </>
+          }
+        />
+        {expandable && (
           <button
             type="button"
+            tabIndex={-1}
             aria-label={open ? "收起" : "展开"}
             aria-expanded={open}
-            disabled={!!p.error}
-            onClick={(e) => {
-              e.stopPropagation()
-              onToggle(!open)
-            }}
-            className="-ml-1 inline-flex size-4 shrink-0 items-center justify-center rounded text-tertiary outline-none hover:text-foreground disabled:invisible"
+            onClick={() => onToggle(!open)}
+            className="absolute top-1/2 right-1 inline-flex size-6 -translate-y-1/2 items-center justify-center rounded-md text-tertiary outline-none hover:text-foreground"
           >
-            <ChevronRightIcon
-              className={cn("size-3.5 transition-transform duration-200", open && "rotate-90")}
-              strokeWidth={2.6}
-            />
+            <ChevronRightIcon className={cn("size-3.5 transition-transform duration-200", open && "rotate-90")} strokeWidth={2.6} />
           </button>
-        }
-        trailing={<Badge count={waiting} />}
-      />
+        )}
+      </div>
       <AnimatePresence initial={false}>
         {open && (
           <motion.div
@@ -199,9 +229,7 @@ function ProjectNode({
             transition={{ duration: 0.22, ease }}
             className="overflow-hidden"
           >
-            <ProjectContext value={p.id}>
-              <ProjectChildren project={p.id} docs={status?.docs ?? []} />
-            </ProjectContext>
+            <Docs project={p.id} docs={docs} />
           </motion.div>
         )}
       </AnimatePresence>
@@ -216,34 +244,18 @@ const groups = [
 
 const needsReview = (d: DocSummary) => d.pendingCount + d.pointCount > 0
 
-/** ProjectChildren 是展开的项目: 改动、意见与文档. 文档取自状态概况, 不为每个项目另取文档列表. */
-function ProjectChildren({ project, docs }: { project: string; docs: DocSummary[] }) {
-  const { route, go } = useNav()
-  const queued = useNotes().data?.notes.filter((n) => n.state === NoteState.QUEUED).length ?? 0
+/** Docs 是展开的项目下按流程与模块分组的文档, 取自状态概况, 不为每个项目另取文档列表; 文档图标与项目名称对齐. */
+function Docs({ project, docs }: { project: string; docs: DocSummary[] }) {
+  const { route } = useNav()
   const here = "project" in route && route.project === project
   return (
-    <div className="flex flex-col gap-px pb-1 pl-5">
-      <Item
-        icon={HistoryIcon}
-        label="改动"
-        size="sm"
-        active={here && route.view === "changes"}
-        onClick={() => go({ view: "changes", project })}
-      />
-      <Item
-        icon={MessageSquareIcon}
-        label="意见"
-        size="sm"
-        active={here && route.view === "notes"}
-        onClick={() => go({ view: "notes", project })}
-        trailing={queued > 0 && <span className="text-[12px] text-muted-foreground tabular-nums">{queued}</span>}
-      />
+    <div className="flex flex-col gap-px pb-1.5 pl-[25px]">
       {groups.map(([kind, label, Icon]) => {
         const list = docs.filter((d) => d.kind === kind)
         if (list.length === 0) return null
         return (
           <div key={kind} className="flex flex-col gap-px">
-            <div className="px-2 pt-2.5 pb-0.5 text-[11px] font-semibold text-muted-foreground">{label}</div>
+            <div className="px-2 pt-2 pb-0.5 text-[12px] font-semibold text-muted-foreground">{label}</div>
             {list.map((d) => (
               <Item
                 key={d.id}
@@ -251,9 +263,9 @@ function ProjectChildren({ project, docs }: { project: string; docs: DocSummary[
                 label={d.title || d.id}
                 title={d.id}
                 size="sm"
+                to={{ view: "doc", project, kind: kindName(d.kind), id: d.id }}
                 active={here && route.view === "doc" && route.id === d.id && route.kind === kindName(d.kind)}
-                onClick={() => go({ view: "doc", project, kind: kindName(d.kind), id: d.id })}
-                trailing={needsReview(d) && <span aria-label="包含待核对内容" className="size-1.5 shrink-0 rounded-full bg-pending" />}
+                trailing={needsReview(d) && <Dot />}
               />
             ))}
           </div>
@@ -263,58 +275,94 @@ function ProjectChildren({ project, docs }: { project: string; docs: DocSummary[
   )
 }
 
-/** Item 是侧栏的一行: macOS 源列表式的行高与选中态. */
+/**
+ * Item 是侧栏的一行: macOS 源列表式的行高与选中态. 带 to 的行是真正的链接, 可 ⌘ 点击在新标签页打开;
+ * 选中态只换底色与图标颜色, 不改字重, 文字宽度不变.
+ */
 function Item({
   icon: Icon,
   label,
+  detail,
   title,
+  to,
   active,
   onClick,
-  leading,
+  onKeyDown,
   trailing,
   tone,
   size = "md",
 }: {
   icon: LucideIcon
   label: string
+  detail?: string
   title?: string
+  to?: Route
   active?: boolean
-  onClick: () => void
-  leading?: ReactNode
+  onClick?: () => void
+  onKeyDown?: (e: KeyboardEvent<HTMLElement>) => void
   trailing?: ReactNode
   tone?: "primary" | "destructive"
   size?: "md" | "sm"
 }) {
-  return (
-    <div
-      role="link"
-      tabIndex={0}
-      title={title}
-      aria-current={active ? "page" : undefined}
-      onClick={onClick}
-      onKeyDown={(e) => {
-        // 行内按钮上的回车只触发按钮自身.
-        if (e.key === "Enter" && e.target === e.currentTarget) onClick()
-      }}
-      className={cn(
-        "flex shrink-0 cursor-default items-center gap-2 rounded-md px-2 outline-none transition-colors duration-150 focus-visible:ring-[3px] focus-visible:ring-ring/40",
-        size === "md" ? "h-8 text-[14px]" : "h-7 text-[13px]",
-        active ? "bg-muted font-medium text-foreground" : "hover:bg-fill",
-        tone === "primary" && "text-primary",
-      )}
-    >
-      {leading}
+  const { go } = useNav()
+  const ref = useRef<HTMLElement>(null)
+  // 选中的行滚入可见范围, 例如从等待列表进入的文档位于侧栏下方时.
+  useEffect(() => {
+    if (active) ref.current?.scrollIntoView({ block: "nearest" })
+  }, [active])
+
+  const className = cn(
+    "flex w-full shrink-0 cursor-default items-center gap-2 rounded-md px-2 text-left outline-none transition-colors duration-150 focus-visible:ring-[3px] focus-visible:ring-ring/40",
+    size === "md" ? "h-8 text-[14px]" : "h-7 text-[13px]",
+    active ? "bg-primary/12 dark:bg-primary/20" : "hover:bg-fill group-hover/project:bg-fill",
+    tone === "primary" && "text-primary",
+  )
+  const body = (
+    <>
       <Icon
         className={cn(
           "shrink-0",
           size === "md" ? "size-[17px]" : "size-[15px]",
-          tone === "destructive" ? "text-destructive" : "text-primary",
+          tone === "destructive" ? "text-destructive" : active || tone === "primary" ? "text-primary" : "text-muted-foreground",
         )}
       />
-      <span className="min-w-0 flex-1 truncate">{label}</span>
+      <span className="min-w-0 truncate">{label}</span>
+      {detail && <span className="min-w-0 shrink-[2] truncate text-[12px] text-muted-foreground">{detail}</span>}
+      <span className="flex-1" />
       {trailing}
-    </div>
+    </>
   )
+  if (!to) {
+    return (
+      <button ref={ref as RefObject<HTMLButtonElement>} type="button" data-sidebar-item onClick={onClick} className={className}>
+        {body}
+      </button>
+    )
+  }
+  return (
+    <a
+      ref={ref as RefObject<HTMLAnchorElement>}
+      href={routeHash(to)}
+      title={title}
+      data-sidebar-item
+      aria-current={active ? "page" : undefined}
+      onKeyDown={onKeyDown}
+      onClick={(e) => {
+        // 带修饰键或非主键的点击交给浏览器, 在新标签页或新窗口打开.
+        if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return
+        e.preventDefault()
+        go(to)
+      }}
+      className={className}
+    >
+      {body}
+    </a>
+  )
+}
+
+/** Dot 提示其中有待核对内容. */
+function Dot() {
+  return <span aria-label="包含待核对内容" className="size-1.5 shrink-0 rounded-full bg-pending" />
 }
 
 /** Badge 是等待回应的请求数, 为零时不显示. */

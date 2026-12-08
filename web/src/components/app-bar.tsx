@@ -36,11 +36,12 @@ const needsReview = (d: DocSummary) => d.pendingCount + d.pointCount > 0
  * 侧栏常驻时开关与等待列表入口都在侧栏里, 顶栏不重复.
  */
 export function AppBar({ connected }: { connected: boolean }) {
-  const { docked } = useSidebar()
+  const { docked, wide } = useSidebar()
   return (
-    <header className="material hairline-b z-20 shrink-0">
-      <div className="mx-auto flex h-[52px] w-full max-w-[44rem] items-center gap-1 px-4">
-        {!docked && <SidebarToggle className="-ml-2" />}
+    <header className="material hairline-b relative z-20 shrink-0">
+      {/* 开关贴窗口左缘, 与侧栏顶部的开关同一位置, 侧栏显示与隐藏时不跳动. */}
+      {!docked && <SidebarToggle className="absolute top-2.5 left-2.5" />}
+      <div className={cn("mx-auto flex h-[52px] w-full max-w-[44rem] items-center gap-1 px-4", !wide && "pl-[52px]")}>
         <Switcher />
         <NotesButton />
         {!docked && <WaitingButton />}
