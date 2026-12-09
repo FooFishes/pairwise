@@ -229,3 +229,10 @@
     }
 }
 
+
+/* 拖拽侧栏分隔条期间全页显示调整光标, 不选中文字. */
+.resizing,
+.resizing * {
+    cursor: col-resize !important;
+    user-select: none !important;
+}
