@@ -37,6 +37,8 @@ homebrew_casks:
     repository:
       owner: FooFishes
       name: homebrew-tap
-      token: "{{ .Env.HOMEBREW_TAP_GITHUB_TOKEN }}"
+      git:
+        url: git@github.com:FooFishes/homebrew-tap.git
+        private_key: "{{ .Env.HOMEBREW_TAP_DEPLOY_KEY }}"
     homepage: https://github.com/FooFishes/pairwise
     description: 面向 Vibe Coding 的仓库原生实时结对工具
