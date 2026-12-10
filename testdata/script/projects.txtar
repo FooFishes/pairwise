@@ -29,10 +29,11 @@ stdout '"id":\s*"'$PA'",\s*"root":\s*"[^"]*a",\s*"name":\s*"a"'
 # 工作台添加未初始化的工作树: 不带 init 时拒绝且不登记, 带 init 时初始化后登记.
 mkdir ../c
 exec git -C ../c init -q -b main
-! http -H 'Content-Type: application/json' POST $UI/pair.v1.DaemonService/OpenProject '{"dir":"'$WORK'/c"}'
+expand ../open-c.json ../open-c-init.json
+! http -H 'Content-Type: application/json' POST $UI/pair.v1.DaemonService/OpenProject @../open-c.json
 stdout '尚未初始化'
 ! exists ../c/.pair
-http -H 'Content-Type: application/json' POST $UI/pair.v1.DaemonService/OpenProject '{"dir":"'$WORK'/c","init":true}'
+http -H 'Content-Type: application/json' POST $UI/pair.v1.DaemonService/OpenProject @../open-c-init.json
 stdout '"name":\s*"c"'
 grab PC '"id":\s*"([0-9a-f]{12})"' stdout
 exists ../c/.pair/config.toml ../c/.pair/modules ../c/.pair/.gitattributes
@@ -102,6 +103,10 @@ stdout '^已移除项目：b（.*b）$'
 pair project list
 ! stdout '无法打开'
 
+-- open-c.json --
+{"dir":"$WORK/c"}
+-- open-c-init.json --
+{"dir":"$WORK/c","init":true}
 -- in/discover.md --
 ---
 id: discover

@@ -135,6 +135,7 @@ func cmdGrab(ts *testscript.TestScript, neg bool, args []string) {
 
 // cmdHTTP 实现 `http [-H 'Name: value']... METHOD URL [BODY]`: 不跟随重定向地发出请求,
 // 向 stdout 输出 `status <code>`、Location 与 Set-Cookie 响应头以及响应体. `-H 'Host: x'` 改写 Host.
+// BODY 为 `@FILE` 时读取文件作为请求体, 含绝对路径的 JSON 须先经 expand 转义 (Windows 上含反斜杠).
 func cmdHTTP(ts *testscript.TestScript, neg bool, args []string) {
 	var headers []string
 	for len(args) >= 2 && args[0] == "-H" {
@@ -145,7 +146,11 @@ func cmdHTTP(ts *testscript.TestScript, neg bool, args []string) {
 	}
 	var body io.Reader
 	if len(args) == 3 {
-		body = strings.NewReader(args[2])
+		s := args[2]
+		if f, ok := strings.CutPrefix(s, "@"); ok {
+			s = ts.ReadFile(f)
+		}
+		body = strings.NewReader(s)
 	}
 	req, err := http.NewRequest(args[0], args[1], body)
 	ts.Check(err)
