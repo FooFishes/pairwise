@@ -5,6 +5,7 @@ import { Dialog } from "radix-ui"
 import {
   CheckIcon,
   ChevronDownIcon,
+  ChevronUpIcon,
   CopyIcon,
   FileTextIcon,
   FolderIcon,
@@ -17,8 +18,10 @@ import { cn } from "cn"
 
 import { PathText } from "@/components/kit"
 import { SidebarToggle } from "@/components/sidebar"
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import { DocKind, NoteState, type DocSummary } from "@/gen/pair/v1/pair_pb"
 import { useNav } from "@/lib/nav"
+import { usePendingNav } from "@/lib/pending"
 import { useNotes, usePending, useProject, useProjects, useStatus } from "@/lib/queries"
 import { kindName } from "@/lib/rpc"
 import { useSidebar } from "@/lib/sidebar"
@@ -45,6 +48,7 @@ export function AppBar({ connected }: { connected: boolean }) {
       <div className="column flex h-[52px] items-center gap-1" style={docked ? undefined : { paddingLeft: "max(var(--gutter), calc(52px - max(0px, (100vw - var(--column)) / 2)))" }}>
         <Switcher />
         <NotesButton />
+        <PendingStepper />
         {!docked && <WaitingButton />}
       </div>
       <AnimatePresence initial={false}>{!connected && <Disconnected />}</AnimatePresence>
@@ -86,6 +90,58 @@ function WaitingButton() {
         )}
       </AnimatePresence>
     </button>
+  )
+}
+
+/**
+ * PendingStepper 在请求视图中显示当前请求在待回应列表中的位置, 上下箭头切换到前一个与后一个;
+ * ⌥⌘↑ 与 ⌥⌘↓ 在任一视图都可用, 不在请求视图时 ⌥⌘↓ 打开第一个待回应请求.
+ */
+function PendingStepper() {
+  const { route } = useNav()
+  const { index, total, prev, next } = usePendingNav()
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (!e.altKey || !e.metaKey || e.ctrlKey || e.shiftKey) return
+      const step = e.key === "ArrowUp" ? prev : e.key === "ArrowDown" ? next : undefined
+      if (!step) return
+      e.preventDefault()
+      step()
+    }
+    window.addEventListener("keydown", onKey)
+    return () => window.removeEventListener("keydown", onKey)
+  }, [prev, next])
+
+  if (route.view !== "request" || (total === 0 && !prev)) return null
+  return (
+    <div className="mr-1.5 flex shrink-0 items-center gap-0.5">
+      <span className="mr-1 text-[13px] whitespace-nowrap text-muted-foreground tabular-nums max-sm:hidden">{index >= 0 ? `${index + 1} / ${total}` : `待回应 ${total}`}</span>
+      <StepButton label="上一个待回应" keys="⌥⌘↑" icon={ChevronUpIcon} onClick={prev} />
+      <StepButton label="下一个待回应" keys="⌥⌘↓" icon={ChevronDownIcon} onClick={next} />
+    </div>
+  )
+}
+
+function StepButton({ label, keys, icon: Icon, onClick }: { label: string; keys: string; icon: typeof ChevronUpIcon; onClick?: () => void }) {
+  return (
+    <Tooltip>
+      <TooltipTrigger asChild>
+        <button
+          type="button"
+          aria-label={label}
+          aria-disabled={!onClick}
+          onClick={onClick}
+          className="inline-flex size-8 items-center justify-center rounded-lg text-muted-foreground transition-colors outline-none hover:bg-fill hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring/40 aria-disabled:pointer-events-none aria-disabled:opacity-35"
+        >
+          <Icon className="size-[18px]" />
+        </button>
+      </TooltipTrigger>
+      <TooltipContent>
+        {label}
+        <span className="ml-2 text-muted-foreground">{keys}</span>
+      </TooltipContent>
+    </Tooltip>
   )
 }
 
