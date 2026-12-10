@@ -1,24 +1,24 @@
 import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type PointerEvent, type ReactNode, type RefObject } from "react"
 import { AnimatePresence, motion } from "motion/react"
-import { ContextMenu, Dialog, DropdownMenu } from "radix-ui"
+import { Dialog } from "radix-ui"
 import {
   ChevronRightIcon,
-  EllipsisIcon,
   EyeIcon,
   FileTextIcon,
   FolderIcon,
   InboxIcon,
   LayoutGridIcon,
+  SettingsIcon,
   PanelLeftIcon,
   PlusIcon,
   SignpostIcon,
   WorkflowIcon,
   type LucideIcon,
 } from "lucide-react"
-import { toast } from "sonner"
 import { cn } from "cn"
 
 import { AddProject } from "@/components/add-project"
+import { MoreButton, RowMenu, type Action } from "@/components/menu"
 import { Skeleton } from "@/components/ui/skeleton"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import { DocKind, InteractionKind, type DocSummary, type Project, type StatusResponse } from "@/gen/pair/v1/pair_pb"
@@ -26,7 +26,7 @@ import { routeHash, useNav, type Route } from "@/lib/nav"
 import { usePending, useProjects, useRemoveProject, useStatuses, type Scoped } from "@/lib/queries"
 import { kindLabels, kindName } from "@/lib/rpc"
 import { isOpen, useSidebar, widths } from "@/lib/sidebar"
-import { dialogOverlay } from "@/lib/ui"
+import { copy, dialogOverlay } from "@/lib/ui"
 
 const ease = [0.25, 0.1, 0.25, 1] as const
 
@@ -272,6 +272,9 @@ function SidebarBody() {
             ))
           )}
         </Section>
+      </div>
+      <div className="hairline-t shrink-0 px-2.5 py-2">
+        <Item icon={SettingsIcon} label="设置" to={{ view: "settings" }} active={route.view === "settings"} />
       </div>
       <AddProject open={adding} onOpenChange={setAdding} />
     </nav>
@@ -674,120 +677,12 @@ function Item({
 }
 
 /** Action 是行菜单中的一项; armed 是破坏性操作的确认文案, 先选一次变为确认态, 再选才执行. */
-type Action = { label: string; onSelect: () => void; armed?: string; destructive?: boolean; separated?: boolean }
-
-const copy = (text: string, done: string) => {
-  void navigator.clipboard.writeText(text).then(() => toast(done))
-}
-
 /** linkActions 是链接行共有的菜单项. */
 function linkActions(to: Route, go: (r: Route) => void): Action[] {
   return [
     { label: "打开", onSelect: () => go(to) },
     { label: "在新标签页中打开", onSelect: () => window.open(routeHash(to), "_blank") },
   ]
-}
-
-const menuContent =
-  "z-50 min-w-44 overflow-hidden rounded-lg bg-popover/90 p-1 text-[13px] text-popover-foreground shadow-raised backdrop-blur-xl backdrop-saturate-200 outline-none data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:animate-in data-[state=open]:fade-in-0"
-const menuItem =
-  "flex h-7 cursor-default items-center rounded-md px-2.5 outline-none select-none data-highlighted:bg-primary data-highlighted:text-primary-foreground"
-const menuSeparator = "mx-2.5 my-1 h-px bg-border"
-
-/** useArmed 记下处于确认态的菜单项, 菜单关闭时清除. */
-function useArmed() {
-  const [armed, setArmed] = useState("")
-  return { armed, setArmed, onOpenChange: (o: boolean) => !o && setArmed("") }
-}
-
-/** MenuItems 把菜单项渲染进右键菜单或下拉菜单, 两者的条目组件同形. */
-function MenuItems({
-  actions,
-  Item: MenuItem,
-  Separator,
-  armed,
-  setArmed,
-}: {
-  actions: Action[]
-  Item: typeof ContextMenu.Item | typeof DropdownMenu.Item
-  Separator: typeof ContextMenu.Separator | typeof DropdownMenu.Separator
-  armed: string
-  setArmed: (label: string) => void
-}) {
-  return actions.map((a) => (
-    <div key={a.label} className="contents">
-      {a.separated && <Separator className={menuSeparator} />}
-      <MenuItem
-        className={cn(menuItem, a.destructive && "text-destructive", armed === a.label && "bg-destructive! text-white!")}
-        onSelect={(e) => {
-          if (a.armed && armed !== a.label) {
-            e.preventDefault()
-            setArmed(a.label)
-            return
-          }
-          a.onSelect()
-        }}
-      >
-        {armed === a.label ? a.armed : a.label}
-      </MenuItem>
-    </div>
-  ))
-}
-
-/** RowMenu 是行的右键菜单, 触发元素是带 group/node 的行容器, 菜单打开期间行保持高亮. */
-function RowMenu({ actions, children }: { actions: Action[]; children: ReactNode }) {
-  const m = useArmed()
-  // 从键盘打开时记下获得焦点的行, 关闭后焦点回到该行; 指针打开时不移动焦点, 免得留下焦点环.
-  const opener = useRef<HTMLElement | null>(null)
-  return (
-    <ContextMenu.Root
-      onOpenChange={(o) => {
-        if (o) {
-          const el = document.activeElement as HTMLElement | null
-          opener.current = el?.hasAttribute("data-sidebar-item") ? el : null
-        }
-        m.onOpenChange(o)
-      }}
-    >
-      <ContextMenu.Trigger asChild>{children}</ContextMenu.Trigger>
-      <ContextMenu.Portal>
-        <ContextMenu.Content
-          loop
-          className={menuContent}
-          onCloseAutoFocus={(e) => {
-            e.preventDefault()
-            opener.current?.focus()
-          }}
-        >
-          <MenuItems actions={actions} Item={ContextMenu.Item} Separator={ContextMenu.Separator} {...m} />
-        </ContextMenu.Content>
-      </ContextMenu.Portal>
-    </ContextMenu.Root>
-  )
-}
-
-/** MoreButton 是悬停时出现的更多按钮, 菜单与右键菜单相同. */
-function MoreButton({ actions }: { actions: Action[] }) {
-  const m = useArmed()
-  return (
-    <DropdownMenu.Root onOpenChange={m.onOpenChange}>
-      <DropdownMenu.Trigger asChild>
-        <button
-          type="button"
-          tabIndex={-1}
-          aria-label="更多操作"
-          className="inline-flex size-6 items-center justify-center rounded-md text-muted-foreground opacity-0 outline-none group-hover/node:opacity-100 hover:bg-fill hover:text-foreground data-[state=open]:opacity-100"
-        >
-          <EllipsisIcon className="size-4" />
-        </button>
-      </DropdownMenu.Trigger>
-      <DropdownMenu.Portal>
-        <DropdownMenu.Content loop align="start" sideOffset={4} className={menuContent} onCloseAutoFocus={(e) => e.preventDefault()}>
-          <MenuItems actions={actions} Item={DropdownMenu.Item} Separator={DropdownMenu.Separator} {...m} />
-        </DropdownMenu.Content>
-      </DropdownMenu.Portal>
-    </DropdownMenu.Root>
-  )
 }
 
 /** Dot 提示其中有待核对内容. */

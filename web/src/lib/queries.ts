@@ -34,6 +34,7 @@ export const useProject = () => useContext(ProjectContext)
 // 项目内的查询键都以 ["p", <project>] 开头, 事件按项目失效.
 export const keys = {
   daemon: ["daemon"],
+  settings: ["settings"],
   projects: ["projects"],
   dirs: (prefix: string) => ["dirs", prefix],
   project: (project: string) => ["p", project],
@@ -46,11 +47,21 @@ export const keys = {
   notes: (project: string) => ["p", project, "notes"],
   changes: (project: string) => ["p", project, "changes"],
   sessions: (project: string) => ["p", project, "sessions"],
+  check: (project: string) => ["p", project, "check"],
+  lookup: (project: string, path: string) => ["p", project, "lookup", path],
 } as const
 
 export function useDaemon() {
   return useQuery({ queryKey: keys.daemon, queryFn: () => daemon.ping({}) })
 }
+
+export function useSettings() {
+  return useQuery({ queryKey: keys.settings, queryFn: async () => (await daemon.getSettings({})).settings! })
+}
+
+/** useUpdateSettings 应用工作台的访问设置, 错误由调用方就地展示. */
+export const useUpdateSettings = () =>
+  useAction((v: { host: string; auth: boolean }) => daemon.updateSettings(v), [keys.settings], false)
 
 export function useProjects() {
   return useQuery({
@@ -158,7 +169,14 @@ export function usePending(): Scoped[] {
   return useMemo(() => data?.filter((s) => s.request.state === InteractionState.PENDING) ?? none, [data])
 }
 
-const docKeys = (p: string): QueryKey[] => [[...keys.project(p), "doc"], keys.docs(p), [...keys.project(p), "diff"], keys.status(p)]
+const docKeys = (p: string): QueryKey[] => [
+  [...keys.project(p), "doc"],
+  keys.docs(p),
+  [...keys.project(p), "diff"],
+  keys.status(p),
+  keys.check(p),
+  [...keys.project(p), "lookup"],
+]
 const requestKeys = (p: string): QueryKey[] => [keys.requests(p), keys.status(p), keys.sessions(p)]
 
 /** useAction 包装写操作: 成功后立即失效相关查询, 不等 SSE 事件. toastErrors 为假时由调用方自行展示错误. */
@@ -184,6 +202,27 @@ export function useEdit() {
   const project = useProject()
   return useAction(
     (v: { target: string; content: string; base: string }) => client.edit({ project, ...v }),
+    docKeys(project),
+    false,
+  )
+}
+
+/** useCreateDoc 在工作台新建骨架文档, 错误由调用方就地展示. */
+export function useCreateDoc() {
+  const project = useProject()
+  return useAction(
+    (v: { kind: "module" | "flow"; id: string; title: string }) =>
+      client.edit({ project, target: v.id, kind: v.kind, content: `---\nid: ${v.id}\n---\n\n# ${v.title || v.id}\n` }),
+    docKeys(project),
+    false,
+  )
+}
+
+/** useDeleteDoc 在工作台删除文档及其草图, 不记入改动. */
+export function useDeleteDoc() {
+  const project = useProject()
+  return useAction(
+    (v: { id: string; base: string }) => client.delete({ project, targets: [v], workbench: true }),
     docKeys(project),
     false,
   )
@@ -228,6 +267,28 @@ export function useDeliverNotes() {
   return useAction((ids: string[]) => client.deliverNotes({ project, ids, method: NoteMethod.COPY }), [keys.notes(project)])
 }
 
+/** useCheck 校验当前项目的全部文档. */
+export function useCheck() {
+  const project = useProject()
+  return useQuery({
+    queryKey: keys.check(project),
+    queryFn: async () => (await client.check({ project })).diagnostics,
+    enabled: !!project,
+  })
+}
+
+/** useLookup 查找源码路径所属的模块文档, path 为空时不查询. */
+export function useLookup(path: string) {
+  const project = useProject()
+  return useQuery({
+    queryKey: keys.lookup(project, path),
+    queryFn: async () => (await client.lookup({ project, paths: [path] })).results[0],
+    enabled: !!project && !!path,
+    placeholderData: keepPreviousData,
+    retry: false,
+  })
+}
+
 /** useChanges 取 Agent 最近的改动, 新的在前. */
 export function useChanges() {
   const project = useProject()
@@ -265,9 +326,9 @@ export function useRespond() {
   return useAction((v: Respond) => client.respond({ ...v, project }), requestKeys(project))
 }
 
-/** useAddProject 登记 dir 所在的工作树, 错误由调用方就地展示. */
+/** useAddProject 登记 dir 所在的工作树, init 为真时先初始化; 错误由调用方就地展示. */
 export const useAddProject = () =>
-  useAction(async (dir: string) => (await daemon.openProject({ dir })).project!, [keys.projects], false)
+  useAction(async (v: { dir: string; init?: boolean }) => (await daemon.openProject(v)).project!, [keys.projects], false)
 
 export const useRemoveProject = () => useAction((id: string) => daemon.removeProject({ id }), [keys.projects])
 
@@ -308,6 +369,8 @@ function invalidateFor(qc: QueryClient, type: string, project: string, ids: stri
       void qc.invalidateQueries({ queryKey: keys.status(project) })
       void qc.invalidateQueries({ queryKey: keys.changes(project) })
       void qc.invalidateQueries({ queryKey: keys.sessions(project) })
+      void qc.invalidateQueries({ queryKey: keys.check(project) })
+      void qc.invalidateQueries({ queryKey: [...keys.project(project), "lookup"] })
       void qc.invalidateQueries({
         queryKey: keys.project(project),
         predicate: ({ queryKey: [, , k, a, b] }) =>

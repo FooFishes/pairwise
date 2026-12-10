@@ -1,12 +1,50 @@
-# 工作台端口的访问隔离: Host 只接受本机地址, 带 Origin 的请求必须同源, 一次性令牌换取
-# HttpOnly; SameSite=Strict 的会话 Cookie 后作废; 无令牌或无 Cookie 的请求被拒绝. 会话落盘, 常驻进程重启后仍有效.
+# 工作台端口的访问隔离. 默认不认证: 地址固定, Host 只接受本机地址, 带 Origin 的请求必须同源.
+# $PAIR_HOME/config.toml 开启认证后: 一次性令牌换取 HttpOnly; SameSite=Strict 的会话 Cookie 后作废;
+# 无令牌或无 Cookie 的请求被拒绝. 会话落盘, 常驻进程重启后仍有效.
 
 exec git init -q -b main
 pair init
 pair serve
 grab PORT 'http://127\.0\.0\.1:([0-9]+)/' stdout
-grab TOKEN '\?token=([A-Z0-9]+)' stdout
+! stdout 'token='
 grab PROJECT '#/p/([0-9a-f]{12})' stdout
+env UI=http://127.0.0.1:$PORT
+env PING=$UI/pair.v1.DaemonService/Ping
+
+# 默认: 无 Cookie 即可访问工作台、接口与预设.
+http GET $UI/
+stdout '^status 200$'
+! stdout 'Set-Cookie'
+http -H 'Content-Type: application/json' POST $PING '{}'
+stdout '^status 200$'
+http GET $UI/preset/sketch.css
+stdout '^status 200$'
+
+# 非本机 Host (DNS 重绑定) 与跨站 Origin 仍被拒绝; TCP 侧不提供地址端点.
+! http -H 'Host: evil.example:'$PORT -H 'Content-Type: application/json' POST $PING '{}'
+stdout '^status 403$'
+! http -H 'Origin: http://evil.example' -H 'Content-Type: application/json' POST $PING '{}'
+stdout '^status 403$'
+! http POST $UI/url
+stdout '^status 404$'
+! exists $PAIR_HOME/sessions.json
+
+# 配置无效时常驻进程拒绝启动, 给出修复操作.
+pair serve --stop
+cp bad.toml $PAIR_HOME/config.toml
+! pair serve
+stderr 'config.toml 无效'
+cp unbound.toml $PAIR_HOME/config.toml
+! pair serve
+stderr '工作台无法监听 192\.0\.2\.1'
+stderr '修复操作：修改 .*config\.toml 中的 host'
+
+# 开启认证.
+cp auth.toml $PAIR_HOME/config.toml
+pair serve
+stdout '^下一步：.*一次性访问令牌'
+grab PORT 'http://127\.0\.0\.1:([0-9]+)/' stdout
+grab TOKEN '\?token=([A-Z0-9]+)' stdout
 env UI=http://127.0.0.1:$PORT
 env PING=$UI/pair.v1.DaemonService/Ping
 env STATUS=$UI/pair.v1.PairService/Status
@@ -58,10 +96,16 @@ stdout '^status 403$'
 ! http -H 'Origin: https://127.0.0.1:'$PORT -H 'Cookie: '$COOKIE -H 'Content-Type: application/json' POST $PING '{}'
 stdout '^status 403$'
 
+# 预设与工作台接口一样需要会话 Cookie.
+! http GET $UI/preset/sketch.css
+stdout '^status 401$'
+http -H 'Cookie: '$COOKIE GET $UI/preset/sketch.css
+stdout '^status 200$'
+
 # 伪造的 Cookie 无效; 签发令牌的端点只在 Unix Socket 上开放.
 ! http -H 'Cookie: pair_session_'$PORT'=FORGED' -H 'Content-Type: application/json' POST $PING '{}'
 stdout '^status 401$'
-! http -H 'Cookie: '$COOKIE POST $UI/token
+! http -H 'Cookie: '$COOKIE POST $UI/url
 stdout '^status 404$'
 
 # 常驻进程重启 (端口随机, Cookie 名随之变化): 落盘的会话仍有效, 已打开的工作台无需重新换取.
@@ -72,5 +116,11 @@ grab PORT 'http://127\.0\.0\.1:([0-9]+)/' stdout
 http -H 'Cookie: pair_session_'$PORT'='$SESSION -H 'Content-Type: application/json' POST http://127.0.0.1:$PORT/pair.v1.DaemonService/Ping '{}'
 stdout '^status 200$'
 
+-- auth.toml --
+auth = true
+-- unbound.toml --
+host = "192.0.2.1"
+-- bad.toml --
+auth = "yes"
 -- .gitignore --
 .tmp/

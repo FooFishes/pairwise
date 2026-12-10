@@ -1,6 +1,6 @@
 #!/bin/bash
 # 用真实的 claude -p 会话验收 Claude Code 插件: MCP 读写工具、.pair/ 写保护、ask 与 review 阻塞调用, 以及两个并发会话互不干扰.
-# 开发者的回应由本脚本带着工作台 Cookie 调 Connect RPC 模拟. 需要 claude 已登录 (claude auth login)、jq 与 curl, 会消耗少量 haiku 用量.
+# 开发者的回应由本脚本以工作台身份调 Connect RPC 模拟. 需要 claude 已登录 (claude auth login)、jq 与 curl, 会消耗少量 haiku 用量.
 set -u
 SRC=$(cd "$(dirname "$0")/.." && pwd)
 A=$(mktemp -d /tmp/pair-accept-XXXX)
@@ -36,19 +36,17 @@ pair update discover --kind module --baseline --file "$A/discover.md" >/dev/null
 echo 'package discover' > src/discover/sort.go
 git add -A && git commit -q -m init
 
-# 工作台会话: 用 pair serve 给出的一次性地址换取 Cookie, 之后的 RPC 都带着它与地址中的项目 ID.
+# 工作台默认不认证: 之后的 RPC 都发往 pair serve 给出的地址, 并带上地址中的项目 ID.
 SERVE=$(pair serve)
-URL=$(grep -o 'http://127.0.0.1:[0-9]*/?token=[A-Za-z0-9_-]*' <<<"$SERVE")
+UI=$(grep -o 'http://127.0.0.1:[0-9]*' <<<"$SERVE")
 PROJECT=$(sed -n 's|.*#/p/\([0-9a-f]*\).*|\1|p' <<<"$SERVE")
-UI=${URL%%/\?*}
-[ -n "$PROJECT" ] || exit 1
-curl -s -o /dev/null -c "$A/jar" "$URL" || exit 1
+[ -n "$UI" ] && [ -n "$PROJECT" ] || exit 1
 trap 'kill $(jobs -p) 2>/dev/null; pair serve --stop >/dev/null' EXIT
 
 fail=0
 check() { if eval "$2"; then echo "ok   $1"; else echo "FAIL $1"; fail=1; fi; }
 # rpc <方法> <JSON 请求>: 以工作台身份调用当前项目的 RPC, 请求体补上项目 ID.
-rpc() { curl -s -b "$A/jar" -H 'Content-Type: application/json' -d "$(jq -c --arg p "$PROJECT" '. + {project: $p}' <<<"$2")" "$UI/pair.v1.PairService/$1"; }
+rpc() { curl -s -H 'Content-Type: application/json' -d "$(jq -c --arg p "$PROJECT" '. + {project: $p}' <<<"$2")" "$UI/pair.v1.PairService/$1"; }
 # run <名称> <会话 ID> <提示>: 以指定会话 ID 运行一次 claude -p, 只放行 pair 的 MCP 工具与编辑类工具.
 run() {
   claude -p "$3" --session-id "$2" --plugin-dir "$SRC/plugin/claude-code" --model haiku --permission-mode acceptEdits \

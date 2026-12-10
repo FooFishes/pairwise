@@ -17,17 +17,28 @@ pair serve
 stdout 'PID '$PID'，'
 stdout '^当前项目：b（.*b）$'
 grab PORT 'http://127\.0\.0\.1:([0-9]+)/' stdout
-grab TOKEN '\?token=([A-Z0-9]+)' stdout
 grab PB '#/p/([0-9a-f]{12})' stdout
 env UI=http://127.0.0.1:$PORT
 env RPC=$UI/pair.v1.PairService
-http GET $UI/?token=$TOKEN
-grab COOKIE 'Set-Cookie: ([^;]+);' stdout
 pair project list
 stdout '^'$PA'  a  .*a$'
 stdout '^'$PB'  b  .*b$'
-http -H 'Cookie: '$COOKIE -H 'Content-Type: application/json' POST $UI/pair.v1.DaemonService/ListProjects '{}'
+http -H 'Content-Type: application/json' POST $UI/pair.v1.DaemonService/ListProjects '{}'
 stdout '"id":\s*"'$PA'",\s*"root":\s*"[^"]*a",\s*"name":\s*"a"'
+
+# 工作台添加未初始化的工作树: 不带 init 时拒绝且不登记, 带 init 时初始化后登记.
+mkdir ../c
+exec git -C ../c init -q -b main
+! http -H 'Content-Type: application/json' POST $UI/pair.v1.DaemonService/OpenProject '{"dir":"'$WORK'/c"}'
+stdout '尚未初始化'
+! exists ../c/.pair
+http -H 'Content-Type: application/json' POST $UI/pair.v1.DaemonService/OpenProject '{"dir":"'$WORK'/c","init":true}'
+stdout '"name":\s*"c"'
+grab PC '"id":\s*"([0-9a-f]{12})"' stdout
+exists ../c/.pair/config.toml ../c/.pair/modules ../c/.pair/.gitattributes
+exec git -C ../c config merge.pair.driver
+stdout 'pair merge-driver'
+http -H 'Content-Type: application/json' POST $UI/pair.v1.DaemonService/RemoveProject '{"id":"'$PC'"}'
 
 # 两个项目各自发起审阅, 请求 ID 都是 r-1.
 cd ../a
@@ -36,14 +47,14 @@ poll '等待开发者回应的请求：1' pair status
 cd ../b
 pair review discover --session sb --timeout 30 &rb&
 poll '等待开发者回应的请求：1' pair status
-http -H 'Cookie: '$COOKIE -H 'Content-Type: application/json' POST $RPC/ListRequests '{"project":"'$PA'"}'
+http -H 'Content-Type: application/json' POST $RPC/ListRequests '{"project":"'$PA'"}'
 stdout '"id":\s*"r-1",.*"session":\s*\{\s*"id":\s*"sa"'
 ! stdout '"sb"'
-http -H 'Cookie: '$COOKIE -H 'Content-Type: application/json' POST $RPC/ListRequests '{"project":"'$PB'"}'
+http -H 'Content-Type: application/json' POST $RPC/ListRequests '{"project":"'$PB'"}'
 stdout '"id":\s*"r-1",.*"session":\s*\{\s*"id":\s*"sb"'
 
 # 回应 b 的 r-1: 只有 b 的会话解除阻塞, a 的 r-1 仍在等待.
-http -H 'Cookie: '$COOKIE -H 'Content-Type: application/json' POST $RPC/Respond '{"project":"'$PB'","id":"r-1"}'
+http -H 'Content-Type: application/json' POST $RPC/Respond '{"project":"'$PB'","id":"r-1"}'
 wait rb
 stdout '^请求 r-1「审阅 discover」'
 cd ../a
@@ -54,7 +65,7 @@ stdout '等待开发者回应的请求：1'
 ! pair project remove
 stderr '^项目 a 还有 1 条等待回应的请求。$'
 stderr '^修复操作：在工作台回应或取消这些请求后重试$'
-http -H 'Cookie: '$COOKIE -H 'Content-Type: application/json' POST $RPC/Respond '{"project":"'$PA'","id":"r-1","cancel":true}'
+http -H 'Content-Type: application/json' POST $RPC/Respond '{"project":"'$PA'","id":"r-1","cancel":true}'
 wait ra
 stdout '^请求 r-1「审阅 discover」已取消'
 pair project remove
@@ -62,7 +73,7 @@ stdout '^已移除项目：a（.*a）$'
 exists .pair/modules/discover.md
 pair project list
 ! stdout '  a  '
-! http -H 'Cookie: '$COOKIE -H 'Content-Type: application/json' POST $RPC/Status '{"project":"'$PA'"}'
+! http -H 'Content-Type: application/json' POST $RPC/Status '{"project":"'$PA'"}'
 stdout '^status 404$'
 stdout '项目 \\"'$PA'\\" 未登记'
 

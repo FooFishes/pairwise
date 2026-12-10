@@ -1,12 +1,9 @@
 package cli
 
 import (
-	"bytes"
 	"context"
-	"errors"
 	"fmt"
 	"io"
-	"io/fs"
 	"os"
 	"path/filepath"
 	"slices"
@@ -24,12 +21,6 @@ import (
 )
 
 // 本文件中的命令在进程内执行, 不经常驻进程: CI 与 git merge 期间不应拉起后台进程.
-
-// mergeAttr 与 sketchAttr 是 .pair/.gitattributes 中为文档与草图注册合并驱动的规则.
-const (
-	mergeAttr  = "*.md merge=pair"
-	sketchAttr = "artifacts/** merge=pair-sketch"
-)
 
 // migrationGuide 是 init 输出的轻迁移指引: 先建骨架, 按模块渐进补齐, 首次抽出的区块以基线确认态入库.
 const migrationGuide = `轻迁移指引（由 Agent 执行，无需一次迁完）：
@@ -56,52 +47,19 @@ func (a *app) initCmd() *cobra.Command {
 			if err != nil {
 				return err
 			}
-			r, err := repo.Open(ctx, dir)
-			if err != nil && !errors.Is(err, repo.ErrNotInitialized) {
+			r, created, err := repo.Init(ctx, dir)
+			if err != nil {
 				return err
 			}
 			var t output.Text
 			t.Line("已初始化 Pairwise：%s", r.PairDir)
-			for _, k := range []doc.Kind{doc.KindModule, doc.KindFlow} {
-				if err := os.MkdirAll(filepath.Join(r.PairDir, k.Dir()), 0o755); err != nil {
-					return err
-				}
+			if cfg := r.Rel(filepath.Join(r.PairDir, "config.toml")); created {
+				t.Line("- 已创建 %s", cfg)
+			} else {
+				t.Line("- 已保留现有 %s", cfg)
 			}
-			cfg := filepath.Join(r.PairDir, "config.toml")
-			switch created, err := writeNew(cfg, repo.DefaultConfigTOML()); {
-			case err != nil:
-				return err
-			case created:
-				t.Line("- 已创建 %s", r.Rel(cfg))
-			default:
-				t.Line("- 已保留现有 %s", r.Rel(cfg))
-			}
-			for _, line := range []string{mergeAttr, sketchAttr} {
-				if err := ensureLine(filepath.Join(r.PairDir, ".gitattributes"), line); err != nil {
-					return err
-				}
-			}
-			if err := r.Git.SetConfig(ctx, "merge.pair.name", "Pairwise 结构化三路合并"); err != nil {
-				return err
-			}
-			if err := r.Git.SetConfig(ctx, "merge.pair.driver", "pair merge-driver %O %A %B"); err != nil {
-				return err
-			}
-			// 交叉合并时 git 先合并多个合并基得到虚拟 base; 带冲突标记的虚拟 base 无法按结构解析, 内层合并改用 --virtual.
-			for _, kv := range [][2]string{
-				{"merge.pair-virtual.name", "Pairwise 结构化三路合并（交叉合并基）"},
-				{"merge.pair-virtual.driver", "pair merge-driver --virtual --marker-size %L %O %A %B"},
-				{"merge.pair.recursive", "pair-virtual"},
-				// 草图不自动合并: 两个分支都改了同一张草图时驱动保留 HEAD 的版本并报告冲突.
-				{"merge.pair-sketch.name", "Pairwise 草图合并"},
-				{"merge.pair-sketch.driver", "pair merge-driver --sketch %O %A %B %P"},
-			} {
-				if err := r.Git.SetConfig(ctx, kv[0], kv[1]); err != nil {
-					return err
-				}
-			}
-			t.Line("- 已注册 Git 合并驱动 merge.pair（.pair/.gitattributes：%s）", mergeAttr)
-			t.Line("- 已注册 Git 合并驱动 merge.pair-sketch（.pair/.gitattributes：%s）", sketchAttr)
+			t.Line("- 已注册 Git 合并驱动 merge.pair（.pair/.gitattributes：%s）", repo.MergeAttr)
+			t.Line("- 已注册 Git 合并驱动 merge.pair-sketch（.pair/.gitattributes：%s）", repo.SketchAttr)
 			t.Line("")
 			t.WriteString(migrationGuide)
 			_, err = io.WriteString(cmd.OutOrStdout(), t.String())
@@ -109,37 +67,6 @@ func (a *app) initCmd() *cobra.Command {
 		},
 	}
 	return cmd
-}
-
-// writeNew 在文件不存在时写入, 报告是否新建.
-func writeNew(path string, data []byte) (bool, error) {
-	f, err := os.OpenFile(path, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o644)
-	if errors.Is(err, fs.ErrExist) {
-		return false, nil
-	}
-	if err != nil {
-		return false, err
-	}
-	if _, err := f.Write(data); err != nil {
-		f.Close()
-		return false, err
-	}
-	return true, f.Close()
-}
-
-// ensureLine 确保文件中有内容恰为 line 的一行, 文件不存在时创建.
-func ensureLine(path, line string) error {
-	b, err := os.ReadFile(path)
-	if err != nil && !errors.Is(err, fs.ErrNotExist) {
-		return err
-	}
-	if slices.Contains(strings.Split(string(b), "\n"), line) {
-		return nil
-	}
-	if len(b) > 0 && !bytes.HasSuffix(b, []byte("\n")) {
-		b = append(b, '\n')
-	}
-	return os.WriteFile(path, append(b, line+"\n"...), 0o644)
 }
 
 // load 打开当前目录所在工作树并加载 .pair/ 全部文档.

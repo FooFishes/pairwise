@@ -58,7 +58,7 @@ func (a *app) serveCmd() *cobra.Command {
 			if err != nil {
 				return err
 			}
-			url, err := c.UIURL(ctx)
+			url, auth, err := c.UIURL(ctx)
 			if err != nil {
 				return err
 			}
@@ -73,9 +73,9 @@ func (a *app) serveCmd() *cobra.Command {
 				}
 			}
 			if a.json {
-				err = writeObject(out, "daemon", ping, "project", project, "url", url)
+				err = writeObject(out, "daemon", ping, "project", project, "url", url, "auth", auth)
 			} else {
-				_, err = io.WriteString(out, output.Serve(ping, project, url))
+				_, err = io.WriteString(out, output.Serve(ping, project, url, auth))
 			}
 			if err != nil || !open {
 				return err

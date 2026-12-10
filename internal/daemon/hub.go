@@ -44,9 +44,10 @@ func ProjectID(root string) string {
 // hub 是常驻进程的全部状态: 项目登记与已打开的项目. 它实现 DaemonService,
 // 并把 PairService 的请求按 project 字段转给对应项目的业务实现.
 type hub struct {
-	baseCtx    context.Context
-	home       string
-	port       int
+	baseCtx context.Context
+	home    string
+	// access 是工作台的访问设置, 提供端口与根地址.
+	access     *access
 	startedAt  time.Time
 	newService NewService
 
@@ -85,11 +86,11 @@ type entry struct {
 	AddedAt int64  `json:"added_at"`
 }
 
-func newHub(baseCtx context.Context, home string, port int, startedAt time.Time, newService NewService) (*hub, error) {
+func newHub(baseCtx context.Context, home string, access *access, startedAt time.Time, newService NewService) (*hub, error) {
 	h := &hub{
 		baseCtx:    baseCtx,
 		home:       home,
-		port:       port,
+		access:     access,
 		startedAt:  startedAt,
 		newService: newService,
 		projects:   map[string]*project{},
@@ -213,7 +214,7 @@ func (h *hub) open(p *project) (err error) {
 		_ = svc.Close()
 		return err
 	}
-	svc.SetUIURL(fmt.Sprintf("http://127.0.0.1:%d/#/p/%s", h.port, p.id))
+	svc.SetUIURL(h.access.base() + "/#/p/" + p.id)
 
 	// 事件转发在返回前完成订阅, 打开之后的事件不会漏掉.
 	events, unsubscribe := svc.Subscribe()
@@ -322,7 +323,7 @@ func (h *hub) Ping(context.Context, *pairv1.PingRequest) (*pairv1.PingResponse, 
 		Version:     Version,
 		Fingerprint: Fingerprint(),
 		Pid:         int32(os.Getpid()),
-		Port:        int32(h.port),
+		Port:        int32(h.access.port),
 		StartedAt:   h.startedAt.UnixMilli(),
 	}, nil
 }
@@ -345,6 +346,11 @@ func (h *hub) OpenProject(ctx context.Context, req *pairv1.OpenProjectRequest) (
 	g, err := gitx.Open(ctx, dir)
 	if err != nil {
 		return nil, connect.NewError(connect.CodeFailedPrecondition, err.Error())
+	}
+	if req.Init {
+		if _, _, err := repo.Init(ctx, g.Root); err != nil {
+			return nil, connect.NewError(connect.CodeFailedPrecondition, "初始化失败："+err.Error())
+		}
 	}
 	id := ProjectID(g.Root)
 	h.mu.Lock()

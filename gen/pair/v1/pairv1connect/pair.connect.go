@@ -39,6 +39,13 @@ const (
 	DaemonServiceRemoveProjectProcedure = "/pair.v1.DaemonService/RemoveProject"
 	// DaemonServiceListDirsProcedure is the procedure name of the DaemonService's ListDirs RPC.
 	DaemonServiceListDirsProcedure = "/pair.v1.DaemonService/ListDirs"
+	// DaemonServiceGetSettingsProcedure is the procedure name of the DaemonService's GetSettings RPC.
+	DaemonServiceGetSettingsProcedure = "/pair.v1.DaemonService/GetSettings"
+	// DaemonServiceUpdateSettingsProcedure is the procedure name of the DaemonService's UpdateSettings
+	// RPC.
+	DaemonServiceUpdateSettingsProcedure = "/pair.v1.DaemonService/UpdateSettings"
+	// DaemonServiceIssueLoginProcedure is the procedure name of the DaemonService's IssueLogin RPC.
+	DaemonServiceIssueLoginProcedure = "/pair.v1.DaemonService/IssueLogin"
 	// PairServiceStatusProcedure is the procedure name of the PairService's Status RPC.
 	PairServiceStatusProcedure = "/pair.v1.PairService/Status"
 	// PairServiceListDocsProcedure is the procedure name of the PairService's ListDocs RPC.
@@ -138,6 +145,27 @@ var (
 			Procedure:  DaemonServiceListDirsProcedure,
 		}
 	})
+	daemonServiceGetSettingsSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_pair_v1_pair_proto.Services().ByName("DaemonService").Methods().ByName("GetSettings"),
+			Procedure:  DaemonServiceGetSettingsProcedure,
+		}
+	})
+	daemonServiceUpdateSettingsSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_pair_v1_pair_proto.Services().ByName("DaemonService").Methods().ByName("UpdateSettings"),
+			Procedure:  DaemonServiceUpdateSettingsProcedure,
+		}
+	})
+	daemonServiceIssueLoginSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_pair_v1_pair_proto.Services().ByName("DaemonService").Methods().ByName("IssueLogin"),
+			Procedure:  DaemonServiceIssueLoginProcedure,
+		}
+	})
 )
 
 // DaemonServiceClient is a client for the pair.v1.DaemonService service.
@@ -150,6 +178,11 @@ type DaemonServiceClient interface {
 	RemoveProject(context.Context, *v1.RemoveProjectRequest) (*v1.RemoveProjectResponse, error)
 	// ListDirs 按路径前缀列出目录, 供工作台添加项目时补全路径.
 	ListDirs(context.Context, *v1.ListDirsRequest) (*v1.ListDirsResponse, error)
+	// 工作台的访问设置, 保存在 $PAIR_HOME/config.toml, 修改后立即生效, 不重启常驻进程.
+	GetSettings(context.Context, *v1.GetSettingsRequest) (*v1.GetSettingsResponse, error)
+	UpdateSettings(context.Context, *v1.UpdateSettingsRequest) (*v1.UpdateSettingsResponse, error)
+	// IssueLogin 签发一次性登录令牌, 供其他设备打开工作台; 仅在开启认证时可用.
+	IssueLogin(context.Context, *v1.IssueLoginRequest) (*v1.IssueLoginResponse, error)
 }
 
 // NewDaemonServiceClient constructs a client for the pair.v1.DaemonService service. Multiple
@@ -168,6 +201,11 @@ type DaemonServiceHandler interface {
 	RemoveProject(context.Context, *v1.RemoveProjectRequest) (*v1.RemoveProjectResponse, error)
 	// ListDirs 按路径前缀列出目录, 供工作台添加项目时补全路径.
 	ListDirs(context.Context, *v1.ListDirsRequest) (*v1.ListDirsResponse, error)
+	// 工作台的访问设置, 保存在 $PAIR_HOME/config.toml, 修改后立即生效, 不重启常驻进程.
+	GetSettings(context.Context, *v1.GetSettingsRequest) (*v1.GetSettingsResponse, error)
+	UpdateSettings(context.Context, *v1.UpdateSettingsRequest) (*v1.UpdateSettingsResponse, error)
+	// IssueLogin 签发一次性登录令牌, 供其他设备打开工作台; 仅在开启认证时可用.
+	IssueLogin(context.Context, *v1.IssueLoginRequest) (*v1.IssueLoginResponse, error)
 }
 
 // RegisterDaemonServiceHandler registers svc as the pair.v1.DaemonService implementation on server.
@@ -180,6 +218,9 @@ func RegisterDaemonServiceHandler(server *connect.Server, svc DaemonServiceHandl
 		connect.Method{Spec: daemonServiceListProjectsSpec(), Handler: adapter.listProjects},
 		connect.Method{Spec: daemonServiceRemoveProjectSpec(), Handler: adapter.removeProject},
 		connect.Method{Spec: daemonServiceListDirsSpec(), Handler: adapter.listDirs},
+		connect.Method{Spec: daemonServiceGetSettingsSpec(), Handler: adapter.getSettings},
+		connect.Method{Spec: daemonServiceUpdateSettingsSpec(), Handler: adapter.updateSettings},
+		connect.Method{Spec: daemonServiceIssueLoginSpec(), Handler: adapter.issueLogin},
 	)
 }
 
@@ -208,6 +249,18 @@ func (UnimplementedDaemonServiceHandler) RemoveProject(context.Context, *v1.Remo
 
 func (UnimplementedDaemonServiceHandler) ListDirs(context.Context, *v1.ListDirsRequest) (*v1.ListDirsResponse, error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, "pair.v1.DaemonService.ListDirs is not implemented")
+}
+
+func (UnimplementedDaemonServiceHandler) GetSettings(context.Context, *v1.GetSettingsRequest) (*v1.GetSettingsResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "pair.v1.DaemonService.GetSettings is not implemented")
+}
+
+func (UnimplementedDaemonServiceHandler) UpdateSettings(context.Context, *v1.UpdateSettingsRequest) (*v1.UpdateSettingsResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "pair.v1.DaemonService.UpdateSettings is not implemented")
+}
+
+func (UnimplementedDaemonServiceHandler) IssueLogin(context.Context, *v1.IssueLoginRequest) (*v1.IssueLoginResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "pair.v1.DaemonService.IssueLogin is not implemented")
 }
 
 type daemonServiceClient struct {
@@ -257,6 +310,30 @@ func (c *daemonServiceClient) RemoveProject(ctx context.Context, req *v1.RemoveP
 func (c *daemonServiceClient) ListDirs(ctx context.Context, req *v1.ListDirsRequest) (*v1.ListDirsResponse, error) {
 	var res v1.ListDirsResponse
 	if err := c.client.CallUnary(ctx, daemonServiceListDirsSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *daemonServiceClient) GetSettings(ctx context.Context, req *v1.GetSettingsRequest) (*v1.GetSettingsResponse, error) {
+	var res v1.GetSettingsResponse
+	if err := c.client.CallUnary(ctx, daemonServiceGetSettingsSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *daemonServiceClient) UpdateSettings(ctx context.Context, req *v1.UpdateSettingsRequest) (*v1.UpdateSettingsResponse, error) {
+	var res v1.UpdateSettingsResponse
+	if err := c.client.CallUnary(ctx, daemonServiceUpdateSettingsSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *daemonServiceClient) IssueLogin(ctx context.Context, req *v1.IssueLoginRequest) (*v1.IssueLoginResponse, error) {
+	var res v1.IssueLoginResponse
+	if err := c.client.CallUnary(ctx, daemonServiceIssueLoginSpec(), req, &res); err != nil {
 		return nil, err
 	}
 	return &res, nil
@@ -330,6 +407,42 @@ func (h daemonServiceHandler) listDirs(ctx context.Context, _ connect.Spec, stre
 		return err
 	}
 	res, err := h.svc.ListDirs(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h daemonServiceHandler) getSettings(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.GetSettingsRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.GetSettings(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h daemonServiceHandler) updateSettings(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.UpdateSettingsRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.UpdateSettings(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h daemonServiceHandler) issueLogin(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.IssueLoginRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.IssueLogin(ctx, &req)
 	if err != nil {
 		return err
 	}

@@ -5,12 +5,14 @@ import { toast } from "sonner"
 import { AppBar } from "@/components/app-bar"
 import { DocView, type Filter } from "@/components/doc-view"
 import { ChangesView } from "@/components/changes-view"
+import { CheckView } from "@/components/check-view"
 import { NotesView } from "@/components/notes-view"
 import { OverviewView } from "@/components/overview-view"
 import { ProjectsView } from "@/components/projects-view"
 import { RequestView } from "@/components/request-view"
 import { Sidebar } from "@/components/sidebar"
 import { Button } from "@/components/ui/button"
+import { SettingsView } from "@/components/settings-view"
 import { WaitingView } from "@/components/waiting-view"
 import { NavContext, routeKey, useHashRoute, useNav, type Nav, type Route } from "@/lib/nav"
 import { ProjectContext, scopedKey, useAllRequests, useEvents, usePending, useProjects } from "@/lib/queries"
@@ -104,6 +106,7 @@ function Shell({ connected }: { connected: boolean }) {
 function View({ route, filter, setFilter }: { route: Route; filter: Filter; setFilter: (f: Filter) => void }) {
   if (route.view === "home") return <ProjectsView />
   if (route.view === "waiting") return <WaitingView />
+  if (route.view === "settings") return <SettingsView />
   return (
     <ProjectContext value={route.project}>
       <ProjectView route={route} filter={filter} setFilter={setFilter} />
@@ -145,5 +148,7 @@ function ProjectView({
       return <RequestView id={route.id} />
     case "notes":
       return <NotesView />
+    case "check":
+      return <CheckView />
   }
 }

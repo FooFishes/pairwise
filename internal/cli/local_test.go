@@ -8,6 +8,8 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/FooFishes/pairwise/internal/repo"
 )
 
 // newRepo 在临时目录中初始化仓库并切换到其根目录, 写入 files 并隔离用户与系统级 git 配置.
@@ -110,7 +112,7 @@ func TestInitIdempotent(t *testing.T) {
 	if got := readFile(t, cfg); got != "ask_wait_timeout_secs = 30\n" {
 		t.Errorf("config.toml 被覆盖: %q", got)
 	}
-	if got := readFile(t, filepath.Join(root, ".pair/.gitattributes")); got != mergeAttr+"\n"+sketchAttr+"\n" {
+	if got := readFile(t, filepath.Join(root, ".pair/.gitattributes")); got != repo.MergeAttr+"\n"+repo.SketchAttr+"\n" {
 		t.Errorf(".gitattributes = %q", got)
 	}
 }

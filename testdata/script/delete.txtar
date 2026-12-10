@@ -9,13 +9,10 @@ pair update c --file in/c.md
 exists .pair/artifacts/a.html .pair/artifacts/a/x.html .pair/artifacts/a/x/y.html
 pair serve
 grab PORT 'http://127\.0\.0\.1:([0-9]+)/' stdout
-grab TOKEN '\?token=([A-Z0-9]+)' stdout
 grab PROJECT '#/p/([0-9a-f]{12})' stdout
 env UI=http://127.0.0.1:$PORT
 env RPC=$UI/pair.v1.PairService
 env H='Content-Type: application/json'
-http GET $UI/?token=$TOKEN
-grab COOKIE 'Set-Cookie: ([^;]+);' stdout
 
 pair show a
 grab A 'base: ([0-9a-f]{12})' stdout
@@ -42,11 +39,11 @@ poll '等待开发者回应的请求：1' pair status
 ! pair delete a b --base $A --base $B
 stderr '以下等待中的请求涉及这些文档'
 stderr 'r-1「审阅 a」'
-http -H 'Cookie: '$COOKIE -H $H POST $RPC/Respond '{"project":"'$PROJECT'","id":"r-1","cancel":true}'
+http -H $H POST $RPC/Respond '{"project":"'$PROJECT'","id":"r-1","cancel":true}'
 wait review
 
 # 读取之后文档被改过: 旧的基准哈希被拒绝.
-http -H 'Cookie: '$COOKIE -H $H POST $RPC/AddNote '{"project":"'$PROJECT'","target":"a#x","text":"这一块还要吗"}'
+http -H $H POST $RPC/AddNote '{"project":"'$PROJECT'","target":"a#x","text":"这一块还要吗"}'
 stdin in/x-body.md
 pair update 'a#x' --base $A
 ! pair delete a b --base $A --base $B
@@ -68,9 +65,9 @@ pair list
 ! stdout '^- a '
 pair check
 stdout '检查通过'
-http -H 'Cookie: '$COOKIE -H $H POST $RPC/ListNotes '{"project":"'$PROJECT'"}'
+http -H $H POST $RPC/ListNotes '{"project":"'$PROJECT'"}'
 stdout '这一块还要吗'
-http -H 'Cookie: '$COOKIE -H $H POST $RPC/ListChanges '{"project":"'$PROJECT'"}'
+http -H $H POST $RPC/ListChanges '{"project":"'$PROJECT'"}'
 stdout '"deleted":\s*true'
 pair serve --stop
 

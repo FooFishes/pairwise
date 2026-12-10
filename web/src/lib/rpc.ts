@@ -11,7 +11,7 @@ import {
   type Interaction,
 } from "@/gen/pair/v1/pair_pb"
 
-// 同源调用常驻进程, 认证由会话 Cookie 完成.
+// 同源调用常驻进程, 开启认证时由会话 Cookie 完成认证.
 const transport = createConnectTransport({ baseUrl: window.location.origin })
 
 /** client 调用单个项目的业务接口, 每个请求以 project 字段指明项目. */

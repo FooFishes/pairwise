@@ -56,7 +56,7 @@ func (w *Workspace) Update(ctx context.Context, req *pairv1.UpdateRequest) (*pai
 // Edit 是工作台的就地编辑: 与 Update 走同一套三路合并, 编辑的目标区块与正文有变化的区块写入新的 confirmed_hash,
 // 与界面上的「保存并确认」一致. 只能编辑已存在的文档.
 func (w *Workspace) Edit(ctx context.Context, req *pairv1.EditRequest) (*pairv1.EditResponse, error) {
-	resp, err := w.write(ctx, req.Target, input{content: req.Content, base: req.Base}, modeEdit)
+	resp, err := w.write(ctx, req.Target, input{content: req.Content, base: req.Base, kind: req.Kind}, modeEdit)
 	if err != nil {
 		return nil, err
 	}
@@ -87,7 +87,7 @@ func (w *Workspace) write(ctx context.Context, target string, in input, mode wri
 	// m 是三方的文档与草图, 用于合并草图.
 	var m sides
 	switch e := ix.Doc(t.Doc); {
-	case e == nil && mode == modeEdit:
+	case e == nil && mode == modeEdit && in.kind == "":
 		return nil, connect.NewError(connect.CodeNotFound, fmt.Sprintf("未找到文档「%s」，该文档可能已被删除。\n修复操作：重新载入工作台", t.Doc))
 	case e == nil:
 		kind, raw, err = created(t, in)

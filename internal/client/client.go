@@ -349,27 +349,28 @@ func (c *Client) stream(ctx context.Context, project string, since *int64, out c
 	return cmp.Or(sc.Err(), errors.New("事件流已断开"))
 }
 
-// UIURL 申请一次性访问令牌并返回带令牌的工作台地址.
-func (c *Client) UIURL(ctx context.Context) (string, error) {
-	req, err := http.NewRequestWithContext(ctx, http.MethodPost, baseURL+daemon.TokenPath, nil)
+// UIURL 返回工作台地址, 并报告工作台是否开启认证; 开启时地址附带一次性访问令牌.
+func (c *Client) UIURL(ctx context.Context) (url string, auth bool, err error) {
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, baseURL+daemon.URLPath, nil)
 	if err != nil {
-		return "", err
+		return "", false, err
 	}
 	res, err := c.http.Do(req)
 	if err != nil {
-		return "", err
+		return "", false, err
 	}
 	defer res.Body.Close()
 	if res.StatusCode != http.StatusOK {
-		return "", fmt.Errorf("申请工作台访问令牌失败：%s", res.Status)
+		return "", false, fmt.Errorf("获取工作台地址失败：%s", res.Status)
 	}
 	var body struct {
-		URL string `json:"url"`
+		URL  string `json:"url"`
+		Auth bool   `json:"auth"`
 	}
 	if err := json.NewDecoder(res.Body).Decode(&body); err != nil {
-		return "", err
+		return "", false, err
 	}
-	return body.URL, nil
+	return body.URL, body.Auth, nil
 }
 
 // Stop 停止常驻进程, 报告此前是否在运行. 持有文件锁却无法连接时返回带修复命令的错误.

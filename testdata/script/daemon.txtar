@@ -1,13 +1,13 @@
 # 常驻进程按用户唯一, 不属于任何项目: 并发执行多个命令只拉起一个进程; serve 在任意目录可用,
-# 输出进程信息与带一次性令牌的工作台地址, 在项目中执行时地址直达该项目; serve --stop 停止后任意命令自动重新拉起.
+# 输出进程信息与固定的工作台地址, 在项目中执行时地址直达该项目; serve --stop 停止后任意命令自动重新拉起.
 
 # 不在任何 Git 仓库中: 常驻进程照常启动, 没有项目.
 ! exists $PAIR_HOME/daemon.json
 pair serve
 stdout '^常驻进程运行中：PID [0-9]+，版本 dev$'
 ! stdout '当前项目'
-stdout '^工作台地址：http://127\.0\.0\.1:[0-9]+/\?token=[A-Z0-9]+$'
-stdout '^下一步：在浏览器中打开该地址'
+stdout '^工作台地址：http://127\.0\.0\.1:[0-9]+/$'
+stdout '^下一步：在浏览器中打开该地址，地址固定'
 pair project list
 stdout '^项目：无$'
 pair serve --stop
@@ -30,7 +30,7 @@ pair status &d&
 wait a
 stdout '^常驻进程运行中：PID [0-9]+，版本 dev$'
 stdout '^当前项目：.*（.*）$'
-stdout '^工作台地址：http://127\.0\.0\.1:[0-9]+/\?token=[A-Z0-9]+#/p/[0-9a-f]{12}$'
+stdout '^工作台地址：http://127\.0\.0\.1:[0-9]+/#/p/[0-9a-f]{12}$'
 grab PID 'PID ([0-9]+)，' stdout
 wait b
 stdout 'PID '$PID'，'

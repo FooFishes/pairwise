@@ -1,36 +1,31 @@
 # 工作台读取草图: GetDoc 给出区块对应的草图文件与源码; 草图中有冲突标记时标出, 由显示端拒绝运行;
-# 草图预设作为独立资源由常驻进程提供, 与工作台接口一样需要会话 Cookie.
+# 草图预设作为独立资源由常驻进程提供, 访问规则与工作台接口相同.
 
 exec git init -q -b main
 pair init
 pair update wb --file in/wb.md --sketch cancel=in/cancel.html --baseline
 pair serve
 grab PORT 'http://127\.0\.0\.1:([0-9]+)/' stdout
-grab TOKEN '\?token=([A-Z0-9]+)' stdout
 grab PROJECT '#/p/([0-9a-f]{12})' stdout
 env UI=http://127.0.0.1:$PORT
 env GETDOC=$UI/pair.v1.PairService/GetDoc
-http GET $UI/?token=$TOKEN
-grab COOKIE 'Set-Cookie: ([^;]+);' stdout
 
 # 区块记下草图文件, 草图带源码.
-http -H 'Cookie: '$COOKIE -H 'Content-Type: application/json' POST $GETDOC '{"project":"'$PROJECT'","id":"wb","kind":"DOC_KIND_MODULE"}'
+http -H 'Content-Type: application/json' POST $GETDOC '{"project":"'$PROJECT'","id":"wb","kind":"DOC_KIND_MODULE"}'
 stdout '"sketch":\s*".pair/artifacts/wb/cancel.html"'
 stdout '"content":\s*"<sketch states=\\"初始 待确认\\">'
 ! stdout '"conflictMarkers"'
 
 # 草图中有冲突标记时标出.
 cp in/conflict.html .pair/artifacts/wb/cancel.html
-http -H 'Cookie: '$COOKIE -H 'Content-Type: application/json' POST $GETDOC '{"project":"'$PROJECT'","id":"wb","kind":"DOC_KIND_MODULE"}'
+http -H 'Content-Type: application/json' POST $GETDOC '{"project":"'$PROJECT'","id":"wb","kind":"DOC_KIND_MODULE"}'
 stdout '"conflictMarkers":\s*true'
 
-# 预设: 无 Cookie 时拒绝, 持 Cookie 时返回样式与运行时.
-! http GET $UI/preset/sketch.css
-stdout '^status 401$'
-http -H 'Cookie: '$COOKIE GET $UI/preset/sketch.css
+# 预设返回样式与运行时.
+http GET $UI/preset/sketch.css
 stdout '^status 200$'
 stdout '--sk-accent'
-http -H 'Cookie: '$COOKIE GET $UI/preset/sketch.js
+http GET $UI/preset/sketch.js
 stdout '^status 200$'
 stdout 'pair: "sketch"'
 

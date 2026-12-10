@@ -1,0 +1,41 @@
+# 工作台新建、整篇编辑与删除文档: Edit 带 kind 时新建不存在的文档, 不带时要求文档已存在;
+# 整篇编辑走与 update 相同的三路合并, 正文有变化的区块随之确认; 工作台的写入与删除都不记入改动.
+
+exec git init -q -b main
+pair init
+pair serve
+grab PORT 'http://127\.0\.0\.1:([0-9]+)/' stdout
+grab PROJECT '#/p/([0-9a-f]{12})' stdout
+env RPC=http://127.0.0.1:$PORT/pair.v1.PairService
+env H='Content-Type: application/json'
+
+# 不带 kind: 文档不存在时拒绝. 带 kind: 新建骨架文档.
+! http -H $H POST $RPC/Edit '{"project":"'$PROJECT'","target":"pay","content":"---\nid: pay\n---\n\n# 支付\n"}'
+stdout '^status 404$'
+http -H $H POST $RPC/Edit '{"project":"'$PROJECT'","target":"pay","kind":"flow","content":"---\nid: pay\n---\n\n# 支付\n"}'
+stdout '^status 200$'
+exists .pair/flows/pay.md
+! http -H $H POST $RPC/Edit '{"project":"'$PROJECT'","target":"../x","kind":"module","content":"# x\n"}'
+stdout '^status 400$'
+
+# 整篇编辑: 以 show 的原文为底加入区块, 新区块直接确认.
+pair show pay
+grab BASE 'base: ([0-9a-f]{12})' stdout
+http -H $H POST $RPC/Edit '{"project":"'$PROJECT'","target":"pay","base":"'$BASE'","content":"---\nid: pay\n---\n\n# 支付\n\n## 下单 {#order}\n\n- 用户提交订单.\n"}'
+stdout '^status 200$'
+pair status
+! stdout '待核对'
+grep '## 下单 \{#order\}' .pair/flows/pay.md
+grep 'confirmed_hash' .pair/flows/pay.md
+
+# 工作台删除: 文档消失, 改动记录为空.
+pair show pay
+grab BASE 'base: ([0-9a-f]{12})' stdout
+http -H $H POST $RPC/Delete '{"project":"'$PROJECT'","targets":[{"id":"pay","base":"'$BASE'"}],"workbench":true}'
+stdout '^status 200$'
+! exists .pair/flows/pay.md
+http -H $H POST $RPC/ListChanges '{"project":"'$PROJECT'"}'
+! stdout '"changes"'
+
+-- .gitignore --
+.tmp/

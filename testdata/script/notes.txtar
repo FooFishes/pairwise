@@ -6,28 +6,25 @@ pair init
 pair update wb --file in/wb.md --sketch cancel=in/cancel.html --baseline
 pair serve
 grab PORT 'http://127\.0\.0\.1:([0-9]+)/' stdout
-grab TOKEN '\?token=([A-Z0-9]+)' stdout
 grab PROJECT '#/p/([0-9a-f]{12})' stdout
 env UI=http://127.0.0.1:$PORT
 env RPC=$UI/pair.v1.PairService
-http GET $UI/?token=$TOKEN
-grab COOKIE 'Set-Cookie: ([^;]+);' stdout
 env H='Content-Type: application/json'
 
-http -H 'Cookie: '$COOKIE -H $H POST $RPC/GetDoc '{"project":"'$PROJECT'","id":"wb","kind":"DOC_KIND_MODULE"}'
+http -H $H POST $RPC/GetDoc '{"project":"'$PROJECT'","id":"wb","kind":"DOC_KIND_MODULE"}'
 grab POINT '"hash":\s*"([0-9a-f]{12})"[^}]*?"markdown":\s*"\(2\) ' stdout
 
 # 意见针对规则、草图中的元素与整个区块.
-http -H 'Cookie: '$COOKIE -H $H POST $RPC/AddNote '{"project":"'$PROJECT'","target":"wb#cancel","point":"'$POINT'","text":"确认之后再撤销？"}'
+http -H $H POST $RPC/AddNote '{"project":"'$PROJECT'","target":"wb#cancel","point":"'$POINT'","text":"确认之后再撤销？"}'
 stdout '"id":\s*"n-1"'
 stdout '"quote":\s*"\(2\) 开发者确认后请求变为已取消。"'
 stdout '"num":\s*2'
-http -H 'Cookie: '$COOKIE -H $H POST $RPC/AddNote '{"project":"'$PROJECT'","target":"wb#cancel","sketch":true,"num":1,"text":"按钮改成红色"}'
+http -H $H POST $RPC/AddNote '{"project":"'$PROJECT'","target":"wb#cancel","sketch":true,"num":1,"text":"按钮改成红色"}'
 stdout '"sketchTitle":\s*"取消请求"'
-http -H 'Cookie: '$COOKIE -H $H POST $RPC/AddNote '{"project":"'$PROJECT'","target":"wb#cancel","text":"这一块可以删掉"}'
-! http -H 'Cookie: '$COOKIE -H $H POST $RPC/AddNote '{"project":"'$PROJECT'","target":"wb#cancel","text":"  "}'
+http -H $H POST $RPC/AddNote '{"project":"'$PROJECT'","target":"wb#cancel","text":"这一块可以删掉"}'
+! http -H $H POST $RPC/AddNote '{"project":"'$PROJECT'","target":"wb#cancel","text":"  "}'
 stdout '意见为空'
-! http -H 'Cookie: '$COOKIE -H $H POST $RPC/AddNote '{"project":"'$PROJECT'","target":"wb#cancel","point":"000000000000","text":"x"}'
+! http -H $H POST $RPC/AddNote '{"project":"'$PROJECT'","target":"wb#cancel","point":"000000000000","text":"x"}'
 stdout '该条目已被修改或删除'
 
 # 意见不进入 Agent 看到的输出.
@@ -37,12 +34,12 @@ pair show wb#cancel
 ! stdout '意见'
 
 # 改写与删除队列中的意见.
-http -H 'Cookie: '$COOKIE -H $H POST $RPC/EditNote '{"project":"'$PROJECT'","id":"n-2","text":"按钮改成危险按钮"}'
+http -H $H POST $RPC/EditNote '{"project":"'$PROJECT'","id":"n-2","text":"按钮改成危险按钮"}'
 stdout '按钮改成危险按钮'
-http -H 'Cookie: '$COOKIE -H $H POST $RPC/DeleteNote '{"project":"'$PROJECT'","id":"n-3"}'
+http -H $H POST $RPC/DeleteNote '{"project":"'$PROJECT'","id":"n-3"}'
 
 # 未送出的意见整理成带位置的文字.
-http -H 'Cookie: '$COOKIE -H $H POST $RPC/ListNotes '{"project":"'$PROJECT'"}'
+http -H $H POST $RPC/ListNotes '{"project":"'$PROJECT'"}'
 stdout '"textIds":\s*\[\s*"n-1",\s*"n-2"\s*\]'
 stdout '开发者在工作台写了 2 条意见'
 stdout '位置：wb#cancel「取消」中编号为 \(2\) 的条目'
@@ -52,12 +49,12 @@ stdout '意见：按钮改成危险按钮'
 ! stdout '这一块可以删掉'
 
 # 复制后标为已送达; 已送达的意见不能再改, 也不再出现在文字中.
-http -H 'Cookie: '$COOKIE -H $H POST $RPC/DeliverNotes '{"project":"'$PROJECT'","ids":["n-1","n-2"],"method":"NOTE_METHOD_COPY"}'
+http -H $H POST $RPC/DeliverNotes '{"project":"'$PROJECT'","ids":["n-1","n-2"],"method":"NOTE_METHOD_COPY"}'
 stdout '"state":\s*"NOTE_STATE_DELIVERED"'
 stdout '"method":\s*"NOTE_METHOD_COPY"'
-! http -H 'Cookie: '$COOKIE -H $H POST $RPC/EditNote '{"project":"'$PROJECT'","id":"n-1","text":"x"}'
+! http -H $H POST $RPC/EditNote '{"project":"'$PROJECT'","id":"n-1","text":"x"}'
 stdout '已送达，不能再修改或删除'
-http -H 'Cookie: '$COOKIE -H $H POST $RPC/ListNotes '{"project":"'$PROJECT'"}'
+http -H $H POST $RPC/ListNotes '{"project":"'$PROJECT'"}'
 ! stdout '"textIds"'
 stdout '"id":\s*"n-2"'
 

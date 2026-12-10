@@ -6,6 +6,7 @@ import {
   CheckIcon,
   ChevronDownIcon,
   ChevronUpIcon,
+  CodeIcon,
   CopyIcon,
   FileTextIcon,
   FolderIcon,
@@ -22,7 +23,7 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip
 import { DocKind, NoteState, type DocSummary } from "@/gen/pair/v1/pair_pb"
 import { useNav } from "@/lib/nav"
 import { usePendingNav } from "@/lib/pending"
-import { useNotes, usePending, useProject, useProjects, useStatus } from "@/lib/queries"
+import { useLookup, useNotes, usePending, useProject, useProjects, useStatus } from "@/lib/queries"
 import { kindName } from "@/lib/rpc"
 import { useSidebar } from "@/lib/sidebar"
 import { dialogContent, dialogHeading, dialogItem, dialogOverlay } from "@/lib/ui"
@@ -205,13 +206,24 @@ function Disconnected() {
   )
 }
 
-/** Switcher 是 Spotlight 式的切换器: ⌘K 打开, 列出当前项目的模块与流程以及全部项目, 有待核对内容的文档带橙色提示点. */
+/**
+ * Switcher 是 Spotlight 式的切换器: ⌘K 打开, 列出当前项目的模块与流程以及全部项目, 有待核对内容的文档带橙色提示点.
+ * 输入形如源码路径 (含 / 或 .) 时, 另列出 scope 覆盖该路径的模块, 与 pair lookup 相同.
+ */
 function Switcher() {
   const { route, go, docs } = useNav()
   const project = useProject()
   const projects = useProjects().data ?? []
   const status = useStatus()
   const [open, setOpen] = useState(false)
+  const [search, setSearch] = useState("")
+  const close = () => {
+    setOpen(false)
+    setSearch("")
+  }
+  const path = sourcePath(search, !!project)
+  const lookup = useLookup(open ? path : "")
+  const owners = (path && lookup.data?.path === path ? lookup.data.docs : undefined) ?? []
   const current = projects.find((p) => p.id === project)
   const doc = route.view === "doc" ? docs.find((d) => d.id === route.id && kindName(d.kind) === route.kind) : undefined
 
@@ -227,7 +239,10 @@ function Switcher() {
   }, [])
 
   return (
-    <Dialog.Root open={open} onOpenChange={setOpen}>
+    <Dialog.Root
+      open={open}
+      onOpenChange={(o) => (o ? setOpen(true) : close())}
+    >
       <Dialog.Trigger asChild>
         <button
           type="button"
@@ -262,12 +277,36 @@ function Switcher() {
             <div className="flex h-14 items-center gap-3 px-4">
               <SearchIcon className="size-5 shrink-0 text-muted-foreground" />
               <Command.Input
+                value={search}
+                onValueChange={setSearch}
                 placeholder={current ? "搜索文档与项目" : "搜索项目"}
                 className="h-full min-w-0 flex-1 bg-transparent text-[20px] font-light outline-none placeholder:text-tertiary"
               />
             </div>
             <Command.List className="hairline-t max-h-[min(24rem,56vh)] overflow-y-auto p-1.5">
               <Command.Empty className="py-8 text-center text-[13px] text-muted-foreground">未找到匹配项</Command.Empty>
+              {owners.length > 0 && (
+                <Command.Group heading="覆盖该路径的模块" className={dialogHeading}>
+                  {owners.map((d) => (
+                    <Command.Item
+                      key={d.id}
+                      value={`lookup/${d.id}`}
+                      keywords={[search]}
+                      onSelect={() => {
+                        close()
+                        go({ view: "doc", project, kind: kindName(d.kind), id: d.id })
+                      }}
+                      className={dialogItem}
+                    >
+                      <CodeIcon className="size-[17px] shrink-0 text-primary group-data-[selected=true]/item:text-primary-foreground" />
+                      <span className="min-w-0 truncate">{d.title || d.id}</span>
+                      <span className="min-w-0 flex-1 truncate text-[13px] text-muted-foreground group-data-[selected=true]/item:text-primary-foreground/70">
+                        {d.id}
+                      </span>
+                    </Command.Item>
+                  ))}
+                </Command.Group>
+              )}
               {groups.map(([kind, label, Icon]) => {
                 const list = docs.filter((d) => d.kind === kind)
                 if (list.length === 0) return null
@@ -279,7 +318,7 @@ function Switcher() {
                         value={`${kindName(d.kind)}/${d.id}`}
                         keywords={[d.title, d.id, d.path]}
                         onSelect={() => {
-                          setOpen(false)
+                          close()
                           go({ view: "doc", project, kind: kindName(d.kind), id: d.id })
                         }}
                         className={dialogItem}
@@ -308,7 +347,7 @@ function Switcher() {
                       value={`project/${p.id}`}
                       keywords={[p.name, p.root]}
                       onSelect={() => {
-                        setOpen(false)
+                        close()
                         go({ view: "project", project: p.id })
                       }}
                       className={dialogItem}
@@ -342,4 +381,10 @@ function Switcher() {
       </Dialog.Portal>
     </Dialog.Root>
   )
+}
+
+/** sourcePath 在输入形如源码路径时返回它, 去掉开头的 ./; 不在项目中或不像路径时返回空串. */
+function sourcePath(search: string, inProject: boolean): string {
+  const s = search.trim().replace(/^\.\//, "")
+  return inProject && /[/.]/.test(s) && !/\s/.test(s) ? s : ""
 }

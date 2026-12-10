@@ -41,7 +41,7 @@
 
 - 端到端用例位于 `testdata/script/*.txtar`，使用 testscript 在临时 Git 仓库中运行真实二进制；`cmd/pair/script_test.go` 提供 `grab`、`http`、`poll`、`sleep` 等自定义命令。
 - 不使用 Mock：涉及 Git、文件系统或常驻进程的场景均使用真实实现。
-- 改动 MCP、Hook、插件或阻塞请求后，在已登录 Claude Code 且安装 `jq`、`curl` 的环境中运行 `scripts/accept-claude.sh`。该脚本使用真实的 `claude -p --plugin-dir plugin/claude-code` 会话，并携带工作台 Cookie 调用 `Respond` 模拟开发者，验收以下行为：
+- 改动 MCP、Hook、插件或阻塞请求后，在已登录 Claude Code 且安装 `jq`、`curl` 的环境中运行 `scripts/accept-claude.sh`。该脚本使用真实的 `claude -p --plugin-dir plugin/claude-code` 会话，并以工作台身份调用 `Respond` 模拟开发者，验收以下行为：
   - MCP 读写工具正常工作；
   - `.pair/` 写保护生效；
   - `ask` 与 `review` 阻塞后按回应解除，结果返回修改差异与意见；
@@ -55,7 +55,7 @@
 - 停止常驻进程：`pair serve --stop`（全部项目随之关闭）。重新编译后，CLI 检测到构建指纹变化会自动重启常驻进程。
 - Socket 位于运行目录下的 `pair-<uid>/`。macOS 路径上限为 104 字节，临时目录路径较深时可设置较短的 `PAIR_RUNTIME_DIR`（例如 `/tmp/pair`）。
 - 观察当前项目的实时事件流：`pair watch --jsonl`；查看登记的项目：`pair project list`。
-- 工作台地址由 `pair serve` 输出，默认端口 `7247`，附带一次性 `?token=`。浏览器换取会话 Cookie 后令牌即作废，会话在常驻进程重启后依然有效；如需新地址请重新执行 `pair serve`。
+- 工作台地址由 `pair serve` 输出，默认为固定的 `http://127.0.0.1:7247`，无需认证。工作台「设置」或 `$PAIR_HOME/config.toml` 中 `auth = true` 或 `host` 为非回环地址时开启认证，地址附带一次性 `?token=`，浏览器换取会话 Cookie 后令牌即作废，会话在常驻进程重启后依然有效。
 - `pair mcp` 与宿主会话同生命周期，不会因构建指纹变化而重启常驻进程。重新编译后需先执行 `pair serve --stop`，再重启宿主会话。
 - 调试插件：`claude -p --plugin-dir plugin/claude-code --debug=mcp,hooks` 可输出 MCP 连接、工具调用与 Hook 日志。会话 ID 取自 `CLAUDE_CODE_SESSION_ID`，未设置时默认为 `mcp-<pid>`。
 - 在临时仓库中试用时，请将二进制置于独立路径并按上文隔离环境，避免与其他运行中的常驻进程共用构建指纹与数据目录。

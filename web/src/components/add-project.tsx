@@ -3,6 +3,7 @@ import { Command } from "cmdk"
 import { Dialog } from "radix-ui"
 import { ChevronRightIcon, FolderCheckIcon, FolderIcon, FolderPlusIcon } from "lucide-react"
 
+import { Button } from "@/components/ui/button"
 import { Kbd } from "@/components/ui/kbd"
 import type { Dir } from "@/gen/pair/v1/pair_pb"
 import { useNav } from "@/lib/nav"
@@ -29,6 +30,9 @@ export function AddProject({ open, onOpenChange }: { open: boolean; onOpenChange
   )
 }
 
+// notInitialized 判断添加失败是否因为工作树尚未初始化, 措辞来自 repo.ErrNotInitialized.
+const notInitialized = (err: unknown) => errorText(err).includes("尚未初始化")
+
 // 输入框从空白开始, 便于直接粘贴路径; 既非绝对路径也不以 ~ 开头的输入按主目录下的相对路径处理.
 const resolve = (path: string) => (/^([/\\~]|[A-Za-z]:)/.test(path) ? path : `~/${path}`)
 
@@ -54,9 +58,9 @@ function Panel({ onDone }: { onDone: () => void }) {
     el.scrollLeft = el.scrollWidth
   }, [caret])
 
-  const submit = (dir: string) => {
+  const submit = (dir: string, init = false) => {
     if (add.isPending) return
-    add.mutate(dir, {
+    add.mutate({ dir, init }, {
       onSuccess: (p) => {
         onDone()
         go({ view: "project", project: p.id })
@@ -134,9 +138,18 @@ function Panel({ onDone }: { onDone: () => void }) {
           ))}
         </Command.List>
       </Command>
-      {add.isError && (
-        <p className="hairline-t px-4 py-2.5 text-[13px] whitespace-pre-line text-destructive">{errorText(add.error)}</p>
-      )}
+      {add.isError &&
+        // 未初始化的工作树可以就地初始化, 与 pair init 相同.
+        (notInitialized(add.error) ? (
+          <div className="hairline-t flex items-center gap-3 px-4 py-2 text-[13px]">
+            <span className="min-w-0 flex-1 text-muted-foreground">该目录尚未初始化 Pairwise</span>
+            <Button size="sm" disabled={add.isPending} onClick={() => submit(add.variables.dir, true)}>
+              初始化并添加
+            </Button>
+          </div>
+        ) : (
+          <p className="hairline-t px-4 py-2.5 text-[13px] whitespace-pre-line text-destructive">{errorText(add.error)}</p>
+        ))}
       <div className="hairline-t flex items-center justify-end gap-3 px-4 py-2 text-[12px] text-muted-foreground">
         <span className="inline-flex items-center gap-1.5">
           <Kbd>⇥</Kbd>进入

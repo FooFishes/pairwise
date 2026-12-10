@@ -75,7 +75,7 @@ func (w *Workspace) Delete(ctx context.Context, req *pairv1.DeleteRequest) (*pai
 			}
 		}
 		resp.Docs = append(resp.Docs, d)
-		if e.Doc != nil {
+		if e.Doc != nil && !req.Workbench {
 			c := &pairv1.Change{DocId: e.ID, Kind: pairv1.DocKind(e.Kind), DocTitle: e.Doc.Title, Target: e.ID,
 				Session: req.Session, Deleted: true, Parts: changeParts(e.Doc, nil, ix.Sketches(e.ID, e.Doc), nil)}
 			if _, err := w.store.AddChange(c); err != nil {

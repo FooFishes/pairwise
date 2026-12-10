@@ -1,7 +1,8 @@
+import { toast } from "sonner"
 import type { KeyboardEvent } from "react"
 
 import { InteractionState, SectionStatus, type Interaction, type Point, type Section } from "@/gen/pair/v1/pair_pb"
-import { anchorId } from "@/lib/rpc"
+import { anchorId, errorText } from "@/lib/rpc"
 import { clock, duration } from "@/lib/time"
 
 /** fade 是视图内元素出现与消失的淡入淡出. */
@@ -59,3 +60,28 @@ export const dialogRow = "flex h-10 cursor-default items-center gap-2.5 rounded-
 export const dialogItem = `group/item ${dialogRow} data-[selected=true]:bg-primary data-[selected=true]:text-primary-foreground`
 export const dialogHeading =
   "[&_[cmdk-group-heading]]:px-2.5 [&_[cmdk-group-heading]]:pt-2 [&_[cmdk-group-heading]]:pb-1 [&_[cmdk-group-heading]]:text-[12px] [&_[cmdk-group-heading]]:font-semibold [&_[cmdk-group-heading]]:text-muted-foreground"
+
+/**
+ * copyLater 把稍后才取得的文字写入剪贴板. 写入要在点击的当下发起, 内容以 Promise 交给 ClipboardItem,
+ * 否则等内容返回后点击已失效, Safari 会拒绝写入. 取内容失败时提示其原因.
+ */
+export async function copyLater(text: Promise<string>, done: string) {
+  try {
+    await navigator.clipboard.write([new ClipboardItem({ "text/plain": text.then((t) => new Blob([t], { type: "text/plain" })) })])
+    toast(done)
+  } catch {
+    const err: unknown = await text.then(
+      () => undefined,
+      (e: unknown) => e,
+    )
+    toast.error(err ? errorText(err) : "无法写入剪贴板")
+  }
+}
+
+/** copy 把文字写入剪贴板并提示. */
+export function copy(text: string, done: string) {
+  navigator.clipboard.writeText(text).then(
+    () => toast(done),
+    () => toast.error("无法写入剪贴板"),
+  )
+}

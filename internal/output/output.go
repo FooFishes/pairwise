@@ -539,14 +539,18 @@ func cmpOrList(items []string, def string) []string {
 }
 
 // Serve 渲染 pair serve: 常驻进程信息、当前目录所在的项目 (不在已初始化的工作树中时为 nil) 与工作台地址.
-func Serve(ping *pairv1.PingResponse, project *pairv1.Project, url string) string {
+func Serve(ping *pairv1.PingResponse, project *pairv1.Project, url string, auth bool) string {
 	var t Text
 	t.Line("常驻进程运行中：PID %d，版本 %s", ping.Pid, ping.Version)
 	if project != nil {
 		t.Line("当前项目：%s（%s）", project.Name, project.Root)
 	}
 	t.Line("工作台地址：%s", url)
-	t.Line("下一步：在浏览器中打开该地址；地址包含一次性访问令牌，首次打开后即作废，如需新地址请重新执行 `pair serve`")
+	if auth {
+		t.Line("下一步：在浏览器中打开该地址；地址包含一次性访问令牌，首次打开后即作废，如需新地址请重新执行 `pair serve`")
+	} else {
+		t.Line("下一步：在浏览器中打开该地址，地址固定，可以收藏后直接打开")
+	}
 	return t.String()
 }
 

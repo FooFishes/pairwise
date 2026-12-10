@@ -1,8 +1,8 @@
 // Package daemon 运行用户级常驻进程.
 //
 // 常驻进程按用户唯一, 不属于任何项目: 项目登记在 $PAIR_HOME 中, 作为请求里的数据按需打开.
-// 同一套 HTTP 处理逻辑同时监听私有的 Unix Domain Socket (供 CLI 与 MCP, 不校验令牌)
-// 与 127.0.0.1 固定端口 (供工作台, 校验访问令牌、Host 与 Origin). RPC 走 Connect,
+// 同一套 HTTP 处理逻辑同时监听私有的 Unix Domain Socket (供 CLI 与 MCP, 不做访问校验)
+// 与固定 TCP 端口 (供工作台, 校验 Host 与 Origin, 按配置校验会话). RPC 走 Connect,
 // 事件流是独立的 SSE 端点 GET /events, 工作台静态资源由 web 包内嵌.
 package daemon
 
@@ -42,7 +42,7 @@ type Service interface {
 	Reload(ctx context.Context)
 	// BranchChanged 在 HEAD 变化后按新分支重建索引.
 	BranchChanged(ctx context.Context)
-	// SetUIURL 告知项目在工作台中的地址(不含令牌), 供输出提示使用.
+	// SetUIURL 告知项目在工作台中的地址 (不含令牌), 供输出提示使用.
 	SetUIURL(url string)
 	Close() error
 }
@@ -200,31 +200,36 @@ func Run(ctx context.Context, newService NewService) error {
 		return err
 	}
 	defer unixLn.Close()
-	tcpLn, err := listenTCP()
+	cfg, err := LoadConfig(home)
 	if err != nil {
 		return err
 	}
-	defer tcpLn.Close()
-	port := tcpLn.Addr().(*net.TCPAddr).Port
+	tcpLn, err := listenTCP(home, cfg.Host)
+	if err != nil {
+		return err
+	}
+	acc, err := newAccess(home, cfg, tcpLn)
+	if err != nil {
+		tcpLn.Close()
+		return err
+	}
+	defer acc.close()
 
 	// baseCtx 在关闭时以 ErrShutdown 取消, 结束 SSE、阻塞等待与各项目的文件监听.
 	// 它不继承 ctx 的取消, 使请求能凭取消原因区分常驻进程关闭与客户端断开.
 	baseCtx, cancel := context.WithCancelCause(context.WithoutCancel(ctx))
 	defer cancel(ErrShutdown)
 	startedAt := time.Now()
-	hub, err := newHub(baseCtx, home, port, startedAt, newService)
+	hub, err := newHub(baseCtx, home, acc, startedAt, newService)
 	if err != nil {
 		return err
 	}
-	handler, err := newHandler(hub, home, port)
-	if err != nil {
-		return err
-	}
+	handler := newHandler(hub, acc)
 
 	info, err := json.Marshal(Info{
 		PID:         os.Getpid(),
 		Socket:      sock,
-		Port:        port,
+		Port:        acc.port,
 		Fingerprint: fp,
 		Version:     Version,
 		StartedAt:   startedAt.Unix(),
@@ -244,7 +249,7 @@ func Run(ctx context.Context, newService NewService) error {
 	}
 	served := make(chan error, 2)
 	go func() { served <- srv.Serve(unixLn) }()
-	go func() { served <- srv.Serve(tcpLn) }()
+	go func() { served <- acc.serve(srv) }()
 
 	select {
 	case <-ctx.Done():
@@ -262,9 +267,9 @@ func Run(ctx context.Context, newService NewService) error {
 	return err
 }
 
-// listenTCP 监听工作台端口: $PAIR_PORT, 未设置时为 DefaultPort. 端口被占用时退回随机端口,
-// 另一个 home 的常驻进程或其他程序占用端口不应使 CLI 与 MCP 不可用.
-func listenTCP() (net.Listener, error) {
+// listenTCP 在 host 上监听工作台端口: $PAIR_PORT, 未设置时为 DefaultPort. 端口被占用时退回随机端口,
+// 另一个 home 的常驻进程或其他程序占用端口不应使 CLI 与 MCP 不可用. host 无法监听 (例如不属于本机的地址) 时报错.
+func listenTCP(home, host string) (net.Listener, error) {
 	port := DefaultPort
 	if v := os.Getenv(PortEnv); v != "" {
 		n, err := strconv.Atoi(v)
@@ -273,20 +278,26 @@ func listenTCP() (net.Listener, error) {
 		}
 		port = n
 	}
-	ln, err := net.Listen("tcp", net.JoinHostPort("127.0.0.1", strconv.Itoa(port)))
-	if err == nil || port == 0 {
-		return ln, err
+	ln, err := net.Listen("tcp", net.JoinHostPort(host, strconv.Itoa(port)))
+	// 随机端口同样无法监听时, 问题在 host 本身而不是端口被占用.
+	if err != nil && port != 0 {
+		if ln, rerr := net.Listen("tcp", net.JoinHostPort(host, "0")); rerr == nil {
+			slog.Warn("工作台端口不可用，改用随机端口", "host", host, "port", port, "err", err)
+			return ln, nil
+		}
 	}
-	slog.Warn("工作台端口不可用，改用随机端口", "port", port, "err", err)
-	return net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		return nil, fmt.Errorf("工作台无法监听 %s：%w。\n修复操作：修改 %s 中的 host 为本机可用的地址（如 \"127.0.0.1\"）后执行 `pair serve`", host, err, ConfigPath(home))
+	}
+	return ln, nil
 }
 
-// TokenPath 是只在 Unix Socket 上开放的端点, POST 后生成一次性工作台访问令牌并返回带令牌的地址.
-const TokenPath = "/token"
+// URLPath 是只在 Unix Socket 上开放的端点, POST 后返回工作台地址; 开启认证时地址附带一次性访问令牌.
+const URLPath = "/url"
 
 // EventsPath 是 SSE 事件流端点. 带 ?project=<id> 时订阅单个项目, 支持按序号补发;
 // 不带时订阅全部项目与项目登记的实时事件.
 const EventsPath = "/events"
 
-// PresetPath 是草图预设 (sketch.css 与 sketch.js) 的路径前缀, 与工作台一样需要会话 Cookie.
+// PresetPath 是草图预设 (sketch.css 与 sketch.js) 的路径前缀, 访问规则与工作台接口相同.
 const PresetPath = "/preset/"

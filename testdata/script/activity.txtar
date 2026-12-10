@@ -12,16 +12,13 @@ pair update 'wb#cancel' --base $BASE --session s-cli
 pair confirm 'wb#cancel'
 pair serve
 grab PORT 'http://127\.0\.0\.1:([0-9]+)/' stdout
-grab TOKEN '\?token=([A-Z0-9]+)' stdout
 grab PROJECT '#/p/([0-9a-f]{12})' stdout
 env UI=http://127.0.0.1:$PORT
 env RPC=$UI/pair.v1.PairService
-http GET $UI/?token=$TOKEN
-grab COOKIE 'Set-Cookie: ([^;]+);' stdout
 env H='Content-Type: application/json'
 
 # 改动新的在前; 确认只改 Frontmatter, 不算改动.
-http -H 'Cookie: '$COOKIE -H $H POST $RPC/ListChanges '{"project":"'$PROJECT'"}'
+http -H $H POST $RPC/ListChanges '{"project":"'$PROJECT'"}'
 stdout '"changes":\s*\[\s*\{\s*"id":\s*"c-2",\s*"docId":\s*"wb",\s*"kind":\s*"DOC_KIND_MODULE",\s*"docTitle":\s*"工作台",\s*"target":\s*"wb#cancel",\s*"session":\s*\{\s*"id":\s*"s-cli",\s*"client":\s*"cli"'
 stdout '"parts":\s*\[\s*\{\s*"kind":\s*"CHANGE_PART_KIND_SECTION",\s*"id":\s*"cancel",\s*"title":\s*"取消",\s*"before":\s*"## 取消 \{#cancel\}\\n\\n开发者可以取消请求。\\n\\n",\s*"after":\s*"## 取消 \{#cancel\}\\n\\n开发者可以取消等待中的请求。\\n\\n"\s*\}\s*\]'
 stdout '"id":\s*"c-1",.*"session":\s*\{\s*"id":\s*"s-mcp",\s*"client":\s*"pairtest"'
@@ -32,16 +29,16 @@ stdout '"created":\s*true'
 stdin in/card.md
 pair ask --session s-ask --timeout 30 &ask&
 poll '等待开发者回应的请求：1' pair status
-http -H 'Cookie: '$COOKIE -H $H POST $RPC/ListSessions '{"project":"'$PROJECT'"}'
+http -H $H POST $RPC/ListSessions '{"project":"'$PROJECT'"}'
 stdout '"sessions":\s*\[\s*\{\s*"session":\s*\{\s*"id":\s*"s-ask"'
 stdout '"waiting":\s*\[\s*\{\s*"id":\s*"r-1"'
 stdout '"session":\s*\{\s*"id":\s*"s-cli",[^}]*\},\s*"lastAt":\s*"[0-9]+",\s*"docs":\s*\[\s*"wb"\s*\]'
 stdout '"id":\s*"s-mcp"'
-http -H 'Cookie: '$COOKIE -H $H POST $RPC/Respond '{"project":"'$PROJECT'","id":"r-1","skip":true}'
+http -H $H POST $RPC/Respond '{"project":"'$PROJECT'","id":"r-1","skip":true}'
 wait ask
 
 # 文档摘要带出引用的其他文档, 供总览显示文档之间的关系.
-http -H 'Cookie: '$COOKIE -H $H POST $RPC/ListDocs '{"project":"'$PROJECT'"}'
+http -H $H POST $RPC/ListDocs '{"project":"'$PROJECT'"}'
 stdout '"id":\s*"wb",.*"refs":\s*\[\s*"core"\s*\]'
 
 -- .gitignore --

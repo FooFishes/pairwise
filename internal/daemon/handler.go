@@ -13,6 +13,7 @@ import (
 	"maps"
 	"net"
 	"net/http"
+	"net/netip"
 	"net/url"
 	"os"
 	"path"
@@ -43,28 +44,20 @@ const sessionTTL = 30 * 24 * time.Hour
 
 // newHandler 组装常驻进程的全部 HTTP 端点. Unix Socket 与 TCP 两个监听共用它,
 // 只有来自 TCP 监听的请求经过 guard 校验.
-func newHandler(h *hub, home string, port int) (http.Handler, error) {
+func newHandler(h *hub, a *access) http.Handler {
 	rpc := connect.NewServer(keepErrorMessage)
 	pairv1connect.RegisterDaemonServiceHandler(rpc, h)
 	pairv1connect.RegisterPairServiceHandler(rpc, h)
 	mux := http.NewServeMux()
 	connecthttp.Mount(mux, rpc)
-	g := &guard{
-		port:   port,
-		cookie: fmt.Sprintf("pair_session_%d", port),
-		path:   filepath.Join(home, "sessions.json"),
-		tokens: map[string]time.Time{},
-	}
-	if err := g.load(); err != nil {
-		return nil, err
-	}
+	g := &guard{a}
 	mux.HandleFunc("GET "+EventsPath, events(h))
-	mux.HandleFunc("POST "+TokenPath, g.issue)
+	mux.HandleFunc("POST "+URLPath, g.url)
 	// 不带方法限定: "GET /" 与 Connect 挂载的 "/pair.v1.PairService/" 互不包含, 注册时会冲突.
 	// 草图预设与工作台分开提供, 包装 pair 的其他显示端同样从这里取用.
 	mux.Handle("GET "+PresetPath, http.StripPrefix(PresetPath, http.FileServerFS(preset.FS)))
 	mux.Handle("/", ui(web.FS()))
-	return g.wrap(mux), nil
+	return g.wrap(mux)
 }
 
 // keepErrorMessage 把业务实现返回的普通错误 (I/O、git 调用失败等) 转为带原因的 CodeInternal 错误并记入日志.
@@ -80,10 +73,69 @@ func keepErrorMessage(next connect.ServerFunc) connect.ServerFunc {
 	}
 }
 
-// guard 校验工作台侧请求: Host 与 Origin 必须是本机地址, 并持有一次性令牌换来的会话 Cookie.
-// 令牌只存内存; 会话保存在 home 下只对当前用户可读的 sessions.json 中, 常驻进程重启后继续有效.
+// guard 按当前设置校验工作台侧请求: 携带 Origin 的请求必须同源; 监听回环地址时 Host 必须是本机地址, 防御 DNS 重绑定;
+// 开启认证时还须持有一次性令牌换来的会话 Cookie. 设置在工作台中修改后, 之后的请求立即按新规则校验.
 type guard struct {
-	port int
+	a *access
+}
+
+// callerHostKey 在上下文中携带工作台请求的 Host, 仅来自 TCP 监听的请求带有它.
+type callerHostKey struct{}
+
+func (g *guard) wrap(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Context().Value(http.LocalAddrContextKey).(net.Addr).Network() == "unix" {
+			next.ServeHTTP(w, r)
+			return
+		}
+		cfg := g.a.config()
+		if cfg.Loopback() && !g.local(r.Host) {
+			http.Error(w, "拒绝访问：Host 不是本机地址", http.StatusForbidden)
+			return
+		}
+		// 监听非回环地址时工作台可能位于 HTTPS 反向代理之后, 代理转发的 Host 与页面同源.
+		if origin := r.Header.Get("Origin"); origin != "" && origin != "http://"+r.Host && (cfg.Loopback() || origin != "https://"+r.Host) {
+			http.Error(w, "拒绝访问：不允许跨站请求", http.StatusForbidden)
+			return
+		}
+		if r.URL.Path == URLPath {
+			http.NotFound(w, r)
+			return
+		}
+		if cfg.Authenticated() {
+			if r.Method == http.MethodGet && g.a.auth.redeem(r.URL.Query().Get("token")) {
+				g.a.auth.login(w, r)
+				return
+			}
+			if !g.a.auth.authorized(r) {
+				http.Error(w, "未授权：请执行 `pair serve --open` 打开工作台", http.StatusUnauthorized)
+				return
+			}
+		}
+		next.ServeHTTP(w, r.WithContext(context.WithValue(r.Context(), callerHostKey{}, r.Host)))
+	})
+}
+
+// local 报告 host 是否为本机地址 (localhost 或回环 IP) 加上工作台端口.
+func (g *guard) local(host string) bool {
+	name, port, err := net.SplitHostPort(host)
+	if err != nil || port != strconv.Itoa(g.a.port) {
+		return false
+	}
+	addr, err := netip.ParseAddr(name)
+	return name == "localhost" || err == nil && addr.IsLoopback()
+}
+
+// url 返回工作台地址; 开启认证时附带一次性令牌.
+func (g *guard) url(w http.ResponseWriter, _ *http.Request) {
+	u, authenticated := g.a.loginURL()
+	w.Header().Set("Content-Type", "application/json")
+	_ = json.NewEncoder(w).Encode(map[string]any{"url": u, "auth": authenticated})
+}
+
+// auth 是工作台认证的状态. 令牌只存内存; 会话保存在 home 下只对当前用户可读的 sessions.json 中,
+// 常驻进程重启后继续有效.
+type auth struct {
 	// cookie 是会话 Cookie 名. 浏览器不按端口隔离 Cookie, 名字带上端口以免不同端口上的常驻进程互相覆盖会话.
 	cookie string
 	// path 是 sessions.json 的路径.
@@ -96,30 +148,30 @@ type guard struct {
 }
 
 // load 读取落盘的会话并丢弃过期的. 文件不存在或内容损坏时从空白开始, 已打开的工作台需重新换取会话.
-func (g *guard) load() error {
-	g.sessions = map[string]time.Time{}
-	data, err := os.ReadFile(g.path)
+func (a *auth) load() error {
+	a.sessions = map[string]time.Time{}
+	data, err := os.ReadFile(a.path)
 	if errors.Is(err, fs.ErrNotExist) {
 		return nil
 	}
 	if err != nil {
 		return err
 	}
-	if err := json.Unmarshal(data, &g.sessions); err != nil {
-		slog.Warn("工作台会话文件无效，已忽略", "path", g.path, "err", err)
-		g.sessions = map[string]time.Time{}
+	if err := json.Unmarshal(data, &a.sessions); err != nil {
+		slog.Warn("工作台会话文件无效，已忽略", "path", a.path, "err", err)
+		a.sessions = map[string]time.Time{}
 	}
-	maps.DeleteFunc(g.sessions, func(_ string, at time.Time) bool { return time.Since(at) >= sessionTTL })
+	maps.DeleteFunc(a.sessions, func(_ string, at time.Time) bool { return time.Since(at) >= sessionTTL })
 	return nil
 }
 
 // save 落盘会话, 调用方持有 mu. 临时文件以 0600 创建, 重命名后其他用户仍不可读.
-func (g *guard) save() error {
-	data, err := json.Marshal(g.sessions)
+func (a *auth) save() error {
+	data, err := json.Marshal(a.sessions)
 	if err != nil {
 		return err
 	}
-	f, err := os.CreateTemp(filepath.Dir(g.path), ".sessions-*")
+	f, err := os.CreateTemp(filepath.Dir(a.path), ".sessions-*")
 	if err != nil {
 		return err
 	}
@@ -128,7 +180,7 @@ func (g *guard) save() error {
 		err = cerr
 	}
 	if err == nil {
-		err = os.Rename(f.Name(), g.path)
+		err = os.Rename(f.Name(), a.path)
 	}
 	if err != nil {
 		_ = os.Remove(f.Name())
@@ -136,84 +188,50 @@ func (g *guard) save() error {
 	return err
 }
 
-func (g *guard) wrap(next http.Handler) http.Handler {
-	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.Context().Value(http.LocalAddrContextKey).(net.Addr).Network() == "unix" {
-			next.ServeHTTP(w, r)
-			return
-		}
-		if !g.local(r.Host) {
-			http.Error(w, "拒绝访问：Host 不是本机地址", http.StatusForbidden)
-			return
-		}
-		if origin := r.Header.Get("Origin"); origin != "" && !g.local(strings.TrimPrefix(origin, "http://")) {
-			http.Error(w, "拒绝访问：不允许跨站请求", http.StatusForbidden)
-			return
-		}
-		if r.URL.Path == TokenPath {
-			http.NotFound(w, r)
-			return
-		}
-		if r.Method == http.MethodGet && g.redeem(r.URL.Query().Get("token")) {
-			g.login(w, r)
-			return
-		}
-		if !g.authorized(r) {
-			http.Error(w, "未授权：请执行 `pair serve --open` 打开工作台", http.StatusUnauthorized)
-			return
-		}
-		next.ServeHTTP(w, r)
-	})
-}
-
-// local 报告 host 是否为 127.0.0.1:<port> 或 localhost:<port>.
-func (g *guard) local(host string) bool {
-	port := strconv.Itoa(g.port)
-	return host == "127.0.0.1:"+port || host == "localhost:"+port
-}
-
-// issue 签发一次性令牌, 返回带令牌的工作台地址.
-func (g *guard) issue(w http.ResponseWriter, _ *http.Request) {
+// issue 签发一次性令牌.
+func (a *auth) issue() string {
 	token := rand.Text()
-	g.mu.Lock()
-	maps.DeleteFunc(g.tokens, func(_ string, at time.Time) bool { return time.Since(at) >= tokenTTL })
-	g.tokens[token] = time.Now()
-	g.mu.Unlock()
-	w.Header().Set("Content-Type", "application/json")
-	_ = json.NewEncoder(w).Encode(map[string]string{
-		"url": fmt.Sprintf("http://127.0.0.1:%d/?token=%s", g.port, token),
-	})
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	maps.DeleteFunc(a.tokens, func(_ string, at time.Time) bool { return time.Since(at) >= tokenTTL })
+	a.tokens[token] = time.Now()
+	return token
 }
 
 // redeem 作废令牌并报告它在作废前是否有效.
-func (g *guard) redeem(token string) bool {
-	g.mu.Lock()
-	defer g.mu.Unlock()
-	at, ok := g.tokens[token]
-	delete(g.tokens, token)
+func (a *auth) redeem(token string) bool {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	at, ok := a.tokens[token]
+	delete(a.tokens, token)
 	return ok && time.Since(at) < tokenTTL
 }
 
-// login 签发会话 Cookie 并重定向到去掉令牌的地址, 令牌不留在地址栏与历史记录中.
-func (g *guard) login(w http.ResponseWriter, r *http.Request) {
+// session 签发会话并返回设置它的 Cookie.
+func (a *auth) session() *http.Cookie {
 	session := rand.Text()
-	g.mu.Lock()
-	maps.DeleteFunc(g.sessions, func(_ string, at time.Time) bool { return time.Since(at) >= sessionTTL })
-	g.sessions[session] = time.Now()
-	err := g.save()
-	g.mu.Unlock()
+	a.mu.Lock()
+	maps.DeleteFunc(a.sessions, func(_ string, at time.Time) bool { return time.Since(at) >= sessionTTL })
+	a.sessions[session] = time.Now()
+	err := a.save()
+	a.mu.Unlock()
 	if err != nil {
 		// 会话仍在内存中有效, 只是撑不过常驻进程重启.
 		slog.Warn("保存工作台会话失败", "err", err)
 	}
-	http.SetCookie(w, &http.Cookie{
-		Name:     g.cookie,
+	return &http.Cookie{
+		Name:     a.cookie,
 		Value:    session,
 		Path:     "/",
 		MaxAge:   int(sessionTTL / time.Second),
 		HttpOnly: true,
 		SameSite: http.SameSiteStrictMode,
-	})
+	}
+}
+
+// login 签发会话 Cookie 并重定向到去掉令牌的地址, 令牌不留在地址栏与历史记录中.
+func (a *auth) login(w http.ResponseWriter, r *http.Request) {
+	http.SetCookie(w, a.session())
 	q := r.URL.Query()
 	q.Del("token")
 	// path.Clean 去掉开头多余的斜杠, 避免 //host 形式被当作跨站地址.
@@ -221,14 +239,14 @@ func (g *guard) login(w http.ResponseWriter, r *http.Request) {
 	http.Redirect(w, r, target.RequestURI(), http.StatusFound)
 }
 
-func (g *guard) authorized(r *http.Request) bool {
-	c, err := r.Cookie(g.cookie)
+func (a *auth) authorized(r *http.Request) bool {
+	c, err := r.Cookie(a.cookie)
 	if err != nil {
 		return false
 	}
-	g.mu.Lock()
-	defer g.mu.Unlock()
-	at, ok := g.sessions[c.Value]
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	at, ok := a.sessions[c.Value]
 	return ok && time.Since(at) < sessionTTL
 }
 

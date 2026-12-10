@@ -6,12 +6,9 @@ pair init
 cp in/config.toml .pair/config.toml
 pair serve
 grab PORT 'http://127\.0\.0\.1:([0-9]+)/' stdout
-grab TOKEN '\?token=([A-Z0-9]+)' stdout
 grab PROJECT '#/p/([0-9a-f]{12})' stdout
 env UI=http://127.0.0.1:$PORT
 env RPC=$UI/pair.v1.PairService
-http GET $UI/?token=$TOKEN
-grab COOKIE 'Set-Cookie: ([^;]+);' stdout
 
 # 默认等待取 config.toml 的 ask_wait_timeout_secs (此处为 1 秒).
 stdin in/card.md
@@ -32,7 +29,7 @@ pair status
 stdout '等待开发者回应的请求：1'
 
 # 开发者回应后, 下一次 wait 立即取回; 再次 wait 仍返回同一结论.
-http -H 'Cookie: '$COOKIE -H 'Content-Type: application/json' POST $RPC/Respond '{"project":"'$PROJECT'","id":"r-1","skip":true}'
+http -H 'Content-Type: application/json' POST $RPC/Respond '{"project":"'$PROJECT'","id":"r-1","skip":true}'
 pair wait r-1 --timeout 30
 stdout '^开发者选择使用默认方案 paged（分页）$'
 stdout '^下一步：按默认方案 paged 继续执行$'

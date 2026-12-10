@@ -5,11 +5,12 @@ import { HighlightStyle, syntaxHighlighting } from "@codemirror/language"
 import { tags as t } from "@lezer/highlight"
 import { AnimatePresence, motion } from "motion/react"
 import { CopyIcon, RotateCcwIcon } from "lucide-react"
-import { useQueryClient } from "@tanstack/react-query"
+import { useQuery, useQueryClient } from "@tanstack/react-query"
 import { toast } from "sonner"
 
 import { Button } from "@/components/ui/button"
 import { Kbd } from "@/components/ui/kbd"
+import { Skeleton } from "@/components/ui/skeleton"
 import { type Doc, type Section } from "@/gen/pair/v1/pair_pb"
 import { keys, useEdit, useProject } from "@/lib/queries"
 import { client, errorText, isConflict } from "@/lib/rpc"
@@ -41,16 +42,55 @@ const editorTheme = Prec.highest(EditorView.theme({
   ".cm-scroller": { overflow: "auto", maxHeight: "60vh" },
 }))
 
-/** SectionEditor 就地编辑区块的 Markdown 源码, 以读取时的 base 保存; 冲突时保留编辑内容并提供重新载入. */
+/** SectionEditor 就地编辑区块的 Markdown 源码. */
 export function SectionEditor({ doc, section, onDone }: { doc: Doc; section: Section; onDone: () => void }) {
   const qc = useQueryClient()
   const project = useProject()
+  // 冲突后重新载入时只取该区块, 同时刷新文档缓存.
+  const load = async () => {
+    const latest = (await client.getDoc({ project, id: doc.id, kind: doc.kind })).doc!
+    qc.setQueryData(keys.doc(project, doc.kind, doc.id), latest)
+    const s = latest.sections.find((x) => x.id === section.id)
+    return s ? { text: source(s), base: latest.base } : "该区块已被删除，无法载入最新内容。"
+  }
+  return <SourceEditor target={`${doc.id}#${section.id}`} text={source(section)} base={doc.base} load={load} onDone={onDone} />
+}
+
+/** DocSourceEditor 编辑整篇文档的源码, 含 Frontmatter; 正文有变化的区块随保存确认. */
+export function DocSourceEditor({ doc, onDone }: { doc: Doc; onDone: () => void }) {
+  const project = useProject()
+  const load = async () => {
+    const r = await client.show({ project, target: doc.id })
+    return { text: r.content.trimEnd(), base: r.base }
+  }
+  const q = useQuery({ queryKey: [...keys.project(project), "source", doc.id], queryFn: load, gcTime: 0, staleTime: Infinity })
+  if (q.isPending) return <Skeleton className="h-64 rounded-xl" />
+  if (q.isError) return <p className="py-10 text-center text-[14px] text-muted-foreground">{errorText(q.error)}</p>
+  return <SourceEditor target={doc.id} text={q.data.text} base={q.data.base} load={load} onDone={onDone} />
+}
+
+/**
+ * SourceEditor 编辑 Markdown 源码并以读取时的 base 保存; 冲突时保留编辑内容并提供重新载入.
+ * load 取最新内容, 返回字符串时表示无法载入的原因.
+ */
+function SourceEditor({
+  target,
+  text: initial,
+  base: initialBase,
+  load,
+  onDone,
+}: {
+  target: string
+  text: string
+  base: string
+  load: () => Promise<{ text: string; base: string } | string>
+  onDone: () => void
+}) {
   const edit = useEdit()
   const dark = useDark()
-  const [base, setBase] = useState(doc.base)
-  const [text, setText] = useState(() => source(section))
+  const [base, setBase] = useState(initialBase)
+  const [text, setText] = useState(initial)
   const [error, setError] = useState<{ conflict: boolean; message: string } | null>(null)
-  const target = `${doc.id}#${section.id}`
   // 末尾补回换行.
   const content = `${text.trimEnd()}\n`
 
@@ -68,7 +108,7 @@ export function SectionEditor({ doc, section, onDone }: { doc: Doc; section: Sec
         onError: (err) =>
           setError(
             isConflict(err)
-              ? { conflict: true, message: "该区块在编辑期间已被修改。请先复制当前内容，载入最新版本后再合并改动。" }
+              ? { conflict: true, message: "内容在编辑期间已被修改。请先复制当前内容，载入最新版本后再合并改动。" }
               : { conflict: false, message: errorText(err).split("\n")[0] },
           ),
       },
@@ -77,15 +117,13 @@ export function SectionEditor({ doc, section, onDone }: { doc: Doc; section: Sec
 
   // 重新载入最新内容覆盖编辑器, 只在开发者明确点击后执行.
   const reload = async () => {
-    const latest = (await client.getDoc({ project, id: doc.id, kind: doc.kind })).doc!
-    qc.setQueryData(keys.doc(project, doc.kind, doc.id), latest)
-    const s = latest.sections.find((x) => x.id === section.id)
-    if (!s) {
-      setError({ conflict: true, message: "该区块已被删除，无法载入最新内容。" })
+    const latest = await load()
+    if (typeof latest === "string") {
+      setError({ conflict: true, message: latest })
       return
     }
     setBase(latest.base)
-    setText(source(s))
+    setText(latest.text)
     setError(null)
   }
 

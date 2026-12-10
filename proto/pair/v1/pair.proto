@@ -16,6 +16,12 @@ service DaemonService {
   rpc RemoveProject(RemoveProjectRequest) returns (RemoveProjectResponse);
   // ListDirs 按路径前缀列出目录, 供工作台添加项目时补全路径.
   rpc ListDirs(ListDirsRequest) returns (ListDirsResponse);
+
+  // 工作台的访问设置, 保存在 $PAIR_HOME/config.toml, 修改后立即生效, 不重启常驻进程.
+  rpc GetSettings(GetSettingsRequest) returns (GetSettingsResponse);
+  rpc UpdateSettings(UpdateSettingsRequest) returns (UpdateSettingsResponse);
+  // IssueLogin 签发一次性登录令牌, 供其他设备打开工作台; 仅在开启认证时可用.
+  rpc IssueLogin(IssueLoginRequest) returns (IssueLoginResponse);
 }
 
 // PairService 是单个项目内的接口, 每个请求以 project 字段携带 OpenProject 或 ListProjects 返回的项目 ID.
@@ -391,9 +397,45 @@ message ShutdownRequest {}
 
 message ShutdownResponse {}
 
+message GetSettingsRequest {}
+
+message UpdateSettingsRequest {
+  // 工作台的监听地址, 为空时取 127.0.0.1.
+  string host = 1;
+  bool auth = 2;
+}
+
+message Settings {
+  string host = 1;
+  // 配置中的 auth.
+  bool auth = 2;
+  // 实际是否认证: auth 为真或监听非回环地址.
+  bool authenticated = 3;
+  // 其他设备可用的工作台地址, 只监听回环地址时为空.
+  repeated string urls = 4;
+}
+
+message GetSettingsResponse {
+  Settings settings = 1;
+}
+
+message UpdateSettingsResponse {
+  Settings settings = 1;
+  // 发起修改的浏览器经原地址无法再访问时, 给出新地址, 需要认证时附带一次性令牌.
+  string redirect = 2;
+}
+
+message IssueLoginRequest {}
+
+message IssueLoginResponse {
+  string token = 1;
+}
+
 message OpenProjectRequest {
   // 工作树内的任意目录, 必须是绝对路径, 可用 ~ 表示主目录.
   string dir = 1;
+  // 先在工作树中执行与 pair init 相同的初始化, 已初始化时不改动已有配置.
+  bool init = 2;
 }
 
 message OpenProjectResponse {
@@ -564,6 +606,8 @@ message DeleteRequest {
   repeated DeleteTarget targets = 1;
   // 删除的会话, 记入改动.
   SessionRef session = 2;
+  // 由工作台删除: 不记入改动.
+  bool workbench = 3;
 }
 
 // DeleteTarget 是一篇待删除的文档与调用方读到的基准哈希.
@@ -592,6 +636,8 @@ message EditRequest {
   string target = 1;
   string content = 2;
   string base = 3;
+  // module | flow: 目标文档不存在时按此新建; 为空时目标必须已存在.
+  string kind = 4;
 }
 
 message EditResponse {

@@ -1,17 +1,14 @@
 # review 记录过目起点并阻塞; 过目期间开发者就地编辑 (Edit, 改动区块写入新的 confirmed_hash) 或确认区块,
-# 「通过 / 继续」带回每个区块的判定、意见、相对过目起点的差异与最新 base. 工作台以持 Cookie 的 Connect 请求模拟.
+# 「通过 / 继续」带回每个区块的判定、意见、相对过目起点的差异与最新 base. 工作台以 Connect 请求模拟.
 
 exec git init -q -b main
 pair init
 pair update discover --file in/discover.md
 pair serve
 grab PORT 'http://127\.0\.0\.1:([0-9]+)/' stdout
-grab TOKEN '\?token=([A-Z0-9]+)' stdout
 grab PROJECT '#/p/([0-9a-f]{12})' stdout
 env UI=http://127.0.0.1:$PORT
 env RPC=$UI/pair.v1.PairService
-http GET $UI/?token=$TOKEN
-grab COOKIE 'Set-Cookie: ([^;]+);' stdout
 
 # 目标不存在时拒绝.
 ! pair review 'discover#nope'
@@ -19,7 +16,7 @@ stderr '「discover」中未找到区块「nope」'
 
 pair review discover --message '核对发现页' --timeout 30 &review&
 poll '等待开发者回应的请求：1' pair status
-http -H 'Cookie: '$COOKIE -H 'Content-Type: application/json' POST $RPC/ListRequests '{"project":"'$PROJECT'"}'
+http -H 'Content-Type: application/json' POST $RPC/ListRequests '{"project":"'$PROJECT'"}'
 stdout '"title":\s*"审阅 discover"'
 stdout '"message":\s*"核对发现页"'
 stdout '"target":\s*"discover#tabs"'
@@ -29,18 +26,18 @@ pair show discover
 grab BASE 'base: ([0-9a-f]{12})' stdout
 stdin in/stage.md
 pair update 'discover#stage' --base $BASE
-http -H 'Cookie: '$COOKIE -H 'Content-Type: application/json' POST $RPC/Edit '{"project":"'$PROJECT'","target":"discover#tabs","base":"'$BASE'","content":"分类正文, 开发者改为按距离排序.\n"}'
+http -H 'Content-Type: application/json' POST $RPC/Edit '{"project":"'$PROJECT'","target":"discover#tabs","base":"'$BASE'","content":"分类正文, 开发者改为按距离排序.\n"}'
 stdout '"docId":\s*"discover"'
 pair show 'discover#tabs'
 stdout '^- #tabs「分类栏」：已确认$'
 stdout '开发者改为按距离排序'
 # 同一区块两侧都改: 编辑被拒绝, 不覆盖他人写入.
-! http -H 'Cookie: '$COOKIE -H 'Content-Type: application/json' POST $RPC/Edit '{"project":"'$PROJECT'","target":"discover#stage","base":"'$BASE'","content":"开发者改的舞台.\n"}'
+! http -H 'Content-Type: application/json' POST $RPC/Edit '{"project":"'$PROJECT'","target":"discover#stage","base":"'$BASE'","content":"开发者改的舞台.\n"}'
 stdout '冲突'
 pair confirm 'discover#list'
 
 # 提交审阅回应: 附总体意见与 stage 的意见.
-http -H 'Cookie: '$COOKIE -H 'Content-Type: application/json' POST $RPC/Respond '{"project":"'$PROJECT'","id":"r-1","comment":"整体可以","sectionNotes":[{"target":"discover#stage","note":"舞台要写高度"}]}'
+http -H 'Content-Type: application/json' POST $RPC/Respond '{"project":"'$PROJECT'","id":"r-1","comment":"整体可以","sectionNotes":[{"target":"discover#stage","note":"舞台要写高度"}]}'
 wait review
 stdout '^请求 r-1「审阅 discover」：开发者已完成审阅$'
 stdout '^总体意见：整体可以$'

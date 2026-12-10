@@ -22,7 +22,7 @@ import (
 // Dir 是仓库内文档目录名.
 const Dir = ".pair"
 
-// ErrNotInitialized 表示工作树中还没有 .pair/ 目录.
+// ErrNotInitialized 表示工作树中还没有 .pair/ 目录. 工作台按「尚未初始化」识别它并提供就地初始化, 改措辞时一并修改.
 var ErrNotInitialized = errors.New("当前工作树尚未初始化 Pairwise，请先执行 `pair init`")
 
 // Config 是 .pair/config.toml. comment 标签是 pair init 写入默认配置时的字段注释.
