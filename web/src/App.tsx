@@ -86,7 +86,7 @@ function Shell({ connected }: { connected: boolean }) {
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0 }}
               transition={{ duration: 0.22, ease: [0.25, 0.1, 0.25, 1] }}
-              className={`mx-auto flex min-h-full w-full max-w-[44rem] flex-col px-4 pt-5 ${route.view === "request" ? "pb-0" : "pb-24"}`}
+              className={`column flex min-h-full flex-col pt-5 ${route.view === "request" ? "pb-0" : "pb-24"}`}
             >
               <View route={route} filter={filter} setFilter={setFilter} />
             </motion.div>

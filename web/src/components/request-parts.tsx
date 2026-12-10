@@ -51,7 +51,7 @@ export function Footer({ children }: { children: ReactNode }) {
       animate={{ opacity: 1, y: 0 }}
       exit={{ opacity: 0, y: 12 }}
       transition={{ duration: 0.22, ease: [0.25, 0.1, 0.25, 1] }}
-      className="material hairline-t sticky bottom-0 z-10 -mx-4 mt-auto px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]"
+      className="material hairline-t bleed sticky bottom-0 z-10 mt-auto pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]"
     >
       {children}
     </motion.div>

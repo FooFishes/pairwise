@@ -63,7 +63,7 @@ export function DocView({ route, filter, setFilter }: { route: DocRoute; filter:
   return (
     <DocContext value={doc}>
       <DocHeader doc={doc} />
-      <div className="material sticky top-0 z-10 -mx-4 mt-3 flex items-center gap-2 px-4 py-2.5">
+      <div className="material bleed sticky top-0 z-10 mt-3 flex items-center gap-2 py-2.5">
         <Segmented value={mode} onChange={setFilter} items={items} />
         <AnimatePresence initial={false}>
           {pendingCount > 0 && (

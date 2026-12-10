@@ -36,12 +36,13 @@ const needsReview = (d: DocSummary) => d.pendingCount + d.pointCount > 0
  * 侧栏常驻时开关与等待列表入口都在侧栏里, 顶栏不重复.
  */
 export function AppBar({ connected }: { connected: boolean }) {
-  const { docked, wide } = useSidebar()
+  const { docked } = useSidebar()
   return (
     <header className="material hairline-b relative z-20 shrink-0">
       {/* 开关贴窗口左缘, 与侧栏顶部的开关同一位置, 侧栏显示与隐藏时不跳动. */}
       {!docked && <SidebarToggle className="absolute top-2.5 left-2.5" />}
-      <div className={cn("mx-auto flex h-[52px] w-full max-w-[44rem] items-center gap-1 px-4", !wide && "pl-[52px]")}>
+      {/* 开关不在侧栏里时, 列左缘离窗口太近就让出开关的位置. */}
+      <div className="column flex h-[52px] items-center gap-1" style={docked ? undefined : { paddingLeft: "max(var(--gutter), calc(52px - max(0px, (100vw - var(--column)) / 2)))" }}>
         <Switcher />
         <NotesButton />
         {!docked && <WaitingButton />}
@@ -126,7 +127,7 @@ function Disconnected() {
       exit={{ height: 0, opacity: 0 }}
       className="overflow-hidden"
     >
-      <div className="mx-auto flex w-full max-w-[44rem] items-center gap-2 px-4 pb-2.5">
+      <div className="column flex items-center gap-2 pb-2.5">
         <span className="size-2 shrink-0 animate-pulse rounded-full bg-destructive" />
         <span className="text-[13px] text-muted-foreground">连接已断开，正在重连…</span>
         <button

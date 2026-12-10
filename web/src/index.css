@@ -107,6 +107,22 @@
     @apply backdrop-blur-[20px] backdrop-saturate-[1.8];
 }
 
+@utility column {
+    /* 内容列: 顶栏与视图共用同一条列边缘; 宽窗口下列更宽、边距更大. */
+    --column: 68rem;
+    --gutter: 1rem;
+    @apply mx-auto w-full max-w-(--column) px-(--gutter);
+    @media (width >= 960px) {
+        --gutter: 1.5rem;
+    }
+}
+
+@utility bleed {
+    /* 吸附栏的材质底色延伸到内容列的边距. */
+    margin-inline: calc(var(--gutter) * -1);
+    padding-inline: var(--gutter);
+}
+
 @utility hairline-b {
     box-shadow: inset 0 -0.5px 0 var(--border);
 }
