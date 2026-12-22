@@ -41,4 +41,4 @@ homebrew_casks:
         url: git@github.com:FooFishes/homebrew-tap.git
         private_key: "{{ .Env.HOMEBREW_TAP_DEPLOY_KEY }}"
     homepage: https://github.com/FooFishes/pairwise
-    description: 面向 Vibe Coding 的仓库原生实时结对工具
+    description: 开发者与 Coding Agent 的可视化产品文档协作工具

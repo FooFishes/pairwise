@@ -90,7 +90,7 @@ func newRoot(newService daemon.NewService) *cobra.Command {
 	a := &app{newService: newService}
 	root := &cobra.Command{
 		Use:           "pair",
-		Short:         "Pairwise：让文档随代码实时演进的仓库原生结对协作工具",
+		Short:         "Pairwise：开发者与 Coding Agent 的可视化产品文档协作工具",
 		Version:       daemon.Version,
 		SilenceErrors: true,
 		SilenceUsage:  true,
