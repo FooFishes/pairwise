@@ -7,7 +7,6 @@ import {
   FileTextIcon,
   FolderIcon,
   InboxIcon,
-  LayoutGridIcon,
   SettingsIcon,
   PanelLeftIcon,
   PlusIcon,
@@ -26,7 +25,7 @@ import { routeHash, useNav, type Route } from "@/lib/nav"
 import { usePending, useProjects, useRemoveProject, useStatuses, type Scoped } from "@/lib/queries"
 import { kindLabels, kindName } from "@/lib/rpc"
 import { isOpen, useSidebar, widths } from "@/lib/sidebar"
-import { copy, dialogOverlay } from "@/lib/ui"
+import { copy, dialogOverlay, plainTitle, reviewCount } from "@/lib/ui"
 
 const ease = [0.25, 0.1, 0.25, 1] as const
 
@@ -164,7 +163,7 @@ function Resizer({ onDragging }: { onDragging: (dragging: boolean) => void }) {
 }
 
 /**
- * SidebarBody 是侧栏的内容: 全部项目, 待回应及其中的每条请求, 每个项目及其下按流程与模块分组的文档.
+ * SidebarBody 是侧栏的内容: 待办及其中等待回应的每条请求, 每个项目及其下按流程与模块分组的文档.
  * 项目内的总览、改动与意见由内容区的分段控件切换, 侧栏不重复.
  * 整个列表只占一个 Tab 停靠点, 落在当前选中的行上, 行之间用方向键移动, 与 macOS 源列表一致.
  */
@@ -182,7 +181,7 @@ function SidebarBody() {
   for (const p of projects) names.set(p.name, (names.get(p.name) ?? 0) + 1)
   const detail = (p: Project) => (names.get(p.name)! > 1 ? parentName(p.root) : undefined)
   const waitingOpen = pending.length > 0 && isOpen(open, ":waiting")
-  // 当前请求列在待回应之下时, 由请求行标出所在位置.
+  // 当前请求列在待办之下时, 由请求行标出所在位置.
   const requestListed =
     route.view === "request" && waitingOpen && pending.some((s) => s.project.id === route.project && s.request.id === route.id)
 
@@ -200,14 +199,13 @@ function SidebarBody() {
         <SidebarToggle />
       </div>
       <div className="flex min-h-0 flex-1 flex-col gap-px overflow-y-auto overscroll-contain px-2.5 pb-4">
-        <Item icon={LayoutGridIcon} label="全部项目" to={{ view: "home" }} active={route.view === "home"} />
         <Node
           head={
             <Item
               icon={InboxIcon}
-              label="待回应"
-              to={{ view: "waiting" }}
-              active={route.view === "waiting"}
+              label="待办"
+              to={{ view: "home" }}
+              active={route.view === "home"}
               expanded={pending.length > 0 ? waitingOpen : undefined}
               trailing={
                 <>
@@ -234,10 +232,8 @@ function SidebarBody() {
           action={
             <Tooltip>
               <TooltipTrigger asChild>
-                {/* 与箭头和更多按钮一样只供指针使用, 列表只占一个 Tab 停靠点; 键盘可从全部项目添加. */}
                 <button
                   type="button"
-                  tabIndex={-1}
                   aria-label="添加项目…"
                   onClick={() => setAdding(true)}
                   className="inline-flex size-6 items-center justify-center rounded-md text-muted-foreground outline-none hover:bg-fill hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring/40"
@@ -503,7 +499,7 @@ function ProjectNode({
             // 悬停时让出位置给更多按钮.
             <span className="flex items-center gap-2 group-hover/node:invisible group-has-[[data-state=open]]/node:invisible">
               {/* 收起时项目行代为提示其中有待核对的文档. */}
-              {!open && docs.some(needsReview) && <Dot />}
+              {!open && docs.some((d) => reviewCount(d) > 0) && <Dot />}
               <Badge count={waiting} />
               {expandable && <span className="w-4 shrink-0" />}
             </span>
@@ -520,8 +516,6 @@ const groups = [
   [DocKind.FLOW, "流程", WorkflowIcon],
   [DocKind.MODULE, "模块", FileTextIcon],
 ] as const
-
-const needsReview = (d: DocSummary) => d.pendingCount + d.pointCount > 0
 
 /** Docs 是展开的项目下按流程与模块分组的文档, 取自状态概况, 不为每个项目另取文档列表; 文档图标与项目名称对齐. */
 function Docs({ project, docs }: { project: string; docs: DocSummary[] }) {
@@ -547,7 +541,7 @@ function Docs({ project, docs }: { project: string; docs: DocSummary[] }) {
                       size="sm"
                       to={to}
                       active={here && route.view === "doc" && route.id === d.id && route.kind === to.kind}
-                      trailing={needsReview(d) && <Dot />}
+                      trailing={reviewCount(d) > 0 && <Dot />}
                     />
                   </div>
                 </RowMenu>
@@ -566,7 +560,7 @@ const kindIcons: Record<InteractionKind, LucideIcon> = {
   [InteractionKind.REVIEW]: EyeIcon,
 }
 
-/** RequestItem 是待回应之下的一条请求; 有多个项目时注明所属项目. */
+/** RequestItem 是待办之下的一条请求; 有多个项目时注明所属项目. */
 function RequestItem({ item: { project, request: r }, showProject }: { item: Scoped; showProject: boolean }) {
   const { route, go } = useNav()
   const to: Route = { view: "request", project: project.id, id: r.id }
@@ -575,7 +569,7 @@ function RequestItem({ item: { project, request: r }, showProject }: { item: Sco
       <div className="group/node">
         <Item
           icon={kindIcons[r.kind]}
-          label={r.title || kindLabels[r.kind]}
+          label={plainTitle(r.title) || kindLabels[r.kind]}
           detail={showProject ? project.name : undefined}
           title={`${kindLabels[r.kind]} · ${project.name}`}
           size="sm"
@@ -676,7 +670,6 @@ function Item({
   )
 }
 
-/** Action 是行菜单中的一项; armed 是破坏性操作的确认文案, 先选一次变为确认态, 再选才执行. */
 /** linkActions 是链接行共有的菜单项. */
 function linkActions(to: Route, go: (r: Route) => void): Action[] {
   return [

@@ -20,24 +20,22 @@ import { cn } from "cn"
 import { PathText } from "@/components/kit"
 import { SidebarToggle } from "@/components/sidebar"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
-import { DocKind, NoteState, type DocSummary } from "@/gen/pair/v1/pair_pb"
+import { DocKind, NoteState } from "@/gen/pair/v1/pair_pb"
 import { useNav } from "@/lib/nav"
 import { usePendingNav } from "@/lib/pending"
 import { useLookup, useNotes, usePending, useProject, useProjects, useStatus } from "@/lib/queries"
 import { kindName } from "@/lib/rpc"
 import { useSidebar } from "@/lib/sidebar"
-import { dialogContent, dialogHeading, dialogItem, dialogOverlay } from "@/lib/ui"
+import { dialogContent, dialogHeading, dialogItem, dialogOverlay, reviewCount } from "@/lib/ui"
 
 const groups = [
   [DocKind.MODULE, "模块", FileTextIcon],
   [DocKind.FLOW, "流程", WorkflowIcon],
 ] as const
 
-const needsReview = (d: DocSummary) => d.pendingCount + d.pointCount > 0
-
 /**
- * AppBar 是半透明材质的顶栏: 左侧侧栏开关与切换器, 右侧意见队列 (有未送出的意见时) 与等待列表入口.
- * 侧栏常驻时开关与等待列表入口都在侧栏里, 顶栏不重复.
+ * AppBar 是半透明材质的顶栏: 左侧侧栏开关与切换器, 右侧意见队列 (有未送出的意见时) 与待办入口.
+ * 侧栏常驻时开关与待办入口都在侧栏里, 顶栏不重复.
  */
 export function AppBar({ connected }: { connected: boolean }) {
   const { docked } = useSidebar()
@@ -50,32 +48,32 @@ export function AppBar({ connected }: { connected: boolean }) {
         <Switcher />
         <NotesButton />
         <PendingStepper />
-        {!docked && <WaitingButton />}
+        {!docked && <TodoButton />}
       </div>
       <AnimatePresence initial={false}>{!connected && <Disconnected />}</AnimatePresence>
     </header>
   )
 }
 
-/** WaitingButton 是等待列表入口, 带全部项目中等待回应的请求数. */
-function WaitingButton() {
+/** TodoButton 是待办入口, 带全部项目中等待回应的请求数. */
+function TodoButton() {
   const { route, go } = useNav()
   const pending = usePending()
-  const waiting = route.view === "waiting"
+  const here = route.view === "home"
   return (
     <button
       type="button"
-      aria-pressed={waiting}
-      onClick={() => go({ view: "waiting" })}
+      aria-pressed={here}
+      onClick={() => go({ view: "home" })}
       className={cn(
         "inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full pr-3 pl-[10.5px] text-[14px] font-medium transition-colors duration-200 outline-none focus-visible:ring-[3px] focus-visible:ring-ring/40",
         pending.length > 0
           ? "bg-primary/12 pr-1.5 text-primary hover:bg-primary/18"
-          : cn("bg-fill hover:bg-muted", waiting ? "text-foreground" : "text-muted-foreground hover:text-foreground"),
+          : cn("bg-fill hover:bg-muted", here ? "text-foreground" : "text-muted-foreground hover:text-foreground"),
       )}
     >
       <InboxIcon className="size-[17px]" />
-      待回应
+      待办
       <AnimatePresence initial={false} mode="popLayout">
         {pending.length > 0 && (
           <motion.span
@@ -328,7 +326,7 @@ function Switcher() {
                         <span className="min-w-0 flex-1 truncate text-[13px] text-muted-foreground group-data-[selected=true]/item:text-primary-foreground/70">
                           {d.id}
                         </span>
-                        {needsReview(d) && (
+                        {reviewCount(d) > 0 && (
                           <span
                             aria-label="包含待核对内容"
                             className="size-2 shrink-0 rounded-full bg-pending group-data-[selected=true]/item:bg-primary-foreground"

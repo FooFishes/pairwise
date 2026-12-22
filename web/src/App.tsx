@@ -8,12 +8,11 @@ import { ChangesView } from "@/components/changes-view"
 import { CheckView } from "@/components/check-view"
 import { NotesView } from "@/components/notes-view"
 import { OverviewView } from "@/components/overview-view"
-import { ProjectsView } from "@/components/projects-view"
 import { RequestView } from "@/components/request-view"
 import { Sidebar } from "@/components/sidebar"
 import { Button } from "@/components/ui/button"
 import { SettingsView } from "@/components/settings-view"
-import { WaitingView } from "@/components/waiting-view"
+import { TodoView } from "@/components/todo-view"
 import { NavContext, routeKey, useHashRoute, useNav, type Nav, type Route } from "@/lib/nav"
 import { useKeydown } from "@/lib/keys"
 import { ProjectContext, scopedKey, useAllRequests, useEvents, usePending, useProjects, useUndo } from "@/lib/queries"
@@ -113,8 +112,7 @@ function Shell({ connected }: { connected: boolean }) {
  * 内容与所属项目都不随新路由变化, 否则退场动画期间挂载的新内容会让退场无法结束.
  */
 function View({ route, filter, setFilter }: { route: Route; filter: Filter; setFilter: (f: Filter) => void }) {
-  if (route.view === "home") return <ProjectsView />
-  if (route.view === "waiting") return <WaitingView />
+  if (route.view === "home") return <TodoView />
   if (route.view === "settings") return <SettingsView />
   return (
     <ProjectContext value={route.project}>
@@ -141,7 +139,7 @@ function ProjectView({
       <div className="flex flex-col items-center gap-3 py-24 text-center">
         <p className="text-[15px] text-muted-foreground">{project ? project.error.split("\n")[0] : "未找到该项目"}</p>
         <Button variant="tinted" onClick={() => go({ view: "home" })}>
-          全部项目
+          待办
         </Button>
       </div>
     )

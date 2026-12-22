@@ -16,7 +16,8 @@ import { ChoiceContext } from "@/lib/choice"
 import { useDraft } from "@/lib/draft"
 import { useSubmitKey } from "@/lib/keys"
 import { DocContext, useNav } from "@/lib/nav"
-import { useDoc, useRequests, useRespond } from "@/lib/queries"
+import { useAnswer } from "@/lib/pending"
+import { useDoc, useRequests } from "@/lib/queries"
 import { kindLabels, splitTarget } from "@/lib/rpc"
 import { useNow } from "@/lib/time"
 import { isPending, plainTitle, requestMeta } from "@/lib/ui"
@@ -55,7 +56,7 @@ export function RequestView({ id }: { id: string }) {
                 </motion.span>
               )}
             </AnimatePresence>
-            {pending && <CancelButton id={r.id} className="ml-auto" />}
+            {pending && <Cancel request={r} />}
           </div>
         }
         title={<Title text={r.title} />}
@@ -66,9 +67,14 @@ export function RequestView({ id }: { id: string }) {
   )
 }
 
+function Cancel({ request }: { request: Interaction }) {
+  const { answer, busy } = useAnswer(request)
+  return <CancelButton className="ml-auto" disabled={busy} onConfirm={() => answer({ cancel: true })} />
+}
+
 function AskView({ request: r }: { request: Interaction }) {
   const card = r.ask!
-  const respond = useRespond()
+  const { answer, busy } = useAnswer(r)
   const pending = r.state === InteractionState.PENDING
   const [draft, setDraft, clearDraft] = useDraft(`request/${r.id}`, { picks: [] as string[], replying: false, text: "" })
   const { picks, replying, text } = draft
@@ -79,8 +85,7 @@ function AskView({ request: r }: { request: Interaction }) {
   const ready = replying ? text.trim() !== "" : picks.length > 0
 
   const submit = () => {
-    if (!ready || respond.isPending) return
-    respond.mutate(replying ? { id: r.id, reply: text.trim() } : { id: r.id, picks, note: text.trim() }, { onSuccess: clearDraft })
+    if (ready) answer(replying ? { reply: text.trim() } : { picks, note: text.trim() }, clearDraft)
   }
   useSubmitKey(submit)
 
@@ -126,7 +131,7 @@ function AskView({ request: r }: { request: Interaction }) {
               onChange={(e) => setDraft({ ...draft, text: e.target.value })}
             />
             <div className="mt-2.5 flex items-center gap-1">
-              <Button variant="plain" className="-ml-2.5 px-2.5" disabled={respond.isPending} onClick={() => respond.mutate({ id: r.id, skip: true }, { onSuccess: clearDraft })}>
+              <Button variant="plain" className="-ml-2.5 px-2.5" disabled={busy} onClick={() => answer({ skip: true }, clearDraft)}>
                 {card.defaultOption ? "使用默认方案" : "暂不决定"}
               </Button>
               <Button
@@ -140,7 +145,7 @@ function AskView({ request: r }: { request: Interaction }) {
               <Submit
                 label={replying ? "发送回复" : picks.length > 1 ? "选择" : picked ? `选择${picked}` : "确认选择"}
                 count={picks.length > 1 ? picks.length : 0}
-                disabled={!ready || respond.isPending}
+                disabled={!ready || busy}
                 onClick={submit}
               />
             </div>

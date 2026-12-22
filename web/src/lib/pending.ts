@@ -1,9 +1,41 @@
 import { useContext, useState } from "react"
+import { toast } from "sonner"
 
+import type { Interaction } from "@/gen/pair/v1/pair_pb"
 import { NavContext, type Route } from "@/lib/nav"
-import { usePending, type Scoped } from "@/lib/queries"
+import { usePending, useProject, useRespond, type Respond, type Scoped } from "@/lib/queries"
 
 const toRoute = (s: Scoped | undefined): Route | undefined => s && { view: "request", project: s.project.id, id: s.request.id }
+
+/** useAnswer 回应请求 r, 成功后打开下一个待回应请求, 后面没有时从头开始; 全部回应完时留在 r, 展示它的结论. */
+export function useAnswer(r: Interaction) {
+  const { go } = useContext(NavContext)!
+  const project = useProject()
+  const pending = usePending()
+  const respond = useRespond()
+  const answer = (v: Omit<Respond, "id" | "$typeName">, done?: () => void) => {
+    if (respond.isPending) return
+    const mine = (s: Scoped) => s.project.id === project && s.request.id === r.id
+    const at = pending.findIndex(mine)
+    const rest = pending.filter((s) => !mine(s))
+    respond.mutate(
+      { ...v, id: r.id },
+      {
+        onSuccess: () => {
+          done?.()
+          const next = toRoute(rest[at] ?? rest[0])
+          if (!next) return
+          go(next)
+          toast(v.cancel ? "已取消" : "已回应", {
+            description: r.title,
+            action: { label: "查看", onClick: () => go({ view: "request", project, id: r.id }) },
+          })
+        },
+      },
+    )
+  }
+  return { answer, busy: respond.isPending }
+}
 
 /**
  * usePendingNav 在全部项目的待回应请求间前后切换, 顺序与侧栏的待回应列表一致.

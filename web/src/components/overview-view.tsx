@@ -3,13 +3,16 @@ import { FileTextIcon, WorkflowIcon } from "lucide-react"
 import { cn } from "cn"
 
 import { Capsule, Group } from "@/components/kit"
+import { NewDoc } from "@/components/new-doc"
 import { ProjectTabs } from "@/components/project-tabs"
+import { Button } from "@/components/ui/button"
 import { Skeleton } from "@/components/ui/skeleton"
 import { DocKind, type DocSummary, type SessionActivity } from "@/gen/pair/v1/pair_pb"
 import { useNav } from "@/lib/nav"
 import { useDocs, useProject, useSessions } from "@/lib/queries"
 import { kindName } from "@/lib/rpc"
 import { duration, useNow } from "@/lib/time"
+import { copy, reviewCount } from "@/lib/ui"
 
 const none: SessionActivity[] = []
 
@@ -32,10 +35,33 @@ export function OverviewView() {
       {docs.isPending ? (
         <Skeleton className="mt-6 h-44 rounded-2xl" />
       ) : docs.data?.length === 0 ? (
-        <p className="py-20 text-center text-[15px] text-muted-foreground">暂无文档</p>
+        <Empty />
       ) : (
         <DocMap docs={docs.data ?? []} busy={busy} />
       )}
+    </div>
+  )
+}
+
+// 给 Agent 的提示, 指向插件指引中的同名一节.
+const firstPrompt = "用 pair 为这个项目编写产品文档：按指引中「在已有代码的仓库中引入 Pairwise」一节逐步进行，每写完一批就发起审阅。"
+
+/** Empty 是还没有文档的项目: 自己新建一篇, 或把编写文档的提示交给 Agent. */
+function Empty() {
+  const [creating, setCreating] = useState(false)
+  return (
+    <div className="flex flex-col items-center gap-3 py-20 text-muted-foreground">
+      <FileTextIcon className="size-10 text-tertiary" strokeWidth={1.4} />
+      <p className="text-[15px]">暂无文档</p>
+      <div className="mt-1 flex flex-wrap justify-center gap-2">
+        <Button variant="tinted" onClick={() => copy(firstPrompt, "已复制，粘贴给 Agent 即可")}>
+          复制给 Agent 的提示
+        </Button>
+        <Button variant="gray" onClick={() => setCreating(true)}>
+          新建文档…
+        </Button>
+      </div>
+      <NewDoc open={creating} onOpenChange={setCreating} />
     </div>
   )
 }
@@ -155,7 +181,7 @@ function DocRow({
   }
   const name = (id: string) => docs.find((x) => x.id === id)?.title || id
   const Icon = d.kind === DocKind.FLOW ? WorkflowIcon : FileTextIcon
-  const review = d.pendingCount + d.pointCount
+  const review = reviewCount(d)
   return (
     <div
       role="link"

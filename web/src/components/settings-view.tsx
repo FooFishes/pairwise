@@ -3,11 +3,13 @@ import { toast } from "sonner"
 import { cn } from "cn"
 
 import { Group, LargeTitle, Segmented } from "@/components/kit"
+import { Meta } from "@/components/request-parts"
 import { Button } from "@/components/ui/button"
 import { Skeleton } from "@/components/ui/skeleton"
 import type { Settings } from "@/gen/pair/v1/pair_pb"
-import { useSettings, useUpdateSettings } from "@/lib/queries"
+import { useDaemon, useSettings, useUpdateSettings } from "@/lib/queries"
 import { daemon, errorText } from "@/lib/rpc"
+import { duration, useNow } from "@/lib/time"
 import { copyLater } from "@/lib/ui"
 
 type Scope = "local" | "all" | "custom"
@@ -18,7 +20,7 @@ const loopback = (host: string) => host === "localhost" || host === "::1" || /^1
 
 const scopeOf = (host: string): Scope => (host === hosts.local ? "local" : host === hosts.all ? "all" : "custom")
 
-/** SettingsView 是常驻进程的设置: 工作台的监听地址与认证, 应用后立即生效; 开启认证时为其他浏览器生成登录链接. */
+/** SettingsView 是常驻进程的设置: 工作台的监听地址与认证, 应用后立即生效; 开启认证时为其他浏览器生成登录链接; 底部是运行信息. */
 export function SettingsView() {
   const q = useSettings()
   return (
@@ -31,7 +33,28 @@ export function SettingsView() {
         <Skeleton className="h-32 rounded-2xl" />
       )}
       {q.data?.authenticated && <LoginLinks urls={q.data.urls.length > 0 ? q.data.urls : [location.origin]} />}
+      <Daemon />
     </div>
+  )
+}
+
+/** Daemon 是常驻进程的运行信息. */
+function Daemon() {
+  const { data } = useDaemon()
+  const now = useNow()
+  if (!data) return null
+  return (
+    <Group header="常驻进程">
+      <Meta
+        className="px-4 py-3"
+        items={[
+          ["版本", data.version],
+          ["PID", String(data.pid)],
+          ["端口", String(data.port)],
+          ["已运行", duration(now - Number(data.startedAt))],
+        ]}
+      />
+    </Group>
   )
 }
 

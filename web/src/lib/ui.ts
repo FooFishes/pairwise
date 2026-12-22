@@ -1,7 +1,7 @@
 import { toast } from "sonner"
 import type { KeyboardEvent } from "react"
 
-import { InteractionState, SectionStatus, type Interaction, type Point, type Section } from "@/gen/pair/v1/pair_pb"
+import { InteractionState, SectionStatus, type DocSummary, type Interaction, type Point, type Section } from "@/gen/pair/v1/pair_pb"
 import { anchorId, errorText } from "@/lib/rpc"
 import { clock, duration } from "@/lib/time"
 
@@ -21,6 +21,9 @@ export const pendingPoints = (ps: Point[]): number => ps.reduce((n, p) => n + (p
 
 /** isPending 判断区块是否仍需开发者核对: 待核对或带有待核对条目. */
 export const isPending = (s: Section) => s.status !== SectionStatus.CONFIRMED || s.points.some(hasPending)
+
+/** reviewCount 是一篇文档中待核对的区块与条目数. */
+export const reviewCount = (d: DocSummary) => d.pendingCount + d.pointCount
 
 /** plainTitle 去掉标题中的反引号, 用于按钮、占位文字等不能显示代码样式的位置. */
 export const plainTitle = (title: string) => title.replaceAll("`", "")

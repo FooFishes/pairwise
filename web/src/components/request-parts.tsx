@@ -6,7 +6,6 @@ import { ArmedButton, Capsule } from "@/components/kit"
 import { Button } from "@/components/ui/button"
 import { Kbd } from "@/components/ui/kbd"
 import { InteractionState, type Interaction } from "@/gen/pair/v1/pair_pb"
-import { useRespond } from "@/lib/queries"
 import { stateLabel } from "@/lib/rpc"
 
 /** StateChip 标出已结束请求的结论. */
@@ -32,17 +31,8 @@ export function Meta({ items, className }: { items: [string, string][]; classNam
 }
 
 /** CancelButton 取消等待中的请求. */
-export function CancelButton({ id, className }: { id: string; className?: string }) {
-  const respond = useRespond()
-  return (
-    <ArmedButton
-      idle="取消请求"
-      armed="确认取消"
-      disabled={respond.isPending}
-      className={className}
-      onConfirm={() => respond.mutate({ id, cancel: true })}
-    />
-  )
+export function CancelButton({ onConfirm, disabled, className }: { onConfirm: () => void; disabled: boolean; className?: string }) {
+  return <ArmedButton idle="取消请求" armed="确认取消" disabled={disabled} className={className} onConfirm={onConfirm} />
 }
 
 /** Footer 是吸附在视口底部的材质底栏, 承载回应输入与提交按钮. */

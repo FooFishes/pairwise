@@ -5,13 +5,12 @@ import { useDocs, useProject } from "@/lib/queries"
 import { kindName, kindNames, splitTarget, type KindName } from "@/lib/rpc"
 
 /**
- * Route 是当前视图, 保存在 location.hash 中: #/ 是项目总览, #/waiting 是全部项目的等待列表, #/settings 是设置,
+ * Route 是当前视图, 保存在 location.hash 中: #/ 是全部项目的待办, #/settings 是设置,
  * 项目内的视图以 #/p/<project> 开头: 其后为空时是项目总览 (文档之间的关系与正在工作的会话),
  * /changes 是 Agent 的改动, /notes 是意见队列, /check 是校验结果, 其余是 /doc/<kind>/<id>[/<sec>] 或 /request/<id>.
  */
 export type Route = (
   | { view: "home" }
-  | { view: "waiting" }
   | { view: "settings" }
   | { view: "project"; project: string }
   | { view: "changes"; project: string }
@@ -28,7 +27,7 @@ export type DocRoute = Extract<Route, { view: "doc" }>
 
 function parseHash(): Route {
   const [head, project, view, a, b, c] = location.hash.replace(/^#\/?/, "").split("/").map(decodeURIComponent)
-  if (head === "waiting" || head === "settings") return { view: head }
+  if (head === "settings") return { view: head }
   if (head !== "p" || !project) return { view: "home" }
   if (view === "doc" && Object.hasOwn(kindNames, a) && b) return { view, project, kind: a as KindName, id: b, sec: c || undefined }
   if (view === "request" && a) return { view, project, id: a }
@@ -41,7 +40,7 @@ export function routeHash(r: Route): string {
   const parts =
     r.view === "home"
       ? []
-      : r.view === "waiting" || r.view === "settings"
+      : r.view === "settings"
         ? [r.view]
         : r.view === "project"
           ? ["p", r.project]

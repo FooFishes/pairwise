@@ -174,12 +174,10 @@ export function useAllRequests(): { data: Scoped[] | undefined } {
   return useQueries({ queries: (open ?? []).map((p) => requestsQuery(p.id)), combine })
 }
 
-const none: Scoped[] = []
-
-/** usePending 是全部项目中等待回应的请求. */
+/** usePending 是全部项目中等待回应的请求, 等得最久的在前. 侧栏、待办与前后切换都按这个顺序. */
 export function usePending(): Scoped[] {
   const { data } = useAllRequests()
-  return useMemo(() => data?.filter((s) => s.request.state === InteractionState.PENDING) ?? none, [data])
+  return useMemo(() => data?.filter((s) => s.request.state === InteractionState.PENDING).reverse() ?? [], [data])
 }
 
 const docKeys = (p: string): QueryKey[] => [

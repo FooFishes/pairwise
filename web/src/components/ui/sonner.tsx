@@ -16,9 +16,9 @@ const Toaster = ({ ...props }: ToasterProps) => {
         unstyled: true,
         classNames: {
           toast:
-            "material flex w-[var(--width)] items-center gap-3 rounded-2xl px-4 py-3 text-[14px] text-foreground shadow-[0_0_0_0.5px_rgb(0_0_0/0.06),0_8px_30px_rgb(0_0_0/0.14)]",
+            "flex w-[var(--width)] items-center gap-3 rounded-2xl bg-popover/90 px-4 py-2.5 text-[14px] leading-5 text-popover-foreground shadow-[0_0_0_0.5px_rgb(0_0_0/0.12),0_8px_30px_rgb(0_0_0/0.14)] backdrop-blur-2xl backdrop-saturate-200 dark:shadow-[0_0_0_0.5px_rgb(255_255_255/0.14),0_8px_30px_rgb(0_0_0/0.5)]",
           title: "font-semibold",
-          description: "text-[13px] text-muted-foreground",
+          description: "text-[13px] leading-[18px] text-muted-foreground",
           actionButton:
             "ml-auto shrink-0 rounded-full bg-primary px-3 py-1 text-[13px] font-semibold text-primary-foreground transition-opacity hover:opacity-90",
         },

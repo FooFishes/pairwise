@@ -24,7 +24,8 @@ import { useDraft } from "@/lib/draft"
 import { useSubmitKey } from "@/lib/keys"
 import { DocContext, useNav } from "@/lib/nav"
 import { useQueued } from "@/lib/notes"
-import { useDocsById, useRespond } from "@/lib/queries"
+import { useAnswer } from "@/lib/pending"
+import { useDocsById } from "@/lib/queries"
 import { outcomeLabels, splitTarget } from "@/lib/rpc"
 import { fade, isPending } from "@/lib/ui"
 
@@ -52,7 +53,7 @@ export function ReviewView({ request: r }: { request: Interaction }) {
  */
 function ReviewForm({ request: r }: { request: Interaction }) {
   const { sections, targets } = r.review!
-  const respond = useRespond()
+  const { answer, busy } = useAnswer(r)
   const docs = useDocsById(sections.map((s) => splitTarget(s.target)[0]))
   const queued = useQueued()
   const [comment, setComment, clearComment] = useDraft(`request/${r.id}`, "")
@@ -72,11 +73,8 @@ function ReviewForm({ request: r }: { request: Interaction }) {
   const feedback = notes.length + (comment.trim() ? 1 : 0)
 
   const submit = () => {
-    if (!docs || respond.isPending) return
-    respond.mutate(
-      feedback ? { id: r.id, comment: comment.trim(), noteIds: notes.map((n) => n.id) } : { id: r.id, confirm: open },
-      { onSuccess: clearComment },
-    )
+    if (!docs) return
+    answer(feedback ? { comment: comment.trim(), noteIds: notes.map((n) => n.id) } : { confirm: open }, clearComment)
   }
   useSubmitKey(submit)
 
@@ -118,7 +116,7 @@ function ReviewForm({ request: r }: { request: Interaction }) {
           <Submit
             label={feedback ? "提交意见" : open.length > 0 ? "确认并通过" : "通过审阅"}
             count={feedback || open.length}
-            disabled={!docs || respond.isPending}
+            disabled={!docs || busy}
             onClick={submit}
           />
         </div>
