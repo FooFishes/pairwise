@@ -262,6 +262,10 @@ func (w *Workspace) EditSketch(ctx context.Context, req *pairv1.EditSketchReques
 	if err != nil {
 		return nil, connect.NewError(connect.CodeAborted, fmt.Sprintf("无法改写：%v。\n修复操作：重新载入文档后重试", err))
 	}
+	previous, err := w.putBase(ix, e)
+	if err != nil {
+		return nil, err
+	}
 	if err := repo.WriteFileAtomic(w.sketchFile(e.ID, key), out); err != nil {
 		return nil, err
 	}
@@ -272,5 +276,5 @@ func (w *Workspace) EditSketch(ctx context.Context, req *pairv1.EditSketchReques
 		return nil, err
 	}
 	_, err = w.reload()
-	return &pairv1.EditSketchResponse{DocId: e.ID, Base: base}, err
+	return &pairv1.EditSketchResponse{DocId: e.ID, Base: base, Previous: previous}, err
 }

@@ -72,6 +72,8 @@ const (
 	PairServiceEditPointProcedure = "/pair.v1.PairService/EditPoint"
 	// PairServiceConfirmProcedure is the procedure name of the PairService's Confirm RPC.
 	PairServiceConfirmProcedure = "/pair.v1.PairService/Confirm"
+	// PairServiceUndoProcedure is the procedure name of the PairService's Undo RPC.
+	PairServiceUndoProcedure = "/pair.v1.PairService/Undo"
 	// PairServiceAskProcedure is the procedure name of the PairService's Ask RPC.
 	PairServiceAskProcedure = "/pair.v1.PairService/Ask"
 	// PairServiceReviewProcedure is the procedure name of the PairService's Review RPC.
@@ -541,6 +543,13 @@ var (
 			Procedure:  PairServiceConfirmProcedure,
 		}
 	})
+	pairServiceUndoSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_pair_v1_pair_proto.Services().ByName("PairService").Methods().ByName("Undo"),
+			Procedure:  PairServiceUndoProcedure,
+		}
+	})
 	pairServiceAskSpec = sync.OnceValue(func() connect.Spec {
 		return connect.Spec{
 			StreamType: connect.StreamTypeUnary,
@@ -660,6 +669,8 @@ type PairServiceClient interface {
 	Edit(context.Context, *v1.EditRequest) (*v1.EditResponse, error)
 	EditPoint(context.Context, *v1.EditPointRequest) (*v1.EditPointResponse, error)
 	Confirm(context.Context, *v1.ConfirmRequest) (*v1.ConfirmResponse, error)
+	// Undo 撤销工作台的一次写入: 把文档与草图恢复到写入前的快照. 写入之后文档又有改动时拒绝.
+	Undo(context.Context, *v1.UndoRequest) (*v1.UndoResponse, error)
 	// 阻塞交互
 	Ask(context.Context, *v1.AskRequest) (*v1.AskResponse, error)
 	Review(context.Context, *v1.ReviewRequest) (*v1.ReviewResponse, error)
@@ -708,6 +719,8 @@ type PairServiceHandler interface {
 	Edit(context.Context, *v1.EditRequest) (*v1.EditResponse, error)
 	EditPoint(context.Context, *v1.EditPointRequest) (*v1.EditPointResponse, error)
 	Confirm(context.Context, *v1.ConfirmRequest) (*v1.ConfirmResponse, error)
+	// Undo 撤销工作台的一次写入: 把文档与草图恢复到写入前的快照. 写入之后文档又有改动时拒绝.
+	Undo(context.Context, *v1.UndoRequest) (*v1.UndoResponse, error)
 	// 阻塞交互
 	Ask(context.Context, *v1.AskRequest) (*v1.AskResponse, error)
 	Review(context.Context, *v1.ReviewRequest) (*v1.ReviewResponse, error)
@@ -748,6 +761,7 @@ func RegisterPairServiceHandler(server *connect.Server, svc PairServiceHandler) 
 		connect.Method{Spec: pairServiceEditSpec(), Handler: adapter.edit},
 		connect.Method{Spec: pairServiceEditPointSpec(), Handler: adapter.editPoint},
 		connect.Method{Spec: pairServiceConfirmSpec(), Handler: adapter.confirm},
+		connect.Method{Spec: pairServiceUndoSpec(), Handler: adapter.undo},
 		connect.Method{Spec: pairServiceAskSpec(), Handler: adapter.ask},
 		connect.Method{Spec: pairServiceReviewSpec(), Handler: adapter.review},
 		connect.Method{Spec: pairServiceWaitSpec(), Handler: adapter.wait},
@@ -818,6 +832,10 @@ func (UnimplementedPairServiceHandler) EditPoint(context.Context, *v1.EditPointR
 
 func (UnimplementedPairServiceHandler) Confirm(context.Context, *v1.ConfirmRequest) (*v1.ConfirmResponse, error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, "pair.v1.PairService.Confirm is not implemented")
+}
+
+func (UnimplementedPairServiceHandler) Undo(context.Context, *v1.UndoRequest) (*v1.UndoResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "pair.v1.PairService.Undo is not implemented")
 }
 
 func (UnimplementedPairServiceHandler) Ask(context.Context, *v1.AskRequest) (*v1.AskResponse, error) {
@@ -979,6 +997,14 @@ func (c *pairServiceClient) EditPoint(ctx context.Context, req *v1.EditPointRequ
 func (c *pairServiceClient) Confirm(ctx context.Context, req *v1.ConfirmRequest) (*v1.ConfirmResponse, error) {
 	var res v1.ConfirmResponse
 	if err := c.client.CallUnary(ctx, pairServiceConfirmSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *pairServiceClient) Undo(ctx context.Context, req *v1.UndoRequest) (*v1.UndoResponse, error) {
+	var res v1.UndoResponse
+	if err := c.client.CallUnary(ctx, pairServiceUndoSpec(), req, &res); err != nil {
 		return nil, err
 	}
 	return &res, nil
@@ -1248,6 +1274,18 @@ func (h pairServiceHandler) confirm(ctx context.Context, _ connect.Spec, stream 
 		return err
 	}
 	res, err := h.svc.Confirm(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h pairServiceHandler) undo(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.UndoRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.Undo(ctx, &req)
 	if err != nil {
 		return err
 	}

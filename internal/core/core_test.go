@@ -486,3 +486,27 @@ func TestLookupDirectory(t *testing.T) {
 		t.Errorf("lookup lib/discover/spec = %v", r)
 	}
 }
+
+// 撤销把文档恢复到写入前的原字节, 可以逐步撤销; 写入之后又有改动时拒绝.
+func TestUndo(t *testing.T) {
+	w := newWorkspace(t)
+	read := func() string { return string(must(os.ReadFile(w.repo.Path(doc.KindModule, "discover")))) }
+	confirmed := must(w.Confirm(ctx, &pairv1.ConfirmRequest{Target: "discover"}))
+	afterConfirm := read()
+	list := must(w.GetDoc(ctx, &pairv1.GetDocRequest{Id: "discover"})).Doc.Sections[2]
+	removed := must(w.EditPoint(ctx, &pairv1.EditPointRequest{Target: "discover#list", Point: list.Points[0].Hash, Op: pairv1.PointOp_POINT_OP_REMOVE}))
+	if strings.Contains(read(), "列表正文.") {
+		t.Fatal("条目没有移除")
+	}
+	if _, err := w.Undo(ctx, &pairv1.UndoRequest{DocId: "discover", Base: confirmed.Base, Previous: confirmed.Previous}); connect.CodeOf(err) != connect.CodeAborted {
+		t.Fatalf("之后又有改动 err = %v", err)
+	}
+	must(w.Undo(ctx, &pairv1.UndoRequest{DocId: "discover", Base: removed.Base, Previous: removed.Previous}))
+	if got := read(); got != afterConfirm {
+		t.Errorf("撤销移除后:\n%s", got)
+	}
+	must(w.Undo(ctx, &pairv1.UndoRequest{DocId: "discover", Base: confirmed.Base, Previous: confirmed.Previous}))
+	if got := read(); got != discover {
+		t.Errorf("撤销确认后:\n%s", got)
+	}
+}

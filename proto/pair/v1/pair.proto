@@ -44,6 +44,8 @@ service PairService {
   rpc Edit(EditRequest) returns (EditResponse);
   rpc EditPoint(EditPointRequest) returns (EditPointResponse);
   rpc Confirm(ConfirmRequest) returns (ConfirmResponse);
+  // Undo 撤销工作台的一次写入: 把文档与草图恢复到写入前的快照. 写入之后文档又有改动时拒绝.
+  rpc Undo(UndoRequest) returns (UndoResponse);
 
   // 阻塞交互
   rpc Ask(AskRequest) returns (AskResponse);
@@ -643,6 +645,8 @@ message EditRequest {
 message EditResponse {
   string doc_id = 1;
   string base = 2;
+  // 写入前的 base, 用于 Undo; 新建文档时为空.
+  string previous = 3;
 }
 
 enum PointOp {
@@ -679,6 +683,8 @@ message EditPointRequest {
 message EditPointResponse {
   string doc_id = 1;
   string base = 2;
+  // 写入前的 base, 用于 Undo.
+  string previous = 3;
 }
 
 message ConfirmRequest {
@@ -691,6 +697,21 @@ message ConfirmResponse {
   string doc_id = 1;
   repeated string sections = 2;
   string base = 3;
+  // 写入前的 base, 用于 Undo.
+  string previous = 4;
+}
+
+message UndoRequest {
+  string project = 15;
+  string doc_id = 1;
+  // 要撤销的写入返回的 base 与 previous.
+  string base = 2;
+  string previous = 3;
+}
+
+message UndoResponse {
+  string doc_id = 1;
+  string base = 2;
 }
 
 message AskRequest {
@@ -899,6 +920,8 @@ message EditSketchRequest {
 message EditSketchResponse {
   string doc_id = 1;
   string base = 2;
+  // 写入前的 base, 用于 Undo.
+  string previous = 3;
 }
 
 // ---------- 改动与会话活动 ----------

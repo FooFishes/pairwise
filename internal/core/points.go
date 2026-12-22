@@ -27,6 +27,10 @@ func (w *Workspace) EditPoint(ctx context.Context, req *pairv1.EditPointRequest)
 	if err != nil {
 		return nil, err
 	}
+	previous, err := w.putBase(ix, e)
+	if err != nil {
+		return nil, err
+	}
 	// 索引中的文档被并发读取, 修改 Frontmatter 前先解析出私有副本.
 	d, err := doc.Parse(e.Doc.Raw, e.Kind)
 	if err != nil {
@@ -133,7 +137,7 @@ func (w *Workspace) EditPoint(ctx context.Context, req *pairv1.EditPointRequest)
 		return nil, err
 	}
 	_, err = w.reload()
-	return &pairv1.EditPointResponse{DocId: e.ID, Base: base}, err
+	return &pairv1.EditPointResponse{DocId: e.ID, Base: base, Previous: previous}, err
 }
 
 // hashAt 返回下标路径上条目的哈希, 路径无效时为空.

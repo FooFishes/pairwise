@@ -525,6 +525,10 @@ func (h *hub) Confirm(ctx context.Context, req *pairv1.ConfirmRequest) (*pairv1.
 	return route(h, ctx, req, Service.Confirm)
 }
 
+func (h *hub) Undo(ctx context.Context, req *pairv1.UndoRequest) (*pairv1.UndoResponse, error) {
+	return route(h, ctx, req, Service.Undo)
+}
+
 func (h *hub) Ask(ctx context.Context, req *pairv1.AskRequest) (*pairv1.AskResponse, error) {
 	return route(h, ctx, req, Service.Ask)
 }

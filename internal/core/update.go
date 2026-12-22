@@ -50,34 +50,35 @@ func (w *Workspace) Update(ctx context.Context, req *pairv1.UpdateRequest) (*pai
 	if req.Baseline {
 		mode = modeBaseline
 	}
-	return w.write(ctx, req.Target, input{req.Content, req.Base, req.Kind, req.Sketches, req.Overview, req.Session}, mode)
+	resp, _, err := w.write(ctx, req.Target, input{req.Content, req.Base, req.Kind, req.Sketches, req.Overview, req.Session}, mode)
+	return resp, err
 }
 
 // Edit 是工作台的就地编辑: 与 Update 走同一套三路合并, 编辑的目标区块与正文有变化的区块写入新的 confirmed_hash,
 // 与界面上的「保存并确认」一致. 只能编辑已存在的文档.
 func (w *Workspace) Edit(ctx context.Context, req *pairv1.EditRequest) (*pairv1.EditResponse, error) {
-	resp, err := w.write(ctx, req.Target, input{content: req.Content, base: req.Base, kind: req.Kind}, modeEdit)
+	resp, previous, err := w.write(ctx, req.Target, input{content: req.Content, base: req.Base, kind: req.Kind}, modeEdit)
 	if err != nil {
 		return nil, err
 	}
-	return &pairv1.EditResponse{DocId: resp.DocId, Base: resp.Base}, nil
+	return &pairv1.EditResponse{DocId: resp.DocId, Base: resp.Base, Previous: previous}, nil
 }
 
-// write 合并输入并写回文件与草图, 新写入的 confirmed_hash 同时存入确认原文.
-func (w *Workspace) write(ctx context.Context, target string, in input, mode writeMode) (*pairv1.UpdateResponse, error) {
+// write 合并输入并写回文件与草图, 新写入的 confirmed_hash 同时存入确认原文. previous 是写入前的 base, 新建时为空.
+func (w *Workspace) write(ctx context.Context, target string, in input, mode writeMode) (_ *pairv1.UpdateResponse, previous string, err error) {
 	t, err := parseTarget(target)
 	if err != nil {
-		return nil, err
+		return nil, "", err
 	}
 	sin, err := newSketchInput(t, in.sketches, in.overview)
 	if err != nil {
-		return nil, err
+		return nil, "", err
 	}
 	w.wmu.Lock()
 	defer w.wmu.Unlock()
 	ix, _, err := w.sync(ctx)
 	if err != nil {
-		return nil, err
+		return nil, "", err
 	}
 	resp := &pairv1.UpdateResponse{DocId: t.Doc}
 	var ours *doc.Document
@@ -86,9 +87,15 @@ func (w *Workspace) write(ctx context.Context, target string, in input, mode wri
 	var oursRaw, raw []byte
 	// m 是三方的文档与草图, 用于合并草图.
 	var m sides
-	switch e := ix.Doc(t.Doc); {
+	e := ix.Doc(t.Doc)
+	if e != nil {
+		if previous, err = w.putBase(ix, e); err != nil {
+			return nil, "", err
+		}
+	}
+	switch {
 	case e == nil && mode == modeEdit && in.kind == "":
-		return nil, connect.NewError(connect.CodeNotFound, fmt.Sprintf("未找到文档「%s」，该文档可能已被删除。\n修复操作：重新载入工作台", t.Doc))
+		return nil, "", connect.NewError(connect.CodeNotFound, fmt.Sprintf("未找到文档「%s」，该文档可能已被删除。\n修复操作：重新载入工作台", t.Doc))
 	case e == nil:
 		kind, raw, err = created(t, in)
 		path, resp.Created = w.repo.Path(kind, t.Doc), true
@@ -100,12 +107,12 @@ func (w *Workspace) write(ctx context.Context, target string, in input, mode wri
 		raw, m, err = w.merged(ctx, ix, e, t, in)
 	}
 	if err != nil {
-		return nil, err
+		return nil, "", err
 	}
 
 	result, err := doc.Parse(raw, kind)
 	if err != nil {
-		return nil, connect.NewError(connect.CodeInvalidArgument, fmt.Sprintf("输入无法解析：%v。\n修复操作：按上述原因修正输入后重试", err))
+		return nil, "", connect.NewError(connect.CodeInvalidArgument, fmt.Sprintf("输入无法解析：%v。\n修复操作：按上述原因修正输入后重试", err))
 	}
 	if m.theirs == nil {
 		// 新建与整文档覆盖不做合并: base 与 ours 都是当前磁盘上的草图, theirs 是输入.
@@ -119,15 +126,15 @@ func (w *Workspace) write(ctx context.Context, target string, in input, mode wri
 	}
 	theirSk, err := theirsSketches(t, m.theirs, m.baseSk, sin)
 	if err != nil {
-		return nil, err
+		return nil, "", err
 	}
 	mergedSk, cs := merge.Sketches(m.base, m.ours, m.theirs, m.baseSk, m.ourSk, theirSk)
 	if len(cs) > 0 {
-		return nil, conflictErr(t, cs)
+		return nil, "", conflictErr(t, cs)
 	}
 	sketches, err := finalSketches(t, result, mergedSk, resp.Created)
 	if err != nil {
-		return nil, err
+		return nil, "", err
 	}
 	confirmed, dirty := control(result, ours, t.Section, mode)
 	if dirty {
@@ -135,27 +142,27 @@ func (w *Workspace) write(ctx context.Context, target string, in input, mode wri
 	}
 	for _, s := range confirmed {
 		if err := w.store.PutConfirmed(s.Full, doc.Normalize(result.Text(s.Span))); err != nil {
-			return nil, err
+			return nil, "", err
 		}
 	}
 	resp.Path = w.repo.Rel(path)
 	if resp.Changed = resp.Created || !bytes.Equal(raw, oursRaw); resp.Changed {
 		if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
-			return nil, err
+			return nil, "", err
 		}
 		if err := repo.WriteFileAtomic(path, raw); err != nil {
-			return nil, err
+			return nil, "", err
 		}
 		resp.Diff = merge.Diff("a/"+resp.Path, "b/"+resp.Path, oursRaw, raw)
 	}
 	skDiff, err := w.writeSketches(t.Doc, m.ourSk, sketches)
 	if err != nil {
-		return nil, err
+		return nil, "", err
 	}
 	resp.Diff += skDiff
 	resp.Changed = resp.Changed || skDiff != ""
 	if resp.Base, err = w.store.PutBase(doc.Bundle(raw, sketches)); err != nil {
-		return nil, err
+		return nil, "", err
 	}
 	// 只记 Agent 的写入; 工作台的编辑是开发者自己的改动.
 	if parts := changeParts(ours, result, m.ourSk, sketches); mode != modeEdit && len(parts) > 0 {
@@ -166,7 +173,7 @@ func (w *Workspace) write(ctx context.Context, target string, in input, mode wri
 		}
 	}
 	_, err = w.reload()
-	return resp, err
+	return resp, previous, err
 }
 
 // changeParts 对比写入前后的文档与草图, 返回有变化的前言区、区块与草图. Frontmatter 的变化不记. ours 为空时视为新建, result 为空时视为删除.

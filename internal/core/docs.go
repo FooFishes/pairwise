@@ -331,40 +331,47 @@ func (w *Workspace) Confirm(ctx context.Context, req *pairv1.ConfirmRequest) (*p
 	if err != nil {
 		return nil, err
 	}
+	var ids []string
 	if t.Section != "" {
 		if _, _, err := findSection(ix, req.Target); err != nil {
 			return nil, err
 		}
+		ids = []string{t.Section}
+	} else {
+		for _, s := range e.Doc.Sections {
+			if s.ID != "" {
+				ids = append(ids, s.ID)
+			}
+		}
+	}
+	return w.confirm(ix, e, ids)
+}
+
+// confirm 确认 e 中的区块 ids. 调用方持有 wmu.
+func (w *Workspace) confirm(ix *repo.Index, e *repo.Entry, ids []string) (*pairv1.ConfirmResponse, error) {
+	previous, err := w.putBase(ix, e)
+	if err != nil {
+		return nil, err
 	}
 	// 索引中的文档被并发读取, 修改 Frontmatter 前先解析出私有副本.
 	d, err := doc.Parse(e.Doc.Raw, e.Kind)
 	if err != nil {
 		return nil, err
 	}
-	secs := d.Sections
-	if t.Section != "" {
-		secs = []*doc.Section{d.Section(t.Section)}
-	}
-	resp := &pairv1.ConfirmResponse{DocId: e.ID}
 	dirty := false
-	for _, s := range secs {
-		if s.ID == "" {
-			continue
-		}
+	for _, id := range ids {
+		s := d.Section(id)
 		if err := w.store.PutConfirmed(s.Full, doc.Normalize(d.Text(s.Span))); err != nil {
 			return nil, err
 		}
-		dirty = setMeta(d.Front, s.ID, doc.SectionMeta{ConfirmedHash: s.Full}) || dirty
-		resp.Sections = append(resp.Sections, s.ID)
+		dirty = setMeta(d.Front, id, doc.SectionMeta{ConfirmedHash: s.Full}) || dirty
 	}
 	raw, err := w.writeFront(e, d, dirty)
 	if err != nil {
 		return nil, err
 	}
-	if resp.Base, err = w.store.PutBase(doc.Bundle(raw, ix.Sketches(e.ID, d))); err != nil {
-		return nil, err
-	}
-	return resp, nil
+	base, err := w.store.PutBase(doc.Bundle(raw, ix.Sketches(e.ID, d)))
+	return &pairv1.ConfirmResponse{DocId: e.ID, Sections: ids, Base: base, Previous: previous}, err
 }
 
 // writeFront 在 Frontmatter 有变化时写回 d, 正文字节不变, 返回写回后的整文件.

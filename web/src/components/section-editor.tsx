@@ -101,10 +101,7 @@ function SourceEditor({
     edit.mutate(
       { target, content, base },
       {
-        onSuccess: () => {
-          toast.success("已保存并确认")
-          onDone()
-        },
+        onSuccess: onDone,
         onError: (err) =>
           setError(
             isConflict(err)

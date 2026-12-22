@@ -15,7 +15,8 @@ import { Button } from "@/components/ui/button"
 import { SettingsView } from "@/components/settings-view"
 import { WaitingView } from "@/components/waiting-view"
 import { NavContext, routeKey, useHashRoute, useNav, type Nav, type Route } from "@/lib/nav"
-import { ProjectContext, scopedKey, useAllRequests, useEvents, usePending, useProjects } from "@/lib/queries"
+import { useKeydown } from "@/lib/keys"
+import { ProjectContext, scopedKey, useAllRequests, useEvents, usePending, useProjects, useUndo } from "@/lib/queries"
 import { kindLabels } from "@/lib/rpc"
 import { SidebarContext, useSidebarState } from "@/lib/sidebar"
 
@@ -67,6 +68,14 @@ function Shell({ connected }: { connected: boolean }) {
     seen.current = new Set(pending.map(scopedKey))
     document.title = pending.length > 0 ? `(${pending.length}) Pairwise` : "Pairwise"
   }, [loaded, pending, route, go])
+
+  // ⌘Z 撤销最近一次写入; 输入框与编辑器中仍是撤销输入.
+  const undo = useUndo()
+  useKeydown((e) => {
+    if (e.key !== "z" || !(e.metaKey || e.ctrlKey) || e.shiftKey || e.altKey) return
+    if ((e.target as Element).closest?.("input, textarea, [contenteditable=true]")) return
+    if (undo()) e.preventDefault()
+  })
 
   // 切换视图时回到顶部; 同一文档内定位区块由文档视图自行滚动.
   const key = routeKey(route)

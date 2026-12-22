@@ -19,6 +19,7 @@ import {
   type AddNoteRequestSchema,
   type EditPointRequestSchema,
   NoteMethod,
+  PointOp,
   type Interaction,
   type Project,
   type RespondRequestSchema,
@@ -193,16 +194,70 @@ function useAction<V, R>(fn: (v: V) => Promise<R>, invalidate: QueryKey[], toast
   })
 }
 
+/** Step 是工作台对一篇文档的一次写入, base 是写入后的基准哈希, previous 是写入前的. */
+type Step = { project: string; docId: string; base: string; previous: string; name: string }
+
+// 本标签页中可以撤销的写入, 新的在后.
+const steps: Step[] = []
+
+async function undo(qc: QueryClient, step: Step) {
+  steps.splice(steps.indexOf(step) >>> 0, 1)
+  try {
+    await client.undo(step)
+    // 与原提示同一个 id, 显式去掉其中的「撤销」.
+    toast(`已撤销${step.name}`, { id: "undo", action: undefined })
+  } catch (err) {
+    toast.error(errorText(err).split("\n")[0], { id: "undo", action: undefined })
+  }
+  for (const queryKey of docKeys(step.project)) void qc.invalidateQueries({ queryKey })
+}
+
+/** useUndo 撤销当前项目中最近一次写入, 没有可撤销的写入时返回假. */
+export function useUndo(): () => boolean {
+  const qc = useQueryClient()
+  const project = useProject()
+  return useCallback(() => {
+    const step = steps.findLast((s) => s.project === project)
+    if (step) void undo(qc, step)
+    return !!step
+  }, [qc, project])
+}
+
+/** useWrite 包装对文档的写操作: 记下这次写入供 ⌘Z 撤销. notice 为真时提示并给出「撤销」. */
+function useWrite<V>(
+  fn: (v: V) => Promise<{ docId: string; base: string; previous: string }>,
+  describe: (v: V) => { name: string; notice?: boolean },
+  toastErrors = true,
+) {
+  const qc = useQueryClient()
+  const project = useProject()
+  return useAction(
+    async (v: V) => {
+      const { docId, base, previous } = await fn(v)
+      if (!previous || previous === base) return
+      const { name, notice } = describe(v)
+      const step = { project, docId, base, previous, name }
+      steps.push(step)
+      if (notice) toast(`已${name}`, { id: "undo", action: { label: "撤销", onClick: () => void undo(qc, step) } })
+    },
+    docKeys(project),
+    toastErrors,
+  )
+}
+
 export function useConfirm() {
   const project = useProject()
-  return useAction((target: string) => client.confirm({ project, target }), docKeys(project))
+  return useWrite(
+    (target: string) => client.confirm({ project, target }),
+    (target) => ({ name: target.includes("#") ? "确认" : "确认全部区块", notice: true }),
+  )
 }
 
 export function useEdit() {
   const project = useProject()
-  return useAction(
+  return useWrite(
     (v: { target: string; content: string; base: string }) => client.edit({ project, ...v }),
-    docKeys(project),
+    () => ({ name: "保存并确认", notice: true }),
     false,
   )
 }
@@ -228,11 +283,20 @@ export function useDeleteDoc() {
   )
 }
 
+const pointOps: Record<PointOp, string> = {
+  [PointOp.UNSPECIFIED]: "",
+  [PointOp.ACCEPT]: "接受",
+  [PointOp.REMOVE]: "移除",
+  [PointOp.SET_VALUE]: "改写",
+  [PointOp.SET_TEXT]: "改写",
+  [PointOp.MOVE]: "移动",
+}
+
 export function useEditPoint() {
   const project = useProject()
-  return useAction(
-    (v: MessageInitShape<typeof EditPointRequestSchema>) => client.editPoint({ ...v, project }),
-    docKeys(project),
+  return useWrite(
+    (v: { op: PointOp } & MessageInitShape<typeof EditPointRequestSchema>) => client.editPoint({ ...v, project }),
+    (v) => ({ name: pointOps[v.op], notice: v.op === PointOp.REMOVE }),
   )
 }
 
@@ -313,9 +377,9 @@ export function useSessions() {
 /** useEditSketch 改写草图中的一段文字. */
 export function useEditSketch() {
   const project = useProject()
-  return useAction(
+  return useWrite(
     (v: { target: string; index: number; oldText: string; text: string }) => client.editSketch({ ...v, project }),
-    docKeys(project),
+    () => ({ name: "改写" }),
   )
 }
 
