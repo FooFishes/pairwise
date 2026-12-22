@@ -167,8 +167,9 @@ Agent 用 `delete` 删除整篇不再需要的文档，文档的全部草图一�
 - 等待超时或中断等待时，请求保持等待，`pair wait <请求编号>` 继续等待。
 - 开发者在两次等待之间回应时，下一次 `pair wait` 立即输出结果。
 - 命令行发起的请求，宿主记为 `cli`，并记下当前目录。
-- `ask` 的输入是带 Frontmatter 的 Markdown：Frontmatter 写 `title`、`targets` 与 `default_option`，其余部分是决策卡片的正文。
+- `ask` 的输入是带 Frontmatter 的 Markdown：Frontmatter 写 `title`、`targets`、`default_option` 与 `multiple`，其余部分是决策卡片的正文。
   - `targets` 是不带 `@` 的 `module#sec` 列表。
+  - `multiple` 为 `true` 时，开发者可以选择多个方案。
 - 决策卡片不符合以下要求时，`ask` 不发起请求，以退出码 `2` 结束：
   - `title` 不为空；
   - 正文包含 `compare` 块；
