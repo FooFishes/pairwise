@@ -37,8 +37,12 @@ export function DocView({ route, filter, setFilter }: { route: DocRoute; filter:
   const docId = q.data?.id
   useEffect(() => {
     if (!docId || !route.sec) return
-    const frame = requestAnimationFrame(() => scrollToSection(route.sec!))
-    return () => cancelAnimationFrame(frame)
+    let stop: (() => void) | undefined
+    const frame = requestAnimationFrame(() => (stop = scrollToSection(route.sec!)))
+    return () => {
+      cancelAnimationFrame(frame)
+      stop?.()
+    }
   }, [docId, route.sec, route.seq])
 
   if (q.isPending) {

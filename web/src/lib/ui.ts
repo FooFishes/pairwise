@@ -28,15 +28,27 @@ export const reviewCount = (d: DocSummary) => d.pendingCount + d.pointCount
 /** plainTitle 去掉标题中的反引号, 用于按钮、占位文字等不能显示代码样式的位置. */
 export const plainTitle = (title: string) => title.replaceAll("`", "")
 
-/** scrollToSection 定位并短暂高亮区块. */
+/**
+ * scrollToSection 定位并短暂高亮区块, 返回停止定位的函数.
+ * 草图与图表载入后才有高度, 会把区块推开, 因此随版面变化重新对齐, 直到开发者操作页面.
+ */
 export function scrollToSection(sec: string) {
   const el = document.getElementById(anchorId(sec))
   if (!el) return
-  el.scrollIntoView({ behavior: "smooth", block: "start" })
+  const listening = new AbortController()
+  // 开始观察时即触发一次, 首次定位也由它完成.
+  const layout = new ResizeObserver(() => el.scrollIntoView({ behavior: "smooth", block: "start" }))
+  const stop = () => {
+    layout.disconnect()
+    listening.abort()
+  }
+  layout.observe(el.closest(".column")!)
+  for (const type of ["wheel", "touchstart", "pointerdown", "keydown"]) window.addEventListener(type, stop, { signal: listening.signal, passive: true })
   el.animate(
     [{ boxShadow: "0 0 0 2px color-mix(in oklch, var(--primary) 35%, transparent)" }, { boxShadow: "0 0 0 2px transparent" }],
     { duration: 1600, easing: "ease-out" },
   )
+  return stop
 }
 
 /** submitOnModEnter 让多行输入框以 ⌘↩ 提交. */
