@@ -217,7 +217,21 @@ function Node({
     setSeen(flagged)
     if (flagged) setOpen(true)
   }
+  // 单行文字按内容取宽, 操作紧跟在文字之后; 多行内容、表格与图占满整行, 操作排在行尾.
+  const compact = textual && !table && !editing && !p.block!.markdown.trim().includes("\n")
+  // 接受与移除跟在文字之后; 图与带类型的块占满整行, 窄屏的文字也需要整行宽度, 这时放在下方.
+  const drawn = p.block?.kind !== BlockKind.MARKDOWN
   const act = (op: PointOp) => target && edit.mutate({ target, point: p.hash, op })
+  const verdict = target && !editing && p.pending && (
+    <>
+      <Button variant="gray" size="sm" className="h-6 px-2 text-[12px]" disabled={edit.isPending} onClick={() => act(PointOp.REMOVE)}>
+        移除
+      </Button>
+      <Button variant="tinted" size="sm" className="h-6 px-2 text-[12px]" disabled={edit.isPending} onClick={() => act(PointOp.ACCEPT)}>
+        接受
+      </Button>
+    </>
+  )
   const toggle = (e: MouseEvent) => {
     // 链接、按钮、可改的值、图表平移与选中文字都不算折叠操作.
     if ((e.target as Element).closest("a, button, var, [role=radio], .mermaid-canvas") || !getSelection()?.isCollapsed) return
@@ -293,7 +307,7 @@ function Node({
             {num}
           </span>
         )}
-        <div className="min-w-0 flex-1">
+        <div className={cn("min-w-0", !compact && "flex-1")}>
           {editing ? (
             <TextEditor
               point={p}
@@ -330,34 +344,34 @@ function Node({
           )}
         </div>
         {has && !open && <span className="shrink-0 text-[12px] text-muted-foreground tabular-nums">{p.children.length}</span>}
-        {target && !editing && (
-          // 悬停时浮在行尾, 不占正文宽度; 触屏设备没有悬停, 始终显示并排在行内.
-          <div className="absolute top-0 right-0 flex items-center gap-1 bg-card pl-2 opacity-0 shadow-[-10px_0_8px_var(--card)] transition-opacity duration-150 group-focus-within/head:opacity-100 group-hover/head:opacity-100 has-[[data-state=open]]:opacity-100 [@media(hover:none)]:static [@media(hover:none)]:shrink-0 [@media(hover:none)]:self-start [@media(hover:none)]:opacity-100 [@media(hover:none)]:shadow-none">
-            {/* 草图的标题栏有自己的写意见入口, 可以点选到元素. */}
-            {p.block?.kind !== BlockKind.SKETCH && <NoteButton at={{ target, point: p.hash }} className="-my-1 size-6" />}
-            {textual && !editing && (
-              <Tooltip>
-                <TooltipTrigger asChild>
-                  <Button variant="ghost" size="icon-sm" aria-label="改写" className="-my-1 size-6" onClick={() => setEditing(true)}>
-                    <PencilIcon />
-                  </Button>
-                </TooltipTrigger>
-                <TooltipContent>改写</TooltipContent>
-              </Tooltip>
+        {!drawn && <div className="-my-1 flex shrink-0 gap-1 self-start pt-0.5 pl-1.5 empty:hidden max-sm:hidden">{verdict}</div>}
+        {target && !editing && p.block?.kind !== BlockKind.SKETCH && (
+          // 草图的标题栏有自己的写意见入口, 可以点选到元素, 这里不再重复.
+          // 悬停时出现. 占用文字之后的空余宽度, 空余不足时向左盖住文字的末尾, 不挤动正文; 触屏设备没有悬停, 始终显示并占位.
+          <div
+            className={cn(
+              "-ml-1.5 flex h-6 justify-end self-start opacity-0 transition-opacity duration-150 group-focus-within/head:opacity-100 group-hover/head:opacity-100 has-[[data-state=open]]:opacity-100 [@media(hover:none)]:ml-0 [@media(hover:none)]:w-auto [@media(hover:none)]:shrink-0 [@media(hover:none)]:basis-auto [@media(hover:none)]:opacity-100",
+              // 前面有接受与移除时给图标留出位置, 不盖住它们.
+              p.pending && !drawn ? cn("sm:shrink-0", compact && "grow") : compact ? "min-w-0 flex-1" : "w-0",
             )}
-            {p.pending && (
-              <>
-                <Button variant="gray" size="sm" className="-my-1 h-6 px-2 text-[12px]" disabled={edit.isPending} onClick={() => act(PointOp.REMOVE)}>
-                  移除
-                </Button>
-                <Button variant="tinted" size="sm" className="-my-1 h-6 px-2 text-[12px]" disabled={edit.isPending} onClick={() => act(PointOp.ACCEPT)}>
-                  接受
-                </Button>
-              </>
-            )}
+          >
+            <div className={cn("mr-auto flex shrink-0 items-center gap-1 bg-card pl-2", !p.pending && "shadow-[-10px_0_8px_var(--card)]")}>
+              <NoteButton at={{ target, point: p.hash }} className="size-6" />
+              {textual && (
+                <Tooltip>
+                  <TooltipTrigger asChild>
+                    <Button variant="ghost" size="icon-sm" aria-label="改写" className="size-6" onClick={() => setEditing(true)}>
+                      <PencilIcon />
+                    </Button>
+                  </TooltipTrigger>
+                  <TooltipContent>改写</TooltipContent>
+                </Tooltip>
+              )}
+            </div>
           </div>
         )}
       </div>
+      {verdict && <div className={cn("flex gap-1 pt-2", !drawn && "pl-5 sm:hidden")}>{verdict}</div>}
       <NoteList notes={notes.get(p.hash) ?? []} className="pt-2 pl-5" />
       {has && (
         <div className={cn("grid transition-[grid-template-rows] duration-200", open ? "grid-rows-[1fr]" : "grid-rows-[0fr]")}>
