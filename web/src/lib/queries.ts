@@ -51,6 +51,7 @@ export const keys = {
   sessions: (project: string) => ["p", project, "sessions"],
   check: (project: string) => ["p", project, "check"],
   lookup: (project: string, path: string) => ["p", project, "lookup", path],
+  search: (project: string, query: string) => ["p", project, "search", query],
 } as const
 
 export function useDaemon() {
@@ -187,6 +188,7 @@ const docKeys = (p: string): QueryKey[] => [
   keys.status(p),
   keys.check(p),
   [...keys.project(p), "lookup"],
+  [...keys.project(p), "search"],
 ]
 const requestKeys = (p: string): QueryKey[] => [keys.requests(p), keys.status(p), keys.sessions(p)]
 
@@ -361,6 +363,23 @@ export function useLookup(path: string) {
     placeholderData: keepPreviousData,
     retry: false,
   })
+}
+
+/** useSearch 在当前项目的文档正文中查找关键词; 不在项目中时查找全部项目. */
+export function useSearch(query: string) {
+  const current = useProject()
+  const all = useProjects().data
+  const projects = all?.filter((p) => !p.error && (!current || p.id === current)) ?? []
+  const results = useQueries({
+    queries: projects.map((p) => ({
+      queryKey: keys.search(p.id, query),
+      queryFn: async () => (await client.search({ project: p.id, query })).hits,
+      enabled: !!query,
+      placeholderData: keepPreviousData,
+      retry: false,
+    })),
+  })
+  return query ? projects.flatMap((project, i) => (results[i].data ?? []).map((hit) => ({ project, hit }))) : []
 }
 
 /** useChanges 取 Agent 最近的改动, 新的在前. */

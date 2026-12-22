@@ -25,11 +25,14 @@ export function SectionView({
   section: s,
   eyebrow,
   pendingOnly,
+  located,
 }: {
   doc: Doc
   section: Section
   // pendingOnly 只显示已确认区块中的待核对条目及其上级.
   pendingOnly?: boolean
+  // located 表示从引用、搜索或链接定位到这个区块, 展开全部下级, 要找的内容不会藏在收起的细则里.
+  located?: boolean
   // eyebrow 显示在标题上方, 如过目视图中的所属文档.
   eyebrow?: ReactNode
 }) {
@@ -122,7 +125,7 @@ export function SectionView({
                   target={target}
                   points={s.points}
                   pendingOnly={pendingOnly && points > 0}
-                  expanded={s.status !== SectionStatus.CONFIRMED}
+                  expanded={located || s.status !== SectionStatus.CONFIRMED}
                 />
               </PointNotes>
             )}

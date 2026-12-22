@@ -32,6 +32,8 @@ service PairService {
   rpc GetDoc(GetDocRequest) returns (GetDocResponse);
   rpc Show(ShowRequest) returns (ShowResponse);
   rpc Lookup(LookupRequest) returns (LookupResponse);
+  // Search 在文档正文中查找关键词, 供工作台的 ⌘K 使用.
+  rpc Search(SearchRequest) returns (SearchResponse);
   rpc Check(CheckRequest) returns (CheckResponse);
   // Export 生成适合阅读的 Markdown, 单向且不写入仓库.
   rpc Export(ExportRequest) returns (ExportResponse);
@@ -546,6 +548,28 @@ message LookupResult {
 
 message LookupResponse {
   repeated LookupResult results = 1;
+}
+
+message SearchRequest {
+  string project = 15;
+  // 以空格分隔的关键词, 同一行中全部出现才算找到; 不区分大小写.
+  string query = 1;
+}
+
+// SearchHit 是一个区块中的第一处匹配.
+message SearchHit {
+  string doc_id = 1;
+  DocKind kind = 2;
+  string doc_title = 3;
+  // 落在前言区时为空.
+  string section_id = 4;
+  string section_title = 5;
+  // 匹配到的一行, 去掉了编号、花括号等标记; 只匹配到区块标题时为空.
+  string text = 6;
+}
+
+message SearchResponse {
+  repeated SearchHit hits = 1;
 }
 
 message CheckRequest {

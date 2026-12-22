@@ -489,6 +489,10 @@ func (h *hub) Show(ctx context.Context, req *pairv1.ShowRequest) (*pairv1.ShowRe
 	return route(h, ctx, req, Service.Show)
 }
 
+func (h *hub) Search(ctx context.Context, req *pairv1.SearchRequest) (*pairv1.SearchResponse, error) {
+	return route(h, ctx, req, Service.Search)
+}
+
 func (h *hub) Lookup(ctx context.Context, req *pairv1.LookupRequest) (*pairv1.LookupResponse, error) {
 	return route(h, ctx, req, Service.Lookup)
 }

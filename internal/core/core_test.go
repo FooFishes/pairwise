@@ -441,6 +441,47 @@ func TestUpdateConflictedDoc(t *testing.T) {
 	}
 }
 
+// 搜索匹配开发者看到的文字: 不受花括号、编号与反引号影响, 每个区块只给出第一处.
+func TestSearch(t *testing.T) {
+	w := newWorkspace(t)
+	must(w.Update(ctx, &pairv1.UpdateRequest{Target: "orders", Content: `---
+id: orders
+scope: ["src/orders/**"]
+---
+
+# 订单
+
+买家处理付款之后的事。
+
+## 取消订单 {#cancel}
+
+- (1) 付款后 {30} 分钟内可以 ` + "`Cancel`" + `。
+  - 超过 30 分钟时不能取消。
+
+## 退款 {#refund}
+
+退款原路退回。
+`}))
+	for query, want := range map[string]string{
+		"30 分钟":     "cancel:付款后 30 分钟内可以 Cancel。",
+		"cancel 付款": "cancel:付款后 30 分钟内可以 Cancel。",
+		"退款":        "refund:",
+		"买家":        ":买家处理付款之后的事。",
+		"sec-none":  "",
+		" ":         "",
+	} {
+		var got []string
+		for _, h := range must(w.Search(ctx, &pairv1.SearchRequest{Query: query})).Hits {
+			if h.DocId == "orders" {
+				got = append(got, h.SectionId+":"+h.Text)
+			}
+		}
+		if s := strings.Join(got, "|"); s != want {
+			t.Errorf("%q: got %q, want %q", query, s, want)
+		}
+	}
+}
+
 // lookup 的参数是目录时按其中未被忽略的文件反查, 结果取并集; 被 .gitignore 忽略的目录不命中.
 func TestLookupDirectory(t *testing.T) {
 	w := newWorkspace(t)

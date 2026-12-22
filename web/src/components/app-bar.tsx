@@ -13,6 +13,7 @@ import {
   InboxIcon,
   MessageSquareIcon,
   SearchIcon,
+  TextSearchIcon,
   WorkflowIcon,
 } from "lucide-react"
 import { cn } from "cn"
@@ -23,10 +24,10 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip
 import { DocKind, NoteState } from "@/gen/pair/v1/pair_pb"
 import { useNav } from "@/lib/nav"
 import { usePendingNav } from "@/lib/pending"
-import { useLookup, useNotes, usePending, useProject, useProjects, useStatus } from "@/lib/queries"
+import { scopedKey, useLookup, useNotes, usePending, useProject, useProjects, useSearch, useStatus } from "@/lib/queries"
 import { kindName } from "@/lib/rpc"
 import { useSidebar } from "@/lib/sidebar"
-import { dialogContent, dialogHeading, dialogItem, dialogOverlay, reviewCount } from "@/lib/ui"
+import { dialogContent, dialogHeading, dialogItem, dialogOverlay, plainTitle, reviewCount } from "@/lib/ui"
 
 const groups = [
   [DocKind.MODULE, "模块", FileTextIcon],
@@ -205,7 +206,8 @@ function Disconnected() {
 }
 
 /**
- * Switcher 是 Spotlight 式的切换器: ⌘K 打开, 列出当前项目的模块与流程以及全部项目, 有待核对内容的文档带橙色提示点.
+ * Switcher 是 Spotlight 式的切换器: ⌘K 打开, 列出等待回应的请求、当前项目的模块与流程以及全部项目, 有待核对内容的文档带橙色提示点.
+ * 输入文字时另列出正文中的匹配, 选中后定位到区块.
  * 输入形如源码路径 (含 / 或 .) 时, 另列出 scope 覆盖该路径的模块, 与 pair lookup 相同.
  */
 function Switcher() {
@@ -222,6 +224,8 @@ function Switcher() {
   const path = sourcePath(search, !!project)
   const lookup = useLookup(open ? path : "")
   const owners = (path && lookup.data?.path === path ? lookup.data.docs : undefined) ?? []
+  const hits = useSearch(open ? search.trim() : "")
+  const pending = usePending()
   const current = projects.find((p) => p.id === project)
   const doc = route.view === "doc" ? docs.find((d) => d.id === route.id && kindName(d.kind) === route.kind) : undefined
 
@@ -277,7 +281,7 @@ function Switcher() {
               <Command.Input
                 value={search}
                 onValueChange={setSearch}
-                placeholder={current ? "搜索文档与项目" : "搜索项目"}
+                placeholder="搜索"
                 className="h-full min-w-0 flex-1 bg-transparent text-[20px] font-light outline-none placeholder:text-tertiary"
               />
             </div>
@@ -300,6 +304,28 @@ function Switcher() {
                       <span className="min-w-0 truncate">{d.title || d.id}</span>
                       <span className="min-w-0 flex-1 truncate text-[13px] text-muted-foreground group-data-[selected=true]/item:text-primary-foreground/70">
                         {d.id}
+                      </span>
+                    </Command.Item>
+                  ))}
+                </Command.Group>
+              )}
+              {pending.length > 0 && (
+                <Command.Group heading="等待回应" className={dialogHeading}>
+                  {pending.map((s) => (
+                    <Command.Item
+                      key={scopedKey(s)}
+                      value={`request/${scopedKey(s)}`}
+                      keywords={[s.request.title, s.project.name]}
+                      onSelect={() => {
+                        close()
+                        go({ view: "request", project: s.project.id, id: s.request.id })
+                      }}
+                      className={dialogItem}
+                    >
+                      <InboxIcon className="size-[17px] shrink-0 text-primary group-data-[selected=true]/item:text-primary-foreground" />
+                      <span className="min-w-0 truncate">{plainTitle(s.request.title)}</span>
+                      <span className="min-w-0 flex-1 truncate text-[13px] text-muted-foreground group-data-[selected=true]/item:text-primary-foreground/70">
+                        {s.project.name}
                       </span>
                     </Command.Item>
                   ))}
@@ -359,6 +385,33 @@ function Switcher() {
                       {p.id === project && (
                         <CheckIcon className="size-4 shrink-0 text-primary group-data-[selected=true]/item:text-primary-foreground" strokeWidth={2.4} />
                       )}
+                    </Command.Item>
+                  ))}
+                </Command.Group>
+              )}
+              {hits.length > 0 && (
+                <Command.Group heading="正文" className={dialogHeading}>
+                  {hits.map(({ project: p, hit: h }) => (
+                    <Command.Item
+                      key={`${p.id}/${h.docId}/${h.sectionId}`}
+                      value={`search/${p.id}/${h.docId}/${h.sectionId}`}
+                      // 结果由常驻进程筛选, 以输入本身为关键词, 不再被 cmdk 过滤.
+                      keywords={[search]}
+                      onSelect={() => {
+                        close()
+                        go({ view: "doc", project: p.id, kind: kindName(h.kind), id: h.docId, sec: h.sectionId || undefined })
+                      }}
+                      className={cn(dialogItem, h.text && "h-auto py-1.5")}
+                    >
+                      <TextSearchIcon className="size-[17px] shrink-0 text-primary group-data-[selected=true]/item:text-primary-foreground" />
+                      <span className="flex min-w-0 flex-1 flex-col">
+                        <span className="truncate">
+                          {[current ? "" : p.name, h.docTitle || h.docId, plainTitle(h.sectionTitle)].filter(Boolean).join(" › ")}
+                        </span>
+                        {h.text && (
+                          <span className="truncate text-[13px] text-muted-foreground group-data-[selected=true]/item:text-primary-foreground/70">{h.text}</span>
+                        )}
+                      </span>
                     </Command.Item>
                   ))}
                 </Command.Group>

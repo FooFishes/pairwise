@@ -56,6 +56,8 @@ const (
 	PairServiceShowProcedure = "/pair.v1.PairService/Show"
 	// PairServiceLookupProcedure is the procedure name of the PairService's Lookup RPC.
 	PairServiceLookupProcedure = "/pair.v1.PairService/Lookup"
+	// PairServiceSearchProcedure is the procedure name of the PairService's Search RPC.
+	PairServiceSearchProcedure = "/pair.v1.PairService/Search"
 	// PairServiceCheckProcedure is the procedure name of the PairService's Check RPC.
 	PairServiceCheckProcedure = "/pair.v1.PairService/Check"
 	// PairServiceExportProcedure is the procedure name of the PairService's Export RPC.
@@ -487,6 +489,13 @@ var (
 			Procedure:  PairServiceLookupProcedure,
 		}
 	})
+	pairServiceSearchSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_pair_v1_pair_proto.Services().ByName("PairService").Methods().ByName("Search"),
+			Procedure:  PairServiceSearchProcedure,
+		}
+	})
 	pairServiceCheckSpec = sync.OnceValue(func() connect.Spec {
 		return connect.Spec{
 			StreamType: connect.StreamTypeUnary,
@@ -658,6 +667,8 @@ type PairServiceClient interface {
 	GetDoc(context.Context, *v1.GetDocRequest) (*v1.GetDocResponse, error)
 	Show(context.Context, *v1.ShowRequest) (*v1.ShowResponse, error)
 	Lookup(context.Context, *v1.LookupRequest) (*v1.LookupResponse, error)
+	// Search 在文档正文中查找关键词, 供工作台的 ⌘K 使用.
+	Search(context.Context, *v1.SearchRequest) (*v1.SearchResponse, error)
 	Check(context.Context, *v1.CheckRequest) (*v1.CheckResponse, error)
 	// Export 生成适合阅读的 Markdown, 单向且不写入仓库.
 	Export(context.Context, *v1.ExportRequest) (*v1.ExportResponse, error)
@@ -708,6 +719,8 @@ type PairServiceHandler interface {
 	GetDoc(context.Context, *v1.GetDocRequest) (*v1.GetDocResponse, error)
 	Show(context.Context, *v1.ShowRequest) (*v1.ShowResponse, error)
 	Lookup(context.Context, *v1.LookupRequest) (*v1.LookupResponse, error)
+	// Search 在文档正文中查找关键词, 供工作台的 ⌘K 使用.
+	Search(context.Context, *v1.SearchRequest) (*v1.SearchResponse, error)
 	Check(context.Context, *v1.CheckRequest) (*v1.CheckResponse, error)
 	// Export 生成适合阅读的 Markdown, 单向且不写入仓库.
 	Export(context.Context, *v1.ExportRequest) (*v1.ExportResponse, error)
@@ -753,6 +766,7 @@ func RegisterPairServiceHandler(server *connect.Server, svc PairServiceHandler) 
 		connect.Method{Spec: pairServiceGetDocSpec(), Handler: adapter.getDoc},
 		connect.Method{Spec: pairServiceShowSpec(), Handler: adapter.show},
 		connect.Method{Spec: pairServiceLookupSpec(), Handler: adapter.lookup},
+		connect.Method{Spec: pairServiceSearchSpec(), Handler: adapter.search},
 		connect.Method{Spec: pairServiceCheckSpec(), Handler: adapter.check},
 		connect.Method{Spec: pairServiceExportSpec(), Handler: adapter.export},
 		connect.Method{Spec: pairServiceSectionDiffSpec(), Handler: adapter.sectionDiff},
@@ -800,6 +814,10 @@ func (UnimplementedPairServiceHandler) Show(context.Context, *v1.ShowRequest) (*
 
 func (UnimplementedPairServiceHandler) Lookup(context.Context, *v1.LookupRequest) (*v1.LookupResponse, error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, "pair.v1.PairService.Lookup is not implemented")
+}
+
+func (UnimplementedPairServiceHandler) Search(context.Context, *v1.SearchRequest) (*v1.SearchResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "pair.v1.PairService.Search is not implemented")
 }
 
 func (UnimplementedPairServiceHandler) Check(context.Context, *v1.CheckRequest) (*v1.CheckResponse, error) {
@@ -933,6 +951,14 @@ func (c *pairServiceClient) Show(ctx context.Context, req *v1.ShowRequest) (*v1.
 func (c *pairServiceClient) Lookup(ctx context.Context, req *v1.LookupRequest) (*v1.LookupResponse, error) {
 	var res v1.LookupResponse
 	if err := c.client.CallUnary(ctx, pairServiceLookupSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *pairServiceClient) Search(ctx context.Context, req *v1.SearchRequest) (*v1.SearchResponse, error) {
+	var res v1.SearchResponse
+	if err := c.client.CallUnary(ctx, pairServiceSearchSpec(), req, &res); err != nil {
 		return nil, err
 	}
 	return &res, nil
@@ -1178,6 +1204,18 @@ func (h pairServiceHandler) lookup(ctx context.Context, _ connect.Spec, stream c
 		return err
 	}
 	res, err := h.svc.Lookup(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h pairServiceHandler) search(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.SearchRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.Search(ctx, &req)
 	if err != nil {
 		return err
 	}
