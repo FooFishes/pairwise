@@ -11,7 +11,7 @@ import { ChangePartKind, type Change, type ChangePart } from "@/gen/pair/v1/pair
 import { useNav } from "@/lib/nav"
 import { useChanges, useProject } from "@/lib/queries"
 import { kindName } from "@/lib/rpc"
-import { clock } from "@/lib/time"
+import { timeOfDay } from "@/lib/time"
 import { fade } from "@/lib/ui"
 
 /** ChangesView 按时间列出 Agent 最近的改动, 新的在前; 展开一次改动可以逐处查看前后差别. */
@@ -67,7 +67,7 @@ function ChangeRow({ change: c }: { change: Change }) {
         onClick={() => setOpen((v) => !v)}
         className="flex w-full min-w-0 items-start gap-3 px-4 py-2.5 text-left outline-none transition-colors hover:bg-fill focus-visible:bg-fill"
       >
-        <span className="w-11 shrink-0 pt-px text-[13px] text-muted-foreground tabular-nums">{clock(Number(c.at))}</span>
+        <span className="w-11 shrink-0 pt-px text-[13px] text-muted-foreground tabular-nums">{timeOfDay(Number(c.at))}</span>
         <span className="flex min-w-0 flex-1 flex-col gap-0.5">
           <span className="flex min-w-0 items-center gap-2">
             <span className="truncate text-[15px]">{c.docTitle || c.docId}</span>

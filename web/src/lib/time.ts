@@ -21,9 +21,11 @@ export function duration(ms: number): string {
   return `${Math.floor(h / 24)} 天`
 }
 
+/** timeOfDay 是「14:05」, 用于已经写明日期的位置. */
+export const timeOfDay = (ms: number) => new Date(ms).toLocaleTimeString("zh-CN", { hour: "2-digit", minute: "2-digit" })
+
 /** clock 把时间戳写成当天的「14:05」或更早的「12月3日 14:05」. */
 export function clock(ms: number): string {
   const d = new Date(ms)
-  const time = d.toLocaleTimeString("zh-CN", { hour: "2-digit", minute: "2-digit" })
-  return d.toDateString() === new Date().toDateString() ? time : `${d.getMonth() + 1}月${d.getDate()}日 ${time}`
+  return d.toDateString() === new Date().toDateString() ? timeOfDay(ms) : `${d.getMonth() + 1}月${d.getDate()}日 ${timeOfDay(ms)}`
 }
