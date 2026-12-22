@@ -193,8 +193,9 @@ func toDiagnostic(d check.Diagnostic) *pairv1.Diagnostic {
 }
 
 // toCard 转换决策卡片: 正文按预设组件切分 (## 区块以其标题行开头), 方案取首个 compare 块.
-func toCard(d *doc.Document, targets []string, defaultOption string) *pairv1.AskCard {
-	out := &pairv1.AskCard{Body: string(d.Raw), Blocks: toBlocks(d, d.PreambleBlocks), Targets: targets, DefaultOption: defaultOption}
+func toCard(d *doc.Document, req *pairv1.AskRequest) *pairv1.AskCard {
+	out := &pairv1.AskCard{Body: string(d.Raw), Blocks: toBlocks(d, d.PreambleBlocks),
+		Targets: req.Targets, DefaultOption: req.DefaultOption, Multiple: req.Multiple}
 	blocks := slices.Clone(d.PreambleBlocks)
 	for _, s := range d.Sections {
 		out.Blocks = append(out.Blocks, &pairv1.Block{Kind: pairv1.BlockKind_BLOCK_KIND_MARKDOWN, Markdown: string(d.Raw[s.Span.Start:s.Body.Start])})

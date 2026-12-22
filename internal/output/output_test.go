@@ -54,7 +54,7 @@ func TestRender(t *testing.T) {
 		},
 		{
 			name: "ask 选方案",
-			got:  ask(pairv1.InteractionState_INTERACTION_STATE_ANSWERED, card, &pairv1.Answer{Pick: "opt-b", PickTitle: "保留", Note: "先保留"}),
+			got:  ask(pairv1.InteractionState_INTERACTION_STATE_ANSWERED, card, &pairv1.Answer{Picks: []*pairv1.Pick{{Id: "opt-b", Title: "保留"}}, Note: "先保留"}),
 			want: "请求 r-1「歇业门店」\n开发者选择方案 opt-b（保留）\n备注：先保留\ndefault_option: opt-a（剔除）\ntargets: discover#list\n" +
 				"下一步：按开发者结论继续执行；若涉及文档变更，使用 `pair update` 同步受影响的区块\n",
 		},

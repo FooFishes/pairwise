@@ -7,11 +7,11 @@ import { cn } from "cn"
 
 import { Mermaid } from "@/components/mermaid"
 import { SketchFrame } from "@/components/sketch-frame"
-import { Capsule, Segmented } from "@/components/kit"
+import { Capsule, Segmented, Title } from "@/components/kit"
 import { BlockKind, type Block, type BlockItem } from "@/gen/pair/v1/pair_pb"
 import { ChoiceContext, ValueEditContext, type Choice } from "@/lib/choice"
 import { routeHash, useNav } from "@/lib/nav"
-import { fade } from "@/lib/ui"
+import { fade, plainTitle } from "@/lib/ui"
 
 type MdNode = { type: string; value?: string; url?: string; children?: MdNode[] }
 
@@ -201,7 +201,8 @@ function Compare({ block }: { block: Block }) {
   const choosable = !!choice && block.items.every((i) => choice.options.some((o) => o.id === i.id))
   return (
     <div
-      role={choosable ? "radiogroup" : undefined}
+      role={choosable ? (choice.multiple ? "group" : "radiogroup") : undefined}
+      data-choices={choosable || undefined}
       className="grid gap-2.5 transition-opacity duration-200 md:grid-cols-[repeat(auto-fit,minmax(15rem,1fr))]"
     >
       {block.items.map((item) =>
@@ -209,7 +210,9 @@ function Compare({ block }: { block: Block }) {
           <Option key={item.id} item={item} choice={choice} />
         ) : (
           <div key={item.id} className="flex flex-col gap-2.5 rounded-xl p-3.5 ring-1 ring-border ring-inset">
-            <div className="trim text-[15px] leading-6 font-semibold">{item.title}</div>
+            <div className="trim text-[15px] leading-6 font-semibold">
+              <Title text={item.title} />
+            </div>
             <Blocks blocks={item.blocks} />
           </div>
         ),
@@ -219,11 +222,11 @@ function Compare({ block }: { block: Block }) {
 }
 
 function Option({ item, choice }: { item: BlockItem; choice: Choice }) {
-  const picked = choice.picked === item.id
+  const picked = choice.picked.includes(item.id)
   const pick = choice.onPick
   return (
     <div
-      role="radio"
+      role={choice.multiple ? "checkbox" : "radio"}
       aria-checked={picked}
       tabIndex={pick ? 0 : -1}
       onClick={(e) => {
@@ -232,7 +235,7 @@ function Option({ item, choice }: { item: BlockItem; choice: Choice }) {
         pick?.(item.id)
       }}
       onKeyDown={(e) => {
-        if (e.key === " " || e.key === "Enter") {
+        if ((e.key === " " || e.key === "Enter") && !e.metaKey && !e.ctrlKey) {
           e.preventDefault()
           pick?.(item.id)
         }
@@ -246,7 +249,8 @@ function Option({ item, choice }: { item: BlockItem; choice: Choice }) {
       <div className="flex min-h-[22px] items-center gap-2.5">
         <span
           className={cn(
-            "flex size-[22px] shrink-0 items-center justify-center rounded-full transition-[background-color,box-shadow] duration-200",
+            "flex size-[22px] shrink-0 items-center justify-center transition-[background-color,box-shadow] duration-200",
+            choice.multiple ? "rounded-[6px]" : "rounded-full",
             picked ? "bg-primary text-primary-foreground" : "ring-[1.5px] ring-tertiary ring-inset",
           )}
         >
@@ -263,7 +267,9 @@ function Option({ item, choice }: { item: BlockItem; choice: Choice }) {
             )}
           </AnimatePresence>
         </span>
-        <span className="min-w-0 flex-1 text-[15px] leading-[22px] font-semibold">{item.title}</span>
+        <span className="min-w-0 flex-1 text-[15px] leading-[22px] font-semibold">
+          <Title text={item.title} />
+        </span>
         {choice.defaultOption === item.id && <Capsule tone="gray">默认</Capsule>}
       </div>
       <Blocks blocks={item.blocks} className="pl-[32px]" />
@@ -277,7 +283,7 @@ function Scenarios({ block }: { block: Block }) {
   return (
     <div className="flex flex-col gap-3">
       <div className="-mx-1 overflow-x-auto px-1">
-        <Segmented value={tab} onChange={setTab} items={block.items.map((i) => ({ value: i.id, label: i.title }))} />
+        <Segmented value={tab} onChange={setTab} items={block.items.map((i) => ({ value: i.id, label: plainTitle(i.title) }))} />
       </div>
       <AnimatePresence mode="wait" initial={false}>
         {current && (

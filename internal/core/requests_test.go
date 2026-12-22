@@ -36,9 +36,9 @@ func TestAskParallelSessions(t *testing.T) {
 	}
 	time.Sleep(50 * time.Millisecond)
 	must(w.Respond(ctx, &pairv1.RespondRequest{Id: b.Id, Skip: true}))
-	must(w.Respond(ctx, &pairv1.RespondRequest{Id: a.Id, Pick: "opt-b", Note: "先保留"}))
+	must(w.Respond(ctx, &pairv1.RespondRequest{Id: a.Id, Picks: []string{"opt-b"}, Note: "先保留"}))
 	wg.Wait()
-	if got[0].State != stateAnswered || got[0].Answer.PickTitle != "全部保留" || got[0].Answer.Note != "先保留" || got[1].State != stateSkipped {
+	if got[0].State != stateAnswered || got[0].Answer.Picks[0].Title != "全部保留" || got[0].Answer.Note != "先保留" || got[1].State != stateSkipped {
 		t.Errorf("wait = %v", got)
 	}
 	if _, err := w.Respond(ctx, &pairv1.RespondRequest{Id: a.Id, Skip: true}); connect.CodeOf(err) != connect.CodeFailedPrecondition {
@@ -65,8 +65,9 @@ func TestAskValidation(t *testing.T) {
 	}
 	r := w.ask(t, "s1", "x")
 	for name, req := range map[string]*pairv1.RespondRequest{
-		"同时选方案与跳过": {Id: r.Id, Pick: "opt-a", Skip: true},
-		"方案不存在":    {Id: r.Id, Pick: "opt-c"},
+		"同时选方案与跳过": {Id: r.Id, Picks: []string{"opt-a"}, Skip: true},
+		"方案不存在":    {Id: r.Id, Picks: []string{"opt-c"}},
+		"单选卡片选多个":  {Id: r.Id, Picks: []string{"opt-a", "opt-b"}},
 		"什么都没有":    {Id: r.Id},
 	} {
 		if _, err := w.Respond(ctx, req); connect.CodeOf(err) != connect.CodeInvalidArgument {

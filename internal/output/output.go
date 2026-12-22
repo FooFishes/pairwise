@@ -427,8 +427,12 @@ func ask(t *Text, r *pairv1.Interaction) {
 		t.Line("开发者选择使用默认方案 %s", def)
 	case r.State == pairv1.InteractionState_INTERACTION_STATE_SKIPPED:
 		t.Line("开发者暂不决定")
-	case a.GetPick() != "":
-		t.Line("开发者选择方案 %s（%s）", a.Pick, a.PickTitle)
+	case len(a.GetPicks()) > 0:
+		var picks []string
+		for _, p := range a.Picks {
+			picks = append(picks, fmt.Sprintf("%s（%s）", p.Id, p.Title))
+		}
+		t.Line("开发者选择方案 %s", strings.Join(picks, "、"))
 		if a.Note != "" {
 			t.Line("备注：%s", a.Note)
 		}

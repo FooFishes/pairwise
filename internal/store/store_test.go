@@ -65,9 +65,9 @@ func TestRequests(t *testing.T) {
 		t.Fatalf("created = %v, %v", a, r)
 	}
 
-	answer := &pairv1.Answer{Pick: "opt-b", Note: "备注"}
+	answer := &pairv1.Answer{Picks: []*pairv1.Pick{{Id: "opt-b"}}, Note: "备注"}
 	got := req(s.CloseRequest("r-1", pairv1.InteractionState_INTERACTION_STATE_ANSWERED, answer))
-	if got.State != pairv1.InteractionState_INTERACTION_STATE_ANSWERED || got.ClosedAt == 0 || got.Answer.GetPick() != "opt-b" {
+	if got.State != pairv1.InteractionState_INTERACTION_STATE_ANSWERED || got.ClosedAt == 0 || got.Answer.GetPicks()[0].Id != "opt-b" {
 		t.Fatalf("closed = %v", got)
 	}
 	// 已结束的请求不能再改, 返回当前状态.

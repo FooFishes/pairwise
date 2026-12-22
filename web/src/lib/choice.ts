@@ -6,8 +6,9 @@ import type { BlockItem } from "@/gen/pair/v1/pair_pb"
 export type Choice = {
   options: BlockItem[]
   defaultOption: string
-  picked: string
-  // onPick 为空时只展示, 不可选择.
+  multiple: boolean
+  picked: string[]
+  // onPick 选中一个方案, 多选时再次选择即取消; 为空时只展示, 不可选择.
   onPick?: (id: string) => void
 }
 

@@ -92,6 +92,7 @@ type askIn struct {
 	Body          string   `json:"body" jsonschema:"决策卡片 Markdown 正文，必须包含方案对比块 compare：首行为三个反引号加 compare 与标题，每个方案以 '#### 方案 A {#opt-a}' 开头"`
 	Targets       []string `json:"targets,omitempty" jsonschema:"受影响的区块（不带 @ 的 module#sec）"`
 	DefaultOption string   `json:"default_option,omitempty" jsonschema:"开发者选择使用默认方案时采用的方案 ID"`
+	Multiple      bool     `json:"multiple,omitempty" jsonschema:"方案之间不互斥、可以同时采用多个时设为 true，开发者可多选"`
 }
 
 type reviewIn struct {
@@ -170,7 +171,8 @@ func (s *server) update(ctx context.Context, req *mcp.CallToolRequest, in update
 
 func (s *server) ask(ctx context.Context, req *mcp.CallToolRequest, in askIn) (*mcp.CallToolResult, any, error) {
 	return s.block(ctx, req, func(c *client.Client, project string, ref *pairv1.SessionRef) (*pairv1.Interaction, error) {
-		res, err := c.Ask(ctx, &pairv1.AskRequest{Project: project, Session: ref, Title: in.Title, Body: in.Body, Targets: in.Targets, DefaultOption: in.DefaultOption})
+		res, err := c.Ask(ctx, &pairv1.AskRequest{Project: project, Session: ref, Title: in.Title, Body: in.Body, Targets: in.Targets,
+			DefaultOption: in.DefaultOption, Multiple: in.Multiple})
 		return res.GetRequest(), err
 	})
 }

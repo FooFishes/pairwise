@@ -22,6 +22,9 @@ export const pendingPoints = (ps: Point[]): number => ps.reduce((n, p) => n + (p
 /** isPending 判断区块是否仍需开发者核对: 待核对或带有待核对条目. */
 export const isPending = (s: Section) => s.status !== SectionStatus.CONFIRMED || s.points.some(hasPending)
 
+/** plainTitle 去掉标题中的反引号, 用于按钮、占位文字等不能显示代码样式的位置. */
+export const plainTitle = (title: string) => title.replaceAll("`", "")
+
 /** scrollToSection 定位并短暂高亮区块. */
 export function scrollToSection(sec: string) {
   const el = document.getElementById(anchorId(sec))

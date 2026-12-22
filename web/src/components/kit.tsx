@@ -51,6 +51,19 @@ export function Segmented<T extends string>({
   )
 }
 
+/** Title 是标题文字, 其中反引号包住的部分显示为代码. */
+export function Title({ text }: { text: string }) {
+  return text.split(/`([^`]+)`/).map((s, i) =>
+    i % 2 === 1 ? (
+      <code key={i} className="rounded-[5px] bg-fill px-1 py-px font-mono text-[0.87em]">
+        {s}
+      </code>
+    ) : (
+      s
+    ),
+  )
+}
+
 /** LargeTitle 是视图顶部的大标题与副标题. */
 export function LargeTitle({ title, subtitle, eyebrow }: { title: ReactNode; subtitle?: ReactNode; eyebrow?: ReactNode }) {
   return (

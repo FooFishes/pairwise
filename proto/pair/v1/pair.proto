@@ -313,6 +313,8 @@ message AskCard {
   // 首个 compare 块的方案.
   repeated BlockItem options = 4;
   string default_option = 5;
+  // 方案之间不互斥, 开发者可以同时选多个.
+  bool multiple = 6;
 }
 
 // ReviewSection 是过目起点时的区块快照.
@@ -344,9 +346,9 @@ message ReviewOutcome {
 }
 
 message Answer {
-  // ask: 所选方案及其标题.
-  string pick = 1;
-  string pick_title = 2;
+  reserved 1, 2;
+  // ask: 所选方案, 按卡片中的顺序排列.
+  repeated Pick picks = 9;
   // ask: 选方案时附的备注.
   string note = 3;
   // ask: 自定义回复.
@@ -356,6 +358,12 @@ message Answer {
   repeated ReviewOutcome sections = 6;
   // review: 回应时各文档的最新 base.
   repeated DocBase bases = 7;
+}
+
+// Pick 是 ask 中选定的一个方案.
+message Pick {
+  string id = 1;
+  string title = 2;
 }
 
 // Interaction 是一次 ask 或 review 阻塞请求.
@@ -721,6 +729,7 @@ message AskRequest {
   string body = 3;
   repeated string targets = 4;
   string default_option = 5;
+  bool multiple = 6;
 }
 
 message AskResponse {
@@ -755,8 +764,9 @@ message WaitResponse {
 message RespondRequest {
   string project = 15;
   string id = 1;
-  // ask: 所选方案与备注.
-  string pick = 2;
+  reserved 2;
+  // ask: 所选方案与备注; 卡片允许多选时可以有多个.
+  repeated string picks = 11;
   string note = 3;
   // ask: 自定义回复.
   string reply = 4;

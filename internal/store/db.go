@@ -113,6 +113,11 @@ CREATE TABLE changes (
 	created_at INTEGER NOT NULL
 );
 CREATE INDEX changes_time ON changes (created_at);
+`, `
+-- 决策可以选多个方案: pick 与 pickTitle 改为 picks 列表.
+UPDATE requests SET answer = json_set(json_remove(answer, '$.pick', '$.pickTitle'), '$.picks',
+	json_array(json_object('id', json_extract(answer, '$.pick'), 'title', json_extract(answer, '$.pickTitle'))))
+WHERE json_extract(answer, '$.pick') IS NOT NULL;
 `}
 
 func migrate(tx *sql.Tx) error {

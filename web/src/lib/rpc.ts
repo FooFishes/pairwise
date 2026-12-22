@@ -79,7 +79,7 @@ export function stateLabel(r: Interaction): string {
       return r.ask?.defaultOption ? "已采用默认方案" : "暂不决定"
   }
   if (r.kind === InteractionKind.REVIEW) return "已审阅"
-  return r.answer?.pick ? "已选择" : "已回复"
+  return r.answer?.picks.length ? "已选择" : "已回复"
 }
 
 export const outcomeLabels: Record<string, string> = {

@@ -55,7 +55,7 @@ mcpcall ask title=是否分页 body=@in/card.md 'targets:=["discover#tabs"]' def
 poll '等待开发者回应的请求：1' pair status
 http -H 'Content-Type: application/json' POST $RPC/ListRequests '{"project":"'$PROJECT'"}'
 stdout '"session":\s*\{"id":\s*"s-mcp",\s*"client":\s*"pairtest",'
-http -H 'Content-Type: application/json' POST $RPC/Respond '{"project":"'$PROJECT'","id":"r-1","pick":"infinite","note":"先试试"}'
+http -H 'Content-Type: application/json' POST $RPC/Respond '{"project":"'$PROJECT'","id":"r-1","picks":["infinite"],"note":"先试试"}'
 wait ask
 stdout '^开发者选择方案 infinite（无限滚动）$'
 stdout '^备注：先试试$'

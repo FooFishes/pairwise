@@ -418,6 +418,7 @@ type askCard struct {
 	Title         string   `yaml:"title"`
 	Targets       []string `yaml:"targets"`
 	DefaultOption string   `yaml:"default_option"`
+	Multiple      bool     `yaml:"multiple"`
 }
 
 func (a *app) askCmd() *cobra.Command {
@@ -428,7 +429,8 @@ func (a *app) askCmd() *cobra.Command {
 	cmd := &cobra.Command{
 		Use:   "ask [--file <card.md>] [--timeout <s>]",
 		Short: "提交决策卡片并等待开发者决策（未指定 --file 时从 stdin 读取）",
-		Long: "输入为带 Frontmatter 的 Markdown：Frontmatter 包含 title，可选 targets（不带 @ 的 module#sec 列表）与 default_option；\n" +
+		Long: "输入为带 Frontmatter 的 Markdown：Frontmatter 包含 title，可选 targets（不带 @ 的 module#sec 列表）、default_option，\n" +
+			"以及方案不互斥、可多选时的 multiple: true；" +
 			"正文必须包含方案对比块 ```compare。等待超过 --timeout 时返回续等命令 `pair wait <request-id>`，请求保持等待状态。",
 		Args: cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
@@ -447,7 +449,7 @@ func (a *app) askCmd() *cobra.Command {
 					err = f.Node.Decode(&fm)
 				}
 				if err != nil {
-					return usagef("无法解析决策卡片的 Frontmatter：%v\n修复操作：Frontmatter 仅可包含 title、targets 与 default_option", err)
+					return usagef("无法解析决策卡片的 Frontmatter：%v\n修复操作：Frontmatter 仅可包含 title、targets、default_option 与 multiple", err)
 				}
 			}
 			c, project, err := dial(cmd)
@@ -455,7 +457,7 @@ func (a *app) askCmd() *cobra.Command {
 				return err
 			}
 			res, err := c.Ask(cmd.Context(), &pairv1.AskRequest{Project: project, Session: a.sessionRef(), Title: fm.Title, Body: in[end:],
-				Targets: fm.Targets, DefaultOption: fm.DefaultOption})
+				Targets: fm.Targets, DefaultOption: fm.DefaultOption, Multiple: fm.Multiple})
 			if err != nil {
 				return err
 			}

@@ -64,7 +64,7 @@ func (w *Workspace) Ask(ctx context.Context, req *pairv1.AskRequest) (*pairv1.As
 		Session: req.Session,
 		Branch:  branch,
 		Title:   req.Title,
-		Ask:     toCard(d, req.Targets, req.DefaultOption),
+		Ask:     toCard(d, req),
 	})
 	if err != nil {
 		return nil, err
@@ -253,7 +253,7 @@ func (w *Workspace) Respond(ctx context.Context, req *pairv1.RespondRequest) (*p
 // askAnswer 校验 ask 的回应只取一种: 方案、自定义回复或跳过.
 func askAnswer(card *pairv1.AskCard, req *pairv1.RespondRequest) (pairv1.InteractionState, *pairv1.Answer, error) {
 	n := 0
-	for _, set := range []bool{req.Pick != "", strings.TrimSpace(req.Reply) != "", req.Skip} {
+	for _, set := range []bool{len(req.Picks) > 0, strings.TrimSpace(req.Reply) != "", req.Skip} {
 		if set {
 			n++
 		}
@@ -264,12 +264,22 @@ func askAnswer(card *pairv1.AskCard, req *pairv1.RespondRequest) (pairv1.Interac
 	switch {
 	case req.Skip:
 		return stateSkipped, &pairv1.Answer{}, nil
-	case req.Pick != "":
-		i := slices.IndexFunc(card.Options, func(o *pairv1.BlockItem) bool { return o.Id == req.Pick })
-		if i < 0 {
-			return 0, nil, connect.NewError(connect.CodeInvalidArgument, fmt.Sprintf("决策卡片中不存在方案「%s」。\n修复操作：重新载入后选择卡片中的有效方案", req.Pick))
+	case len(req.Picks) > 0:
+		for _, id := range req.Picks {
+			if !slices.ContainsFunc(card.Options, func(o *pairv1.BlockItem) bool { return o.Id == id }) {
+				return 0, nil, connect.NewError(connect.CodeInvalidArgument, fmt.Sprintf("决策卡片中不存在方案「%s」。\n修复操作：重新载入后选择卡片中的有效方案", id))
+			}
 		}
-		return stateAnswered, &pairv1.Answer{Pick: req.Pick, PickTitle: card.Options[i].Title, Note: req.Note}, nil
+		if len(req.Picks) > 1 && !card.Multiple {
+			return 0, nil, connect.NewError(connect.CodeInvalidArgument, "该决策只能选择一个方案。\n修复操作：仅保留一个方案后重试")
+		}
+		a := &pairv1.Answer{Note: req.Note}
+		for _, o := range card.Options {
+			if slices.Contains(req.Picks, o.Id) {
+				a.Picks = append(a.Picks, &pairv1.Pick{Id: o.Id, Title: o.Title})
+			}
+		}
+		return stateAnswered, a, nil
 	}
 	return stateAnswered, &pairv1.Answer{Reply: req.Reply}, nil
 }

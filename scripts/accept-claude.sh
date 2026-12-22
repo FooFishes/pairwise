@@ -108,7 +108,7 @@ ID=$(request "$S1" ASK)
 check "ask 按会话 ID 发起请求" "[ -n '$ID' ]"
 sleep 3
 check "ask 等待回应时会话保持阻塞" "alive $P1"
-rpc Respond "{\"id\":\"$ID\",\"pick\":\"opt-b\",\"note\":\"NOTE-7F3\"}" >/dev/null
+rpc Respond "{\"id\":\"$ID\",\"picks\":[\"opt-b\"],\"note\":\"NOTE-7F3\"}" >/dev/null
 check "回应后会话解除阻塞" "finished $P1"
 check "ask 结果带回所选方案与备注" "results ask | grep -q '开发者选择方案 opt-b（按评分）' && results ask | grep -q '备注：NOTE-7F3'"
 check "Agent 拿到了所选方案" "final ask | grep -q 'opt-b'"
@@ -135,10 +135,10 @@ PB=$!
 IA=$(request "$SA" ASK)
 IB=$(request "$SB" ASK)
 check "两个会话各自发起请求" "[ -n '$IA' ] && [ -n '$IB' ] && [ '$IA' != '$IB' ]"
-rpc Respond "{\"id\":\"$IA\",\"pick\":\"opt-a\",\"note\":\"NOTE-A\"}" >/dev/null
+rpc Respond "{\"id\":\"$IA\",\"picks\":[\"opt-a\"],\"note\":\"NOTE-A\"}" >/dev/null
 check "回应甲后甲解除阻塞" "finished $PA"
 check "乙仍在等待" "alive $PB && [ \"\$(state $IB)\" = INTERACTION_STATE_PENDING ]"
-rpc Respond "{\"id\":\"$IB\",\"pick\":\"opt-b\",\"note\":\"NOTE-B\"}" >/dev/null
+rpc Respond "{\"id\":\"$IB\",\"picks\":[\"opt-b\"],\"note\":\"NOTE-B\"}" >/dev/null
 check "回应乙后乙解除阻塞" "finished $PB"
 check "各自拿到自己的结论" "results askA | grep -q 'NOTE-A' && ! results askA | grep -q 'NOTE-B' && results askB | grep -q 'NOTE-B' && ! results askB | grep -q 'NOTE-A'"
 

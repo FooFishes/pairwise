@@ -4,7 +4,7 @@ import { ArrowUpRightIcon, ChevronRightIcon } from "lucide-react"
 import { cn } from "cn"
 
 import { Blocks } from "@/components/blocks"
-import { Group, KindTile, LargeTitle } from "@/components/kit"
+import { Group, KindTile, LargeTitle, Title } from "@/components/kit"
 import { Outline } from "@/components/outline"
 import { CancelButton, Footer, Meta, StateChip } from "@/components/request-parts"
 import { ReviewView } from "@/components/review-view"
@@ -18,7 +18,7 @@ import { DocContext, useNav } from "@/lib/nav"
 import { useDoc, useRequests, useRespond } from "@/lib/queries"
 import { kindLabels, splitTarget } from "@/lib/rpc"
 import { useNow } from "@/lib/time"
-import { isPending, requestMeta, submitOnModEnter } from "@/lib/ui"
+import { isPending, plainTitle, requestMeta, submitOnModEnter } from "@/lib/ui"
 
 /** RequestView 是单个请求: 拍板或过目, 已结束时展示结论. */
 export function RequestView({ id }: { id: string }) {
@@ -57,7 +57,7 @@ export function RequestView({ id }: { id: string }) {
             {pending && <CancelButton id={r.id} className="ml-auto" />}
           </div>
         }
-        title={r.title}
+        title={<Title text={r.title} />}
         subtitle={<Meta items={[...requestMeta(r, now), ["编号", r.id]]} className="mt-1" />}
       />
       {r.kind === InteractionKind.ASK ? <AskView request={r} /> : <ReviewView request={r} />}
@@ -69,15 +69,18 @@ function AskView({ request: r }: { request: Interaction }) {
   const card = r.ask!
   const respond = useRespond()
   const pending = r.state === InteractionState.PENDING
-  const [pick, setPick] = useState("")
+  const [picks, setPicks] = useState<string[]>([])
   const [replying, setReplying] = useState(false)
   const [text, setText] = useState("")
-  const picked = card.options.find((o) => o.id === pick)
-  const ready = replying ? text.trim() !== "" : !!picked
+  const picked = card.options
+    .filter((o) => picks.includes(o.id))
+    .map((o) => `「${plainTitle(o.title)}」`)
+    .join("")
+  const ready = replying ? text.trim() !== "" : picks.length > 0
 
   const submit = () => {
     if (!ready || respond.isPending) return
-    respond.mutate(replying ? { id: r.id, reply: text.trim() } : { id: r.id, pick, note: text.trim() })
+    respond.mutate(replying ? { id: r.id, reply: text.trim() } : { id: r.id, picks, note: text.trim() })
   }
 
   return (
@@ -87,10 +90,11 @@ function AskView({ request: r }: { request: Interaction }) {
         value={{
           options: card.options,
           defaultOption: card.defaultOption,
-          picked: pending ? pick : (r.answer?.pick ?? ""),
+          multiple: card.multiple,
+          picked: pending ? picks : (r.answer?.picks.map((p) => p.id) ?? []),
           onPick: pending
             ? (id) => {
-                setPick(id)
+                setPicks(!card.multiple ? [id] : picks.includes(id) ? picks.filter((p) => p !== id) : [...picks, id])
                 setReplying(false)
               }
             : undefined,
@@ -101,7 +105,7 @@ function AskView({ request: r }: { request: Interaction }) {
             blocks={card.blocks}
             className={cn(
               "mt-5 rounded-2xl bg-card px-4 py-4 shadow-card",
-              pending && replying && "[&_[role=radiogroup]]:opacity-45",
+              pending && replying && "[&_[data-choices]]:opacity-45",
             )}
           />
         </DocContext>
@@ -114,7 +118,7 @@ function AskView({ request: r }: { request: Interaction }) {
             <Textarea
               value={text}
               rows={1}
-              placeholder={replying ? "输入自定义回复…" : picked ? `为「${picked.title}」添加备注（可选）` : "添加备注（可选）"}
+              placeholder={replying ? "输入自定义回复…" : picked ? `为${picked}添加备注（可选）` : "添加备注（可选）"}
               className="max-h-40 bg-card shadow-card focus-visible:shadow-none"
               onChange={(e) => setText(e.target.value)}
               onKeyDown={submitOnModEnter(submit)}
@@ -129,14 +133,14 @@ function AskView({ request: r }: { request: Interaction }) {
                 className="px-2.5 aria-pressed:bg-primary/12"
                 onClick={() => {
                   setReplying((v) => !v)
-                  setPick("")
+                  setPicks([])
                 }}
               >
                 自定义回复
               </Button>
               <Kbd className="ml-auto hidden sm:inline-flex">⌘↩</Kbd>
               <Button size="lg" className="min-w-0 max-sm:ml-auto max-sm:px-3.5" disabled={!ready || respond.isPending} onClick={submit}>
-                <span className="truncate">{replying ? "发送回复" : picked ? `选择「${picked.title}」` : "确认选择"}</span>
+                <span className="truncate">{replying ? "发送回复" : picks.length > 1 ? `选择 ${picks.length} 个方案` : picked ? `选择${picked}` : "确认选择"}</span>
               </Button>
             </div>
           </Footer>
@@ -152,8 +156,8 @@ function AskOutcome({ request: r }: { request: Interaction }) {
   const card = r.ask!
   const def = card.options.find((o) => o.id === card.defaultOption)
   let lines: [string, string][] = []
-  if (r.state === InteractionState.SKIPPED) lines = def ? [["默认方案", def.title]] : []
-  else if (a?.pick) lines = [["所选方案", a.pickTitle || a.pick], ...(a.note ? [["备注", a.note] as [string, string]] : [])]
+  if (r.state === InteractionState.SKIPPED) lines = def ? [["默认方案", plainTitle(def.title)]] : []
+  else if (a?.picks.length) lines = [["所选方案", a.picks.map((p) => plainTitle(p.title || p.id)).join("\n")], ...(a.note ? [["备注", a.note] as [string, string]] : [])]
   else if (a?.reply) lines = [["自定义回复", a.reply]]
   if (lines.length === 0) return null
   return (

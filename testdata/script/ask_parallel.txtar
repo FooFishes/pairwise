@@ -33,7 +33,7 @@ pair status
 stdout '等待开发者回应的请求：1'
 
 # 再回应 s1: 选方案并附备注.
-http -H 'Content-Type: application/json' POST $RPC/Respond '{"project":"'$PROJECT'","id":"r-1","pick":"opt-b","note":"先保留, 下版再议"}'
+http -H 'Content-Type: application/json' POST $RPC/Respond '{"project":"'$PROJECT'","id":"r-1","picks":["opt-b"],"note":"先保留, 下版再议"}'
 wait s1
 stdout '^请求 r-1「歇业门店如何展示」$'
 stdout '^开发者选择方案 opt-b（全部保留）$'
@@ -48,7 +48,7 @@ stdout '^下一步：按开发者结论继续执行'
 stdout '请求「r-1」已结束'
 stdin in/card.md
 pair ask --timeout 1
-! http -H 'Content-Type: application/json' POST $RPC/Respond '{"project":"'$PROJECT'","id":"r-3","pick":"opt-c"}'
+! http -H 'Content-Type: application/json' POST $RPC/Respond '{"project":"'$PROJECT'","id":"r-3","picks":["opt-c"]}'
 stdout '决策卡片中不存在方案「opt-c」'
 
 # 自定义回复; 开发者也可以取消.
@@ -61,6 +61,13 @@ http -H 'Content-Type: application/json' POST $RPC/Respond '{"project":"'$PROJEC
 pair wait r-4
 stdout '^请求 r-4「歇业门店如何展示」已取消，未收到开发者回应$'
 stdout '^下一步：如实告知开发者该请求未收到回应，不要自行假定结论$'
+
+# 方案不互斥时可以多选, 结果按卡片中的顺序列出.
+stdin in/card-multiple.md
+pair ask --timeout 1
+http -H 'Content-Type: application/json' POST $RPC/Respond '{"project":"'$PROJECT'","id":"r-5","picks":["b","a"]}'
+pair wait r-5
+stdout '^开发者选择方案 a（方案 A）、b（方案 B）$'
 
 # 卡片校验: 缺少方案对比块或默认方案不在其中时拒绝, 退出码 2.
 stdin in/card-bad.md
@@ -106,6 +113,17 @@ title: 早期取舍
 ---
 还没有模块文档时的取舍.
 
+```compare 方案 {#options}
+#### 方案 A {#a}
+甲.
+#### 方案 B {#b}
+乙.
+```
+-- in/card-multiple.md --
+---
+title: 保留哪些入口
+multiple: true
+---
 ```compare 方案 {#options}
 #### 方案 A {#a}
 甲.
