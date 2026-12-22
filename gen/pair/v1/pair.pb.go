@@ -349,7 +349,7 @@ type InteractionState int32
 const (
 	InteractionState_INTERACTION_STATE_UNSPECIFIED InteractionState = 0
 	InteractionState_INTERACTION_STATE_PENDING     InteractionState = 1
-	// 开发者选了方案、写了自定义回复, 或过目点了「通过 / 继续」.
+	// 开发者选了方案、写了自定义回复, 或提交了审阅.
 	InteractionState_INTERACTION_STATE_ANSWERED InteractionState = 2
 	// 仅 ask: 按默认 / 暂不决定.
 	InteractionState_INTERACTION_STATE_SKIPPED InteractionState = 3
@@ -516,13 +516,15 @@ func (NoteState) EnumDescriptor() ([]byte, []int) {
 	return file_pair_v1_pair_proto_rawDescGZIP(), []int{8}
 }
 
-// NoteMethod 是意见的送出方式. 目前只有复制; 之后增加的送出方式各占一个取值.
+// NoteMethod 是意见的送出方式.
 type NoteMethod int32
 
 const (
 	NoteMethod_NOTE_METHOD_UNSPECIFIED NoteMethod = 0
 	// 工作台把意见整理成文字, 开发者复制后粘贴给 Agent.
 	NoteMethod_NOTE_METHOD_COPY NoteMethod = 1
+	// 开发者提交审阅时, 落在审阅范围内的意见随回应返回给 Agent.
+	NoteMethod_NOTE_METHOD_REVIEW NoteMethod = 2
 )
 
 // Enum value maps for NoteMethod.
@@ -530,10 +532,12 @@ var (
 	NoteMethod_name = map[int32]string{
 		0: "NOTE_METHOD_UNSPECIFIED",
 		1: "NOTE_METHOD_COPY",
+		2: "NOTE_METHOD_REVIEW",
 	}
 	NoteMethod_value = map[string]int32{
 		"NOTE_METHOD_UNSPECIFIED": 0,
 		"NOTE_METHOD_COPY":        1,
+		"NOTE_METHOD_REVIEW":      2,
 	}
 )
 
@@ -1951,9 +1955,8 @@ type ReviewOutcome struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// doc#sec
 	Target string `protobuf:"bytes,1,opt,name=target,proto3" json:"target,omitempty"`
-	// confirmed | edited | noted | untouched
+	// confirmed | edited | noted | pending | untouched
 	Outcome string `protobuf:"bytes,2,opt,name=outcome,proto3" json:"outcome,omitempty"`
-	Note    string `protobuf:"bytes,3,opt,name=note,proto3" json:"note,omitempty"`
 	// 相对过目起点的统一格式差异, 区块未被编辑时为空.
 	Diff          string `protobuf:"bytes,4,opt,name=diff,proto3" json:"diff,omitempty"`
 	unknownFields protoimpl.UnknownFields
@@ -2004,13 +2007,6 @@ func (x *ReviewOutcome) GetOutcome() string {
 	return ""
 }
 
-func (x *ReviewOutcome) GetNote() string {
-	if x != nil {
-		return x.Note
-	}
-	return ""
-}
-
 func (x *ReviewOutcome) GetDiff() string {
 	if x != nil {
 		return x.Diff
@@ -2030,7 +2026,9 @@ type Answer struct {
 	Comment  string           `protobuf:"bytes,5,opt,name=comment,proto3" json:"comment,omitempty"`
 	Sections []*ReviewOutcome `protobuf:"bytes,6,rep,name=sections,proto3" json:"sections,omitempty"`
 	// review: 回应时各文档的最新 base.
-	Bases         []*DocBase `protobuf:"bytes,7,rep,name=bases,proto3" json:"bases,omitempty"`
+	Bases []*DocBase `protobuf:"bytes,7,rep,name=bases,proto3" json:"bases,omitempty"`
+	// review: 随审阅送达的意见, 按写下的顺序排列.
+	Notes         []*Note `protobuf:"bytes,8,rep,name=notes,proto3" json:"notes,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -2103,6 +2101,13 @@ func (x *Answer) GetSections() []*ReviewOutcome {
 func (x *Answer) GetBases() []*DocBase {
 	if x != nil {
 		return x.Bases
+	}
+	return nil
+}
+
+func (x *Answer) GetNotes() []*Note {
+	if x != nil {
+		return x.Notes
 	}
 	return nil
 }
@@ -2287,30 +2292,30 @@ func (x *Interaction) GetAnswer() *Answer {
 	return nil
 }
 
-// SectionNote 是过目时对单个区块的意见.
-type SectionNote struct {
+// SectionHash 是开发者看到的一个区块及其哈希.
+type SectionHash struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// doc#sec
 	Target        string `protobuf:"bytes,1,opt,name=target,proto3" json:"target,omitempty"`
-	Note          string `protobuf:"bytes,2,opt,name=note,proto3" json:"note,omitempty"`
+	Hash          string `protobuf:"bytes,2,opt,name=hash,proto3" json:"hash,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
-func (x *SectionNote) Reset() {
-	*x = SectionNote{}
+func (x *SectionHash) Reset() {
+	*x = SectionHash{}
 	mi := &file_pair_v1_pair_proto_msgTypes[19]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
 
-func (x *SectionNote) String() string {
+func (x *SectionHash) String() string {
 	return protoimpl.X.MessageStringOf(x)
 }
 
-func (*SectionNote) ProtoMessage() {}
+func (*SectionHash) ProtoMessage() {}
 
-func (x *SectionNote) ProtoReflect() protoreflect.Message {
+func (x *SectionHash) ProtoReflect() protoreflect.Message {
 	mi := &file_pair_v1_pair_proto_msgTypes[19]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
@@ -2322,21 +2327,21 @@ func (x *SectionNote) ProtoReflect() protoreflect.Message {
 	return mi.MessageOf(x)
 }
 
-// Deprecated: Use SectionNote.ProtoReflect.Descriptor instead.
-func (*SectionNote) Descriptor() ([]byte, []int) {
+// Deprecated: Use SectionHash.ProtoReflect.Descriptor instead.
+func (*SectionHash) Descriptor() ([]byte, []int) {
 	return file_pair_v1_pair_proto_rawDescGZIP(), []int{19}
 }
 
-func (x *SectionNote) GetTarget() string {
+func (x *SectionHash) GetTarget() string {
 	if x != nil {
 		return x.Target
 	}
 	return ""
 }
 
-func (x *SectionNote) GetNote() string {
+func (x *SectionHash) GetHash() string {
 	if x != nil {
-		return x.Note
+		return x.Hash
 	}
 	return ""
 }
@@ -5619,9 +5624,12 @@ type RespondRequest struct {
 	Skip bool `protobuf:"varint,5,opt,name=skip,proto3" json:"skip,omitempty"`
 	// 开发者取消.
 	Cancel bool `protobuf:"varint,6,opt,name=cancel,proto3" json:"cancel,omitempty"`
-	// review: 总体意见与单个区块的意见.
-	Comment       string         `protobuf:"bytes,7,opt,name=comment,proto3" json:"comment,omitempty"`
-	SectionNotes  []*SectionNote `protobuf:"bytes,8,rep,name=section_notes,json=sectionNotes,proto3" json:"section_notes,omitempty"`
+	// review: 总体意见.
+	Comment string `protobuf:"bytes,7,opt,name=comment,proto3" json:"comment,omitempty"`
+	// review: 随审阅送达的意见, 须仍在队列中.
+	NoteIds []string `protobuf:"bytes,9,rep,name=note_ids,json=noteIds,proto3" json:"note_ids,omitempty"`
+	// review: 随审阅确认的区块, 内容与 hash 不一致时拒绝整个回应.
+	Confirm       []*SectionHash `protobuf:"bytes,10,rep,name=confirm,proto3" json:"confirm,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -5712,9 +5720,16 @@ func (x *RespondRequest) GetComment() string {
 	return ""
 }
 
-func (x *RespondRequest) GetSectionNotes() []*SectionNote {
+func (x *RespondRequest) GetNoteIds() []string {
 	if x != nil {
-		return x.SectionNotes
+		return x.NoteIds
+	}
+	return nil
+}
+
+func (x *RespondRequest) GetConfirm() []*SectionHash {
+	if x != nil {
+		return x.Confirm
 	}
 	return nil
 }
@@ -7542,19 +7557,19 @@ const file_pair_v1_pair_proto_rawDesc = "" +
 	"ReviewSpec\x12\x18\n" +
 	"\amessage\x18\x01 \x01(\tR\amessage\x12\x18\n" +
 	"\atargets\x18\x02 \x03(\tR\atargets\x122\n" +
-	"\bsections\x18\x03 \x03(\v2\x16.pair.v1.ReviewSectionR\bsections\"i\n" +
+	"\bsections\x18\x03 \x03(\v2\x16.pair.v1.ReviewSectionR\bsections\"[\n" +
 	"\rReviewOutcome\x12\x16\n" +
 	"\x06target\x18\x01 \x01(\tR\x06target\x12\x18\n" +
 	"\aoutcome\x18\x02 \x01(\tR\aoutcome\x12\x12\n" +
-	"\x04note\x18\x03 \x01(\tR\x04note\x12\x12\n" +
-	"\x04diff\x18\x04 \x01(\tR\x04diff\"\xd9\x01\n" +
+	"\x04diff\x18\x04 \x01(\tR\x04diffJ\x04\b\x03\x10\x04\"\xfe\x01\n" +
 	"\x06Answer\x12#\n" +
 	"\x05picks\x18\t \x03(\v2\r.pair.v1.PickR\x05picks\x12\x12\n" +
 	"\x04note\x18\x03 \x01(\tR\x04note\x12\x14\n" +
 	"\x05reply\x18\x04 \x01(\tR\x05reply\x12\x18\n" +
 	"\acomment\x18\x05 \x01(\tR\acomment\x122\n" +
 	"\bsections\x18\x06 \x03(\v2\x16.pair.v1.ReviewOutcomeR\bsections\x12&\n" +
-	"\x05bases\x18\a \x03(\v2\x10.pair.v1.DocBaseR\x05basesJ\x04\b\x01\x10\x02J\x04\b\x02\x10\x03\",\n" +
+	"\x05bases\x18\a \x03(\v2\x10.pair.v1.DocBaseR\x05bases\x12#\n" +
+	"\x05notes\x18\b \x03(\v2\r.pair.v1.NoteR\x05notesJ\x04\b\x01\x10\x02J\x04\b\x02\x10\x03\",\n" +
 	"\x04Pick\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x14\n" +
 	"\x05title\x18\x02 \x01(\tR\x05title\"\x8f\x03\n" +
@@ -7572,9 +7587,9 @@ const file_pair_v1_pair_proto_rawDesc = "" +
 	"\x06review\x18\n" +
 	" \x01(\v2\x13.pair.v1.ReviewSpecR\x06review\x12'\n" +
 	"\x06answer\x18\v \x01(\v2\x0f.pair.v1.AnswerR\x06answer\"9\n" +
-	"\vSectionNote\x12\x16\n" +
+	"\vSectionHash\x12\x16\n" +
 	"\x06target\x18\x01 \x01(\tR\x06target\x12\x12\n" +
-	"\x04note\x18\x02 \x01(\tR\x04note\"\r\n" +
+	"\x04hash\x18\x02 \x01(\tR\x04hash\"\r\n" +
 	"\vPingRequest\"\x8f\x01\n" +
 	"\fPingResponse\x12\x18\n" +
 	"\aversion\x18\x01 \x01(\tR\aversion\x12 \n" +
@@ -7788,7 +7803,7 @@ const file_pair_v1_pair_proto_rawDesc = "" +
 	"\ftimeout_secs\x18\x02 \x01(\x05R\vtimeoutSecs\x120\n" +
 	"\x14cancel_on_disconnect\x18\x03 \x01(\bR\x12cancelOnDisconnect\">\n" +
 	"\fWaitResponse\x12.\n" +
-	"\arequest\x18\x01 \x01(\v2\x14.pair.v1.InteractionR\arequest\"\x81\x02\n" +
+	"\arequest\x18\x01 \x01(\v2\x14.pair.v1.InteractionR\arequest\"\x97\x02\n" +
 	"\x0eRespondRequest\x12\x18\n" +
 	"\aproject\x18\x0f \x01(\tR\aproject\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x14\n" +
@@ -7797,8 +7812,10 @@ const file_pair_v1_pair_proto_rawDesc = "" +
 	"\x05reply\x18\x04 \x01(\tR\x05reply\x12\x12\n" +
 	"\x04skip\x18\x05 \x01(\bR\x04skip\x12\x16\n" +
 	"\x06cancel\x18\x06 \x01(\bR\x06cancel\x12\x18\n" +
-	"\acomment\x18\a \x01(\tR\acomment\x129\n" +
-	"\rsection_notes\x18\b \x03(\v2\x14.pair.v1.SectionNoteR\fsectionNotesJ\x04\b\x02\x10\x03\"A\n" +
+	"\acomment\x18\a \x01(\tR\acomment\x12\x19\n" +
+	"\bnote_ids\x18\t \x03(\tR\anoteIds\x12.\n" +
+	"\aconfirm\x18\n" +
+	" \x03(\v2\x14.pair.v1.SectionHashR\aconfirmJ\x04\b\x02\x10\x03J\x04\b\b\x10\t\"A\n" +
 	"\x0fRespondResponse\x12.\n" +
 	"\arequest\x18\x01 \x01(\v2\x14.pair.v1.InteractionR\arequest\"V\n" +
 	"\x13ListRequestsRequest\x12\x18\n" +
@@ -7965,11 +7982,12 @@ const file_pair_v1_pair_proto_rawDesc = "" +
 	"\tNoteState\x12\x1a\n" +
 	"\x16NOTE_STATE_UNSPECIFIED\x10\x00\x12\x15\n" +
 	"\x11NOTE_STATE_QUEUED\x10\x01\x12\x18\n" +
-	"\x14NOTE_STATE_DELIVERED\x10\x02*?\n" +
+	"\x14NOTE_STATE_DELIVERED\x10\x02*W\n" +
 	"\n" +
 	"NoteMethod\x12\x1b\n" +
 	"\x17NOTE_METHOD_UNSPECIFIED\x10\x00\x12\x14\n" +
-	"\x10NOTE_METHOD_COPY\x10\x01*\x8c\x01\n" +
+	"\x10NOTE_METHOD_COPY\x10\x01\x12\x16\n" +
+	"\x12NOTE_METHOD_REVIEW\x10\x02*\x8c\x01\n" +
 	"\x0eChangePartKind\x12 \n" +
 	"\x1cCHANGE_PART_KIND_UNSPECIFIED\x10\x00\x12\x1c\n" +
 	"\x18CHANGE_PART_KIND_SECTION\x10\x01\x12\x1d\n" +
@@ -8063,7 +8081,7 @@ var file_pair_v1_pair_proto_goTypes = []any{
 	(*Answer)(nil),                 // 27: pair.v1.Answer
 	(*Pick)(nil),                   // 28: pair.v1.Pick
 	(*Interaction)(nil),            // 29: pair.v1.Interaction
-	(*SectionNote)(nil),            // 30: pair.v1.SectionNote
+	(*SectionHash)(nil),            // 30: pair.v1.SectionHash
 	(*PingRequest)(nil),            // 31: pair.v1.PingRequest
 	(*PingResponse)(nil),           // 32: pair.v1.PingResponse
 	(*ShutdownRequest)(nil),        // 33: pair.v1.ShutdownRequest
@@ -8175,138 +8193,139 @@ var file_pair_v1_pair_proto_depIdxs = []int32{
 	28,  // 20: pair.v1.Answer.picks:type_name -> pair.v1.Pick
 	26,  // 21: pair.v1.Answer.sections:type_name -> pair.v1.ReviewOutcome
 	21,  // 22: pair.v1.Answer.bases:type_name -> pair.v1.DocBase
-	5,   // 23: pair.v1.Interaction.kind:type_name -> pair.v1.InteractionKind
-	6,   // 24: pair.v1.Interaction.state:type_name -> pair.v1.InteractionState
-	22,  // 25: pair.v1.Interaction.session:type_name -> pair.v1.SessionRef
-	23,  // 26: pair.v1.Interaction.ask:type_name -> pair.v1.AskCard
-	25,  // 27: pair.v1.Interaction.review:type_name -> pair.v1.ReviewSpec
-	27,  // 28: pair.v1.Interaction.answer:type_name -> pair.v1.Answer
-	37,  // 29: pair.v1.GetSettingsResponse.settings:type_name -> pair.v1.Settings
-	37,  // 30: pair.v1.UpdateSettingsResponse.settings:type_name -> pair.v1.Settings
-	11,  // 31: pair.v1.OpenProjectResponse.project:type_name -> pair.v1.Project
-	11,  // 32: pair.v1.ListProjectsResponse.projects:type_name -> pair.v1.Project
-	12,  // 33: pair.v1.ListDirsResponse.dirs:type_name -> pair.v1.Dir
-	19,  // 34: pair.v1.StatusResponse.docs:type_name -> pair.v1.DocSummary
-	0,   // 35: pair.v1.ListDocsRequest.kind:type_name -> pair.v1.DocKind
-	19,  // 36: pair.v1.ListDocsResponse.docs:type_name -> pair.v1.DocSummary
-	0,   // 37: pair.v1.GetDocRequest.kind:type_name -> pair.v1.DocKind
-	20,  // 38: pair.v1.GetDocResponse.doc:type_name -> pair.v1.Doc
-	20,  // 39: pair.v1.ShowResponse.doc:type_name -> pair.v1.Doc
-	16,  // 40: pair.v1.ShowResponse.sketches:type_name -> pair.v1.Sketch
-	19,  // 41: pair.v1.LookupResult.docs:type_name -> pair.v1.DocSummary
-	59,  // 42: pair.v1.LookupResponse.results:type_name -> pair.v1.LookupResult
-	18,  // 43: pair.v1.CheckResponse.diagnostics:type_name -> pair.v1.Diagnostic
-	64,  // 44: pair.v1.ExportResponse.docs:type_name -> pair.v1.ExportedDoc
-	116, // 45: pair.v1.UpdateRequest.sketches:type_name -> pair.v1.UpdateRequest.SketchesEntry
-	22,  // 46: pair.v1.UpdateRequest.session:type_name -> pair.v1.SessionRef
-	71,  // 47: pair.v1.DeleteRequest.targets:type_name -> pair.v1.DeleteTarget
-	22,  // 48: pair.v1.DeleteRequest.session:type_name -> pair.v1.SessionRef
-	73,  // 49: pair.v1.DeleteResponse.docs:type_name -> pair.v1.DeletedDoc
-	7,   // 50: pair.v1.EditPointRequest.op:type_name -> pair.v1.PointOp
-	22,  // 51: pair.v1.AskRequest.session:type_name -> pair.v1.SessionRef
-	29,  // 52: pair.v1.AskResponse.request:type_name -> pair.v1.Interaction
-	22,  // 53: pair.v1.ReviewRequest.session:type_name -> pair.v1.SessionRef
-	29,  // 54: pair.v1.ReviewResponse.request:type_name -> pair.v1.Interaction
-	29,  // 55: pair.v1.WaitResponse.request:type_name -> pair.v1.Interaction
-	30,  // 56: pair.v1.RespondRequest.section_notes:type_name -> pair.v1.SectionNote
-	29,  // 57: pair.v1.RespondResponse.request:type_name -> pair.v1.Interaction
-	29,  // 58: pair.v1.ListRequestsResponse.requests:type_name -> pair.v1.Interaction
-	0,   // 59: pair.v1.NotePlace.kind:type_name -> pair.v1.DocKind
-	8,   // 60: pair.v1.Note.state:type_name -> pair.v1.NoteState
-	94,  // 61: pair.v1.Note.place:type_name -> pair.v1.NotePlace
-	9,   // 62: pair.v1.Note.method:type_name -> pair.v1.NoteMethod
-	95,  // 63: pair.v1.AddNoteResponse.note:type_name -> pair.v1.Note
-	95,  // 64: pair.v1.EditNoteResponse.note:type_name -> pair.v1.Note
-	95,  // 65: pair.v1.ListNotesResponse.notes:type_name -> pair.v1.Note
-	9,   // 66: pair.v1.DeliverNotesRequest.method:type_name -> pair.v1.NoteMethod
-	95,  // 67: pair.v1.DeliverNotesResponse.notes:type_name -> pair.v1.Note
-	10,  // 68: pair.v1.ChangePart.kind:type_name -> pair.v1.ChangePartKind
-	0,   // 69: pair.v1.Change.kind:type_name -> pair.v1.DocKind
-	22,  // 70: pair.v1.Change.session:type_name -> pair.v1.SessionRef
-	108, // 71: pair.v1.Change.parts:type_name -> pair.v1.ChangePart
-	109, // 72: pair.v1.ListChangesResponse.changes:type_name -> pair.v1.Change
-	22,  // 73: pair.v1.SessionActivity.session:type_name -> pair.v1.SessionRef
-	29,  // 74: pair.v1.SessionActivity.waiting:type_name -> pair.v1.Interaction
-	112, // 75: pair.v1.ListSessionsResponse.sessions:type_name -> pair.v1.SessionActivity
-	31,  // 76: pair.v1.DaemonService.Ping:input_type -> pair.v1.PingRequest
-	33,  // 77: pair.v1.DaemonService.Shutdown:input_type -> pair.v1.ShutdownRequest
-	42,  // 78: pair.v1.DaemonService.OpenProject:input_type -> pair.v1.OpenProjectRequest
-	44,  // 79: pair.v1.DaemonService.ListProjects:input_type -> pair.v1.ListProjectsRequest
-	46,  // 80: pair.v1.DaemonService.RemoveProject:input_type -> pair.v1.RemoveProjectRequest
-	48,  // 81: pair.v1.DaemonService.ListDirs:input_type -> pair.v1.ListDirsRequest
-	35,  // 82: pair.v1.DaemonService.GetSettings:input_type -> pair.v1.GetSettingsRequest
-	36,  // 83: pair.v1.DaemonService.UpdateSettings:input_type -> pair.v1.UpdateSettingsRequest
-	40,  // 84: pair.v1.DaemonService.IssueLogin:input_type -> pair.v1.IssueLoginRequest
-	50,  // 85: pair.v1.PairService.Status:input_type -> pair.v1.StatusRequest
-	52,  // 86: pair.v1.PairService.ListDocs:input_type -> pair.v1.ListDocsRequest
-	54,  // 87: pair.v1.PairService.GetDoc:input_type -> pair.v1.GetDocRequest
-	56,  // 88: pair.v1.PairService.Show:input_type -> pair.v1.ShowRequest
-	58,  // 89: pair.v1.PairService.Lookup:input_type -> pair.v1.LookupRequest
-	61,  // 90: pair.v1.PairService.Check:input_type -> pair.v1.CheckRequest
-	63,  // 91: pair.v1.PairService.Export:input_type -> pair.v1.ExportRequest
-	66,  // 92: pair.v1.PairService.SectionDiff:input_type -> pair.v1.SectionDiffRequest
-	68,  // 93: pair.v1.PairService.Update:input_type -> pair.v1.UpdateRequest
-	70,  // 94: pair.v1.PairService.Delete:input_type -> pair.v1.DeleteRequest
-	74,  // 95: pair.v1.PairService.Edit:input_type -> pair.v1.EditRequest
-	76,  // 96: pair.v1.PairService.EditPoint:input_type -> pair.v1.EditPointRequest
-	78,  // 97: pair.v1.PairService.Confirm:input_type -> pair.v1.ConfirmRequest
-	80,  // 98: pair.v1.PairService.Undo:input_type -> pair.v1.UndoRequest
-	82,  // 99: pair.v1.PairService.Ask:input_type -> pair.v1.AskRequest
-	84,  // 100: pair.v1.PairService.Review:input_type -> pair.v1.ReviewRequest
-	86,  // 101: pair.v1.PairService.Wait:input_type -> pair.v1.WaitRequest
-	88,  // 102: pair.v1.PairService.Respond:input_type -> pair.v1.RespondRequest
-	90,  // 103: pair.v1.PairService.ListRequests:input_type -> pair.v1.ListRequestsRequest
-	92,  // 104: pair.v1.PairService.Hook:input_type -> pair.v1.HookRequest
-	96,  // 105: pair.v1.PairService.AddNote:input_type -> pair.v1.AddNoteRequest
-	98,  // 106: pair.v1.PairService.EditNote:input_type -> pair.v1.EditNoteRequest
-	100, // 107: pair.v1.PairService.DeleteNote:input_type -> pair.v1.DeleteNoteRequest
-	102, // 108: pair.v1.PairService.ListNotes:input_type -> pair.v1.ListNotesRequest
-	104, // 109: pair.v1.PairService.DeliverNotes:input_type -> pair.v1.DeliverNotesRequest
-	106, // 110: pair.v1.PairService.EditSketch:input_type -> pair.v1.EditSketchRequest
-	110, // 111: pair.v1.PairService.ListChanges:input_type -> pair.v1.ListChangesRequest
-	113, // 112: pair.v1.PairService.ListSessions:input_type -> pair.v1.ListSessionsRequest
-	32,  // 113: pair.v1.DaemonService.Ping:output_type -> pair.v1.PingResponse
-	34,  // 114: pair.v1.DaemonService.Shutdown:output_type -> pair.v1.ShutdownResponse
-	43,  // 115: pair.v1.DaemonService.OpenProject:output_type -> pair.v1.OpenProjectResponse
-	45,  // 116: pair.v1.DaemonService.ListProjects:output_type -> pair.v1.ListProjectsResponse
-	47,  // 117: pair.v1.DaemonService.RemoveProject:output_type -> pair.v1.RemoveProjectResponse
-	49,  // 118: pair.v1.DaemonService.ListDirs:output_type -> pair.v1.ListDirsResponse
-	38,  // 119: pair.v1.DaemonService.GetSettings:output_type -> pair.v1.GetSettingsResponse
-	39,  // 120: pair.v1.DaemonService.UpdateSettings:output_type -> pair.v1.UpdateSettingsResponse
-	41,  // 121: pair.v1.DaemonService.IssueLogin:output_type -> pair.v1.IssueLoginResponse
-	51,  // 122: pair.v1.PairService.Status:output_type -> pair.v1.StatusResponse
-	53,  // 123: pair.v1.PairService.ListDocs:output_type -> pair.v1.ListDocsResponse
-	55,  // 124: pair.v1.PairService.GetDoc:output_type -> pair.v1.GetDocResponse
-	57,  // 125: pair.v1.PairService.Show:output_type -> pair.v1.ShowResponse
-	60,  // 126: pair.v1.PairService.Lookup:output_type -> pair.v1.LookupResponse
-	62,  // 127: pair.v1.PairService.Check:output_type -> pair.v1.CheckResponse
-	65,  // 128: pair.v1.PairService.Export:output_type -> pair.v1.ExportResponse
-	67,  // 129: pair.v1.PairService.SectionDiff:output_type -> pair.v1.SectionDiffResponse
-	69,  // 130: pair.v1.PairService.Update:output_type -> pair.v1.UpdateResponse
-	72,  // 131: pair.v1.PairService.Delete:output_type -> pair.v1.DeleteResponse
-	75,  // 132: pair.v1.PairService.Edit:output_type -> pair.v1.EditResponse
-	77,  // 133: pair.v1.PairService.EditPoint:output_type -> pair.v1.EditPointResponse
-	79,  // 134: pair.v1.PairService.Confirm:output_type -> pair.v1.ConfirmResponse
-	81,  // 135: pair.v1.PairService.Undo:output_type -> pair.v1.UndoResponse
-	83,  // 136: pair.v1.PairService.Ask:output_type -> pair.v1.AskResponse
-	85,  // 137: pair.v1.PairService.Review:output_type -> pair.v1.ReviewResponse
-	87,  // 138: pair.v1.PairService.Wait:output_type -> pair.v1.WaitResponse
-	89,  // 139: pair.v1.PairService.Respond:output_type -> pair.v1.RespondResponse
-	91,  // 140: pair.v1.PairService.ListRequests:output_type -> pair.v1.ListRequestsResponse
-	93,  // 141: pair.v1.PairService.Hook:output_type -> pair.v1.HookResponse
-	97,  // 142: pair.v1.PairService.AddNote:output_type -> pair.v1.AddNoteResponse
-	99,  // 143: pair.v1.PairService.EditNote:output_type -> pair.v1.EditNoteResponse
-	101, // 144: pair.v1.PairService.DeleteNote:output_type -> pair.v1.DeleteNoteResponse
-	103, // 145: pair.v1.PairService.ListNotes:output_type -> pair.v1.ListNotesResponse
-	105, // 146: pair.v1.PairService.DeliverNotes:output_type -> pair.v1.DeliverNotesResponse
-	107, // 147: pair.v1.PairService.EditSketch:output_type -> pair.v1.EditSketchResponse
-	111, // 148: pair.v1.PairService.ListChanges:output_type -> pair.v1.ListChangesResponse
-	114, // 149: pair.v1.PairService.ListSessions:output_type -> pair.v1.ListSessionsResponse
-	113, // [113:150] is the sub-list for method output_type
-	76,  // [76:113] is the sub-list for method input_type
-	76,  // [76:76] is the sub-list for extension type_name
-	76,  // [76:76] is the sub-list for extension extendee
-	0,   // [0:76] is the sub-list for field type_name
+	95,  // 23: pair.v1.Answer.notes:type_name -> pair.v1.Note
+	5,   // 24: pair.v1.Interaction.kind:type_name -> pair.v1.InteractionKind
+	6,   // 25: pair.v1.Interaction.state:type_name -> pair.v1.InteractionState
+	22,  // 26: pair.v1.Interaction.session:type_name -> pair.v1.SessionRef
+	23,  // 27: pair.v1.Interaction.ask:type_name -> pair.v1.AskCard
+	25,  // 28: pair.v1.Interaction.review:type_name -> pair.v1.ReviewSpec
+	27,  // 29: pair.v1.Interaction.answer:type_name -> pair.v1.Answer
+	37,  // 30: pair.v1.GetSettingsResponse.settings:type_name -> pair.v1.Settings
+	37,  // 31: pair.v1.UpdateSettingsResponse.settings:type_name -> pair.v1.Settings
+	11,  // 32: pair.v1.OpenProjectResponse.project:type_name -> pair.v1.Project
+	11,  // 33: pair.v1.ListProjectsResponse.projects:type_name -> pair.v1.Project
+	12,  // 34: pair.v1.ListDirsResponse.dirs:type_name -> pair.v1.Dir
+	19,  // 35: pair.v1.StatusResponse.docs:type_name -> pair.v1.DocSummary
+	0,   // 36: pair.v1.ListDocsRequest.kind:type_name -> pair.v1.DocKind
+	19,  // 37: pair.v1.ListDocsResponse.docs:type_name -> pair.v1.DocSummary
+	0,   // 38: pair.v1.GetDocRequest.kind:type_name -> pair.v1.DocKind
+	20,  // 39: pair.v1.GetDocResponse.doc:type_name -> pair.v1.Doc
+	20,  // 40: pair.v1.ShowResponse.doc:type_name -> pair.v1.Doc
+	16,  // 41: pair.v1.ShowResponse.sketches:type_name -> pair.v1.Sketch
+	19,  // 42: pair.v1.LookupResult.docs:type_name -> pair.v1.DocSummary
+	59,  // 43: pair.v1.LookupResponse.results:type_name -> pair.v1.LookupResult
+	18,  // 44: pair.v1.CheckResponse.diagnostics:type_name -> pair.v1.Diagnostic
+	64,  // 45: pair.v1.ExportResponse.docs:type_name -> pair.v1.ExportedDoc
+	116, // 46: pair.v1.UpdateRequest.sketches:type_name -> pair.v1.UpdateRequest.SketchesEntry
+	22,  // 47: pair.v1.UpdateRequest.session:type_name -> pair.v1.SessionRef
+	71,  // 48: pair.v1.DeleteRequest.targets:type_name -> pair.v1.DeleteTarget
+	22,  // 49: pair.v1.DeleteRequest.session:type_name -> pair.v1.SessionRef
+	73,  // 50: pair.v1.DeleteResponse.docs:type_name -> pair.v1.DeletedDoc
+	7,   // 51: pair.v1.EditPointRequest.op:type_name -> pair.v1.PointOp
+	22,  // 52: pair.v1.AskRequest.session:type_name -> pair.v1.SessionRef
+	29,  // 53: pair.v1.AskResponse.request:type_name -> pair.v1.Interaction
+	22,  // 54: pair.v1.ReviewRequest.session:type_name -> pair.v1.SessionRef
+	29,  // 55: pair.v1.ReviewResponse.request:type_name -> pair.v1.Interaction
+	29,  // 56: pair.v1.WaitResponse.request:type_name -> pair.v1.Interaction
+	30,  // 57: pair.v1.RespondRequest.confirm:type_name -> pair.v1.SectionHash
+	29,  // 58: pair.v1.RespondResponse.request:type_name -> pair.v1.Interaction
+	29,  // 59: pair.v1.ListRequestsResponse.requests:type_name -> pair.v1.Interaction
+	0,   // 60: pair.v1.NotePlace.kind:type_name -> pair.v1.DocKind
+	8,   // 61: pair.v1.Note.state:type_name -> pair.v1.NoteState
+	94,  // 62: pair.v1.Note.place:type_name -> pair.v1.NotePlace
+	9,   // 63: pair.v1.Note.method:type_name -> pair.v1.NoteMethod
+	95,  // 64: pair.v1.AddNoteResponse.note:type_name -> pair.v1.Note
+	95,  // 65: pair.v1.EditNoteResponse.note:type_name -> pair.v1.Note
+	95,  // 66: pair.v1.ListNotesResponse.notes:type_name -> pair.v1.Note
+	9,   // 67: pair.v1.DeliverNotesRequest.method:type_name -> pair.v1.NoteMethod
+	95,  // 68: pair.v1.DeliverNotesResponse.notes:type_name -> pair.v1.Note
+	10,  // 69: pair.v1.ChangePart.kind:type_name -> pair.v1.ChangePartKind
+	0,   // 70: pair.v1.Change.kind:type_name -> pair.v1.DocKind
+	22,  // 71: pair.v1.Change.session:type_name -> pair.v1.SessionRef
+	108, // 72: pair.v1.Change.parts:type_name -> pair.v1.ChangePart
+	109, // 73: pair.v1.ListChangesResponse.changes:type_name -> pair.v1.Change
+	22,  // 74: pair.v1.SessionActivity.session:type_name -> pair.v1.SessionRef
+	29,  // 75: pair.v1.SessionActivity.waiting:type_name -> pair.v1.Interaction
+	112, // 76: pair.v1.ListSessionsResponse.sessions:type_name -> pair.v1.SessionActivity
+	31,  // 77: pair.v1.DaemonService.Ping:input_type -> pair.v1.PingRequest
+	33,  // 78: pair.v1.DaemonService.Shutdown:input_type -> pair.v1.ShutdownRequest
+	42,  // 79: pair.v1.DaemonService.OpenProject:input_type -> pair.v1.OpenProjectRequest
+	44,  // 80: pair.v1.DaemonService.ListProjects:input_type -> pair.v1.ListProjectsRequest
+	46,  // 81: pair.v1.DaemonService.RemoveProject:input_type -> pair.v1.RemoveProjectRequest
+	48,  // 82: pair.v1.DaemonService.ListDirs:input_type -> pair.v1.ListDirsRequest
+	35,  // 83: pair.v1.DaemonService.GetSettings:input_type -> pair.v1.GetSettingsRequest
+	36,  // 84: pair.v1.DaemonService.UpdateSettings:input_type -> pair.v1.UpdateSettingsRequest
+	40,  // 85: pair.v1.DaemonService.IssueLogin:input_type -> pair.v1.IssueLoginRequest
+	50,  // 86: pair.v1.PairService.Status:input_type -> pair.v1.StatusRequest
+	52,  // 87: pair.v1.PairService.ListDocs:input_type -> pair.v1.ListDocsRequest
+	54,  // 88: pair.v1.PairService.GetDoc:input_type -> pair.v1.GetDocRequest
+	56,  // 89: pair.v1.PairService.Show:input_type -> pair.v1.ShowRequest
+	58,  // 90: pair.v1.PairService.Lookup:input_type -> pair.v1.LookupRequest
+	61,  // 91: pair.v1.PairService.Check:input_type -> pair.v1.CheckRequest
+	63,  // 92: pair.v1.PairService.Export:input_type -> pair.v1.ExportRequest
+	66,  // 93: pair.v1.PairService.SectionDiff:input_type -> pair.v1.SectionDiffRequest
+	68,  // 94: pair.v1.PairService.Update:input_type -> pair.v1.UpdateRequest
+	70,  // 95: pair.v1.PairService.Delete:input_type -> pair.v1.DeleteRequest
+	74,  // 96: pair.v1.PairService.Edit:input_type -> pair.v1.EditRequest
+	76,  // 97: pair.v1.PairService.EditPoint:input_type -> pair.v1.EditPointRequest
+	78,  // 98: pair.v1.PairService.Confirm:input_type -> pair.v1.ConfirmRequest
+	80,  // 99: pair.v1.PairService.Undo:input_type -> pair.v1.UndoRequest
+	82,  // 100: pair.v1.PairService.Ask:input_type -> pair.v1.AskRequest
+	84,  // 101: pair.v1.PairService.Review:input_type -> pair.v1.ReviewRequest
+	86,  // 102: pair.v1.PairService.Wait:input_type -> pair.v1.WaitRequest
+	88,  // 103: pair.v1.PairService.Respond:input_type -> pair.v1.RespondRequest
+	90,  // 104: pair.v1.PairService.ListRequests:input_type -> pair.v1.ListRequestsRequest
+	92,  // 105: pair.v1.PairService.Hook:input_type -> pair.v1.HookRequest
+	96,  // 106: pair.v1.PairService.AddNote:input_type -> pair.v1.AddNoteRequest
+	98,  // 107: pair.v1.PairService.EditNote:input_type -> pair.v1.EditNoteRequest
+	100, // 108: pair.v1.PairService.DeleteNote:input_type -> pair.v1.DeleteNoteRequest
+	102, // 109: pair.v1.PairService.ListNotes:input_type -> pair.v1.ListNotesRequest
+	104, // 110: pair.v1.PairService.DeliverNotes:input_type -> pair.v1.DeliverNotesRequest
+	106, // 111: pair.v1.PairService.EditSketch:input_type -> pair.v1.EditSketchRequest
+	110, // 112: pair.v1.PairService.ListChanges:input_type -> pair.v1.ListChangesRequest
+	113, // 113: pair.v1.PairService.ListSessions:input_type -> pair.v1.ListSessionsRequest
+	32,  // 114: pair.v1.DaemonService.Ping:output_type -> pair.v1.PingResponse
+	34,  // 115: pair.v1.DaemonService.Shutdown:output_type -> pair.v1.ShutdownResponse
+	43,  // 116: pair.v1.DaemonService.OpenProject:output_type -> pair.v1.OpenProjectResponse
+	45,  // 117: pair.v1.DaemonService.ListProjects:output_type -> pair.v1.ListProjectsResponse
+	47,  // 118: pair.v1.DaemonService.RemoveProject:output_type -> pair.v1.RemoveProjectResponse
+	49,  // 119: pair.v1.DaemonService.ListDirs:output_type -> pair.v1.ListDirsResponse
+	38,  // 120: pair.v1.DaemonService.GetSettings:output_type -> pair.v1.GetSettingsResponse
+	39,  // 121: pair.v1.DaemonService.UpdateSettings:output_type -> pair.v1.UpdateSettingsResponse
+	41,  // 122: pair.v1.DaemonService.IssueLogin:output_type -> pair.v1.IssueLoginResponse
+	51,  // 123: pair.v1.PairService.Status:output_type -> pair.v1.StatusResponse
+	53,  // 124: pair.v1.PairService.ListDocs:output_type -> pair.v1.ListDocsResponse
+	55,  // 125: pair.v1.PairService.GetDoc:output_type -> pair.v1.GetDocResponse
+	57,  // 126: pair.v1.PairService.Show:output_type -> pair.v1.ShowResponse
+	60,  // 127: pair.v1.PairService.Lookup:output_type -> pair.v1.LookupResponse
+	62,  // 128: pair.v1.PairService.Check:output_type -> pair.v1.CheckResponse
+	65,  // 129: pair.v1.PairService.Export:output_type -> pair.v1.ExportResponse
+	67,  // 130: pair.v1.PairService.SectionDiff:output_type -> pair.v1.SectionDiffResponse
+	69,  // 131: pair.v1.PairService.Update:output_type -> pair.v1.UpdateResponse
+	72,  // 132: pair.v1.PairService.Delete:output_type -> pair.v1.DeleteResponse
+	75,  // 133: pair.v1.PairService.Edit:output_type -> pair.v1.EditResponse
+	77,  // 134: pair.v1.PairService.EditPoint:output_type -> pair.v1.EditPointResponse
+	79,  // 135: pair.v1.PairService.Confirm:output_type -> pair.v1.ConfirmResponse
+	81,  // 136: pair.v1.PairService.Undo:output_type -> pair.v1.UndoResponse
+	83,  // 137: pair.v1.PairService.Ask:output_type -> pair.v1.AskResponse
+	85,  // 138: pair.v1.PairService.Review:output_type -> pair.v1.ReviewResponse
+	87,  // 139: pair.v1.PairService.Wait:output_type -> pair.v1.WaitResponse
+	89,  // 140: pair.v1.PairService.Respond:output_type -> pair.v1.RespondResponse
+	91,  // 141: pair.v1.PairService.ListRequests:output_type -> pair.v1.ListRequestsResponse
+	93,  // 142: pair.v1.PairService.Hook:output_type -> pair.v1.HookResponse
+	97,  // 143: pair.v1.PairService.AddNote:output_type -> pair.v1.AddNoteResponse
+	99,  // 144: pair.v1.PairService.EditNote:output_type -> pair.v1.EditNoteResponse
+	101, // 145: pair.v1.PairService.DeleteNote:output_type -> pair.v1.DeleteNoteResponse
+	103, // 146: pair.v1.PairService.ListNotes:output_type -> pair.v1.ListNotesResponse
+	105, // 147: pair.v1.PairService.DeliverNotes:output_type -> pair.v1.DeliverNotesResponse
+	107, // 148: pair.v1.PairService.EditSketch:output_type -> pair.v1.EditSketchResponse
+	111, // 149: pair.v1.PairService.ListChanges:output_type -> pair.v1.ListChangesResponse
+	114, // 150: pair.v1.PairService.ListSessions:output_type -> pair.v1.ListSessionsResponse
+	114, // [114:151] is the sub-list for method output_type
+	77,  // [77:114] is the sub-list for method input_type
+	77,  // [77:77] is the sub-list for extension type_name
+	77,  // [77:77] is the sub-list for extension extendee
+	0,   // [0:77] is the sub-list for field type_name
 }
 
 func init() { file_pair_v1_pair_proto_init() }

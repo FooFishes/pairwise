@@ -86,5 +86,6 @@ export const outcomeLabels: Record<string, string> = {
   confirmed: "已确认",
   edited: "已编辑",
   noted: "已附意见",
+  pending: "仍待核对",
   untouched: "未改动",
 }

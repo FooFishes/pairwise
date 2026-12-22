@@ -3,6 +3,8 @@ import { motion } from "motion/react"
 import { cn } from "cn"
 
 import { ArmedButton, Capsule } from "@/components/kit"
+import { Button } from "@/components/ui/button"
+import { Kbd } from "@/components/ui/kbd"
 import { InteractionState, type Interaction } from "@/gen/pair/v1/pair_pb"
 import { useRespond } from "@/lib/queries"
 import { stateLabel } from "@/lib/rpc"
@@ -55,5 +57,22 @@ export function Footer({ children }: { children: ReactNode }) {
     >
       {children}
     </motion.div>
+  )
+}
+
+/** Submit 是底栏的主按钮, count 是随这次提交生效的数量, 为 0 时不显示. */
+export function Submit({ label, count = 0, disabled, onClick }: { label: string; count?: number; disabled: boolean; onClick: () => void }) {
+  return (
+    <>
+      <Kbd className="ml-auto hidden sm:inline-flex">⌘↩</Kbd>
+      <Button size="lg" className="min-w-0 max-sm:ml-auto max-sm:px-3.5" disabled={disabled} onClick={onClick}>
+        <span className="truncate">{label}</span>
+        {count > 0 && (
+          <span className="-mr-1.5 min-w-5 rounded-full bg-primary-foreground/22 px-1.5 text-center text-[12px] leading-5 font-semibold tabular-nums">
+            {count}
+          </span>
+        )}
+      </Button>
+    </>
   )
 }

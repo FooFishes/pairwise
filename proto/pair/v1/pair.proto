@@ -57,7 +57,7 @@ service PairService {
   // 宿主
   rpc Hook(HookRequest) returns (HookResponse);
 
-  // 意见: 开发者主动写下的意见先进入队列, 由开发者决定何时、以何种方式送出, 不自动送达 Agent.
+  // 意见: 开发者写下的意见先进入队列, 随审阅的回应送达 Agent, 或由开发者复制后送出.
   rpc AddNote(AddNoteRequest) returns (AddNoteResponse);
   rpc EditNote(EditNoteRequest) returns (EditNoteResponse);
   rpc DeleteNote(DeleteNoteRequest) returns (DeleteNoteResponse);
@@ -288,7 +288,7 @@ enum InteractionKind {
 enum InteractionState {
   INTERACTION_STATE_UNSPECIFIED = 0;
   INTERACTION_STATE_PENDING = 1;
-  // 开发者选了方案、写了自定义回复, 或过目点了「通过 / 继续」.
+  // 开发者选了方案、写了自定义回复, 或提交了审阅.
   INTERACTION_STATE_ANSWERED = 2;
   // 仅 ask: 按默认 / 暂不决定.
   INTERACTION_STATE_SKIPPED = 3;
@@ -338,9 +338,9 @@ message ReviewSpec {
 message ReviewOutcome {
   // doc#sec
   string target = 1;
-  // confirmed | edited | noted | untouched
+  // confirmed | edited | noted | pending | untouched
   string outcome = 2;
-  string note = 3;
+  reserved 3;
   // 相对过目起点的统一格式差异, 区块未被编辑时为空.
   string diff = 4;
 }
@@ -358,6 +358,8 @@ message Answer {
   repeated ReviewOutcome sections = 6;
   // review: 回应时各文档的最新 base.
   repeated DocBase bases = 7;
+  // review: 随审阅送达的意见, 按写下的顺序排列.
+  repeated Note notes = 8;
 }
 
 // Pick 是 ask 中选定的一个方案.
@@ -383,11 +385,11 @@ message Interaction {
   Answer answer = 11;
 }
 
-// SectionNote 是过目时对单个区块的意见.
-message SectionNote {
+// SectionHash 是开发者看到的一个区块及其哈希.
+message SectionHash {
   // doc#sec
   string target = 1;
-  string note = 2;
+  string hash = 2;
 }
 
 // ---------- 请求与响应 ----------
@@ -774,9 +776,13 @@ message RespondRequest {
   bool skip = 5;
   // 开发者取消.
   bool cancel = 6;
-  // review: 总体意见与单个区块的意见.
+  // review: 总体意见.
   string comment = 7;
-  repeated SectionNote section_notes = 8;
+  reserved 8;
+  // review: 随审阅送达的意见, 须仍在队列中.
+  repeated string note_ids = 9;
+  // review: 随审阅确认的区块, 内容与 hash 不一致时拒绝整个回应.
+  repeated SectionHash confirm = 10;
 }
 
 message RespondResponse {
@@ -816,11 +822,13 @@ enum NoteState {
   NOTE_STATE_DELIVERED = 2;
 }
 
-// NoteMethod 是意见的送出方式. 目前只有复制; 之后增加的送出方式各占一个取值.
+// NoteMethod 是意见的送出方式.
 enum NoteMethod {
   NOTE_METHOD_UNSPECIFIED = 0;
   // 工作台把意见整理成文字, 开发者复制后粘贴给 Agent.
   NOTE_METHOD_COPY = 1;
+  // 开发者提交审阅时, 落在审阅范围内的意见随回应返回给 Agent.
+  NOTE_METHOD_REVIEW = 2;
 }
 
 // NotePlace 是意见的位置, 写下意见时记下: 文档之后被改动, 位置的文字仍然看得懂.

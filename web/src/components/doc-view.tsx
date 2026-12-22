@@ -7,6 +7,7 @@ import { cn } from "cn"
 import { Blocks } from "@/components/blocks"
 import { LargeTitle, Segmented } from "@/components/kit"
 import { MenuButton, type Action } from "@/components/menu"
+import { NoteList } from "@/components/note"
 import { SectionView } from "@/components/section"
 import { DocSourceEditor } from "@/components/section-editor"
 import { Button } from "@/components/ui/button"
@@ -14,9 +15,12 @@ import { Skeleton } from "@/components/ui/skeleton"
 import { BlockKind, DocKind, Severity, type Doc } from "@/gen/pair/v1/pair_pb"
 import { copyMarkdown, downloadMarkdown } from "@/lib/export"
 import { DocContext, useNav, type DocRoute } from "@/lib/nav"
+import { useSectionNotes } from "@/lib/notes"
 import { useConfirm, useDeleteDoc, useDoc, useProject } from "@/lib/queries"
 import { errorText, hasBlock, isNotFound, kindNames } from "@/lib/rpc"
 import { copy, fade, isPending, scrollToSection } from "@/lib/ui"
+
+const none: never[] = []
 
 export type Filter = "all" | "pending" | "workaround"
 
@@ -24,6 +28,8 @@ export function DocView({ route, filter, setFilter }: { route: DocRoute; filter:
   const kind = kindNames[route.kind]
   const q = useDoc(kind, route.id)
   const confirm = useConfirm()
+  // 落在总览草图上的意见.
+  const notes = useSectionNotes(route.id, "", none).rest
   // 整篇编辑源码时以编辑器代替区块列表.
   const [source, setSource] = useState(false)
 
@@ -99,6 +105,7 @@ export function DocView({ route, filter, setFilter }: { route: DocRoute; filter:
         // 前言区的一级标题即文档标题, 已在页头显示.
         <Blocks blocks={doc.preambleBlocks} className="mt-2 [&_.md>h1]:hidden" />
       )}
+      {mode === "all" && <NoteList notes={notes} className="pt-3" />}
       <div className="mt-3 flex flex-col gap-3">
         <AnimatePresence initial={false}>
           {visible.map((s) => (

@@ -306,7 +306,7 @@ func (s *Store) Requests(includeClosed bool) ([]*pairv1.Interaction, error) {
 	return list(s.db, scanRequest, selectRequest+`WHERE state = 'pending' ORDER BY seq`)
 }
 
-// CloseRequest 把 pending 请求置为终态 state 并记录回应, 返回更新后的请求.
+// CloseRequest 把 pending 请求置为终态 state 并记录回应, 返回更新后的请求. answer 带有意见时, 在同一事务中把它们标为已送达.
 // 请求不存在时返回 ErrNotFound, 已结束时返回当前请求与 ErrClosed.
 func (s *Store) CloseRequest(id string, state pairv1.InteractionState, answer *pairv1.Answer) (*pairv1.Interaction, error) {
 	seq, err := requestSeq(id)
@@ -330,6 +330,14 @@ func (s *Store) CloseRequest(id string, state pairv1.InteractionState, answer *p
 		if r, err = one(tx, scanRequest, selectRequest+`WHERE seq = ?`, seq); err == nil && n == 0 {
 			err = ErrClosed
 		}
+		if err != nil {
+			return err
+		}
+		var ids []string
+		for _, n := range answer.GetNotes() {
+			ids = append(ids, n.Id)
+		}
+		_, err = deliverNotes(tx, ids, pairv1.NoteMethod_NOTE_METHOD_REVIEW)
 		return err
 	})
 	return r, err

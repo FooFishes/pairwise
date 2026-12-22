@@ -14,3 +14,13 @@ export function useKeydown(handler: (e: KeyboardEvent) => void) {
     return () => window.removeEventListener("keydown", onKey)
   }, [])
 }
+
+/** useSubmitKey 让 ⌘↩ 在页面任意位置提交. */
+export function useSubmitKey(submit: () => void) {
+  useKeydown((e) => {
+    if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) {
+      e.preventDefault()
+      submit()
+    }
+  })
+}

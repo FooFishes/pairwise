@@ -146,7 +146,7 @@ function StepButton({ label, keys, icon: Icon, onClick }: { label: string; keys:
   )
 }
 
-/** NotesButton 在当前项目有未送出的意见时出现, 打开意见队列. */
+/** NotesButton 在文档与请求视图中、当前项目有未送出的意见时出现, 打开意见队列; 项目的各分页自己带有意见数. */
 function NotesButton() {
   const { route, go } = useNav()
   const project = useProject()
@@ -154,7 +154,7 @@ function NotesButton() {
   return (
     <div className="ml-auto flex items-center">
       <AnimatePresence initial={false}>
-        {project && queued > 0 && route.view !== "notes" && (
+        {(route.view === "doc" || route.view === "request") && queued > 0 && (
           <motion.button
             type="button"
             initial={{ opacity: 0, scale: 0.9 }}

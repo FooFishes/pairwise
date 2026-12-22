@@ -73,13 +73,16 @@ func TestRender(t *testing.T) {
 			got: Request(&pairv1.Interaction{Id: "r-2", Title: "审阅 discover", Kind: pairv1.InteractionKind_INTERACTION_KIND_REVIEW,
 				State: pairv1.InteractionState_INTERACTION_STATE_ANSWERED, Answer: &pairv1.Answer{
 					Sections: []*pairv1.ReviewOutcome{
-						{Target: "discover#stage", Outcome: "noted", Note: "写高度"},
+						{Target: "discover#stage", Outcome: "noted"},
 						{Target: "discover#tabs", Outcome: "edited", Diff: "-旧\n+新\n"},
+						{Target: "discover#list", Outcome: "pending"},
 					},
+					Notes: []*pairv1.Note{{Id: "n-1", Text: "写高度", Place: &pairv1.NotePlace{Doc: "discover", Section: "stage", SectionTitle: "舞台", Quote: "舞台正文.", Num: 3}}},
 					Bases: []*pairv1.DocBase{{DocId: "discover", Base: "b1"}},
 				}}),
-			want: "请求 r-2「审阅 discover」：开发者已完成审阅\n- discover#stage：已附意见，意见：写高度\n- discover#tabs：开发者已编辑\n" +
-				"  相对审阅起点的改动：\n    -旧\n    +新\n最新 base: discover b1\n" +
+			want: "请求 r-2「审阅 discover」：开发者已完成审阅\n- discover#stage：已附意见\n- discover#tabs：开发者已编辑\n" +
+				"  相对审阅起点的改动：\n    -旧\n    +新\n- discover#list：仍待核对\n" +
+				"意见：\n1. 位置：discover#stage「舞台」中编号为 (3) 的条目\n   原文：\n   > 舞台正文.\n   意见：写高度\n最新 base: discover b1\n" +
 				"下一步：按意见修改，使用上述最新 base 执行 `pair update <doc#sec> --base <hash> <<'EOF'`；开发者编辑过的内容已是最新，不要改回\n",
 		},
 	}

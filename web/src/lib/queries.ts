@@ -20,6 +20,7 @@ import {
   type EditPointRequestSchema,
   NoteMethod,
   PointOp,
+  type Doc,
   type Interaction,
   type Project,
   type RespondRequestSchema,
@@ -116,14 +117,25 @@ export function useDocs() {
   })
 }
 
+const docQuery = (project: string, kind: DocKind, id: string) => ({
+  queryKey: keys.doc(project, kind, id),
+  queryFn: async () => (await client.getDoc({ project, id, kind })).doc!,
+  retry: retryUnlessNotFound,
+})
+
 export function useDoc(kind: DocKind, id: string, enabled = true) {
   const project = useProject()
-  return useQuery({
-    queryKey: keys.doc(project, kind, id),
-    queryFn: async () => (await client.getDoc({ project, id, kind })).doc!,
-    retry: retryUnlessNotFound,
-    enabled,
-  })
+  return useQuery({ ...docQuery(project, kind, id), enabled })
+}
+
+/** useDocsById 取多篇文档, 键为文档 ID; 已不存在的文档不在结果中. 全部取回之前返回 undefined. */
+export function useDocsById(ids: string[]): Map<string, Doc> | undefined {
+  const project = useProject()
+  const all = useDocs().data
+  const found = all?.filter((d) => ids.includes(d.id)) ?? []
+  const docs = useQueries({ queries: found.map((d) => docQuery(project, d.kind, d.id)) })
+  if (!all || docs.some((q) => q.isPending)) return undefined
+  return new Map(docs.flatMap((q) => (q.data ? [[q.data.id, q.data] as const] : [])))
 }
 
 export function useSectionDiff(target: string, hash: string) {
@@ -387,7 +399,8 @@ export type Respond = MessageInitShape<typeof RespondRequestSchema>
 
 export function useRespond() {
   const project = useProject()
-  return useAction((v: Respond) => client.respond({ ...v, project }), requestKeys(project))
+  // 审阅的回应同时确认区块并送达意见.
+  return useAction((v: Respond) => client.respond({ ...v, project }), [...requestKeys(project), ...docKeys(project), keys.notes(project)])
 }
 
 /** useAddProject 登记 dir 所在的工作树, init 为真时先初始化; 错误由调用方就地展示. */

@@ -22,7 +22,8 @@ var (
 		pairv1.NoteState_NOTE_STATE_DELIVERED: "delivered",
 	}
 	noteMethods = map[pairv1.NoteMethod]string{
-		pairv1.NoteMethod_NOTE_METHOD_COPY: "copy",
+		pairv1.NoteMethod_NOTE_METHOD_COPY:   "copy",
+		pairv1.NoteMethod_NOTE_METHOD_REVIEW: "review",
 	}
 )
 
@@ -116,30 +117,36 @@ func (s *Store) queued(id string, fn func(*sql.Tx, int64) error) error {
 // DeliverNotes 把队列中的意见标为已送达并记下送出方式, 返回被标记的意见. 已送出或不存在的 ID 跳过.
 func (s *Store) DeliverNotes(ids []string, method pairv1.NoteMethod) ([]*pairv1.Note, error) {
 	var out []*pairv1.Note
-	err := s.tx(func(tx *sql.Tx) error {
-		t := now()
-		for _, id := range ids {
-			seq, err := noteSeq(id)
-			if err != nil {
-				continue
-			}
-			res, err := tx.Exec(`UPDATE notes SET state = 'delivered', method = ?, delivered_at = ? WHERE seq = ? AND state = 'queued'`,
-				noteMethods[method], t, seq)
-			if err != nil {
-				return err
-			}
-			if k, _ := res.RowsAffected(); k == 0 {
-				continue
-			}
-			n, err := one(tx, scanNote, selectNote+`WHERE seq = ?`, seq)
-			if err != nil {
-				return err
-			}
-			out = append(out, n)
-		}
-		return nil
+	err := s.tx(func(tx *sql.Tx) (err error) {
+		out, err = deliverNotes(tx, ids, method)
+		return err
 	})
 	return out, err
+}
+
+func deliverNotes(tx *sql.Tx, ids []string, method pairv1.NoteMethod) ([]*pairv1.Note, error) {
+	var out []*pairv1.Note
+	t := now()
+	for _, id := range ids {
+		seq, err := noteSeq(id)
+		if err != nil {
+			continue
+		}
+		res, err := tx.Exec(`UPDATE notes SET state = 'delivered', method = ?, delivered_at = ? WHERE seq = ? AND state = 'queued'`,
+			noteMethods[method], t, seq)
+		if err != nil {
+			return nil, err
+		}
+		if k, _ := res.RowsAffected(); k == 0 {
+			continue
+		}
+		n, err := one(tx, scanNote, selectNote+`WHERE seq = ?`, seq)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, n)
+	}
+	return out, nil
 }
 
 // ---------- 改动 ----------

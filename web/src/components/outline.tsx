@@ -3,12 +3,13 @@ import { ChevronRightIcon, GripVerticalIcon, PencilIcon } from "lucide-react"
 import { cn } from "cn"
 
 import { BlockView, Markdown } from "@/components/blocks"
-import { NoteButton } from "@/components/note"
+import { NoteButton, NoteList } from "@/components/note"
 import { Button } from "@/components/ui/button"
 import { Textarea } from "@/components/ui/textarea"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import { BlockKind, PointOp, PointPart, type Point } from "@/gen/pair/v1/pair_pb"
 import { ValueEditContext } from "@/lib/choice"
+import { PointNotes } from "@/lib/notes"
 import { useEditPoint } from "@/lib/queries"
 import { hasPending } from "@/lib/ui"
 import { LinkContext, useLink, type Link } from "@/lib/sketch"
@@ -18,6 +19,8 @@ type Shared = {
   target?: string
   // pendingOnly 只显示待核对条目及其上级.
   pendingOnly?: boolean
+  // expanded 展开全部下级: 区块待核对时, 收起的细则容易没看过就被确认.
+  expanded?: boolean
 }
 
 // 规则与表格行开头的编号 (3): 去掉后画成圆形数字. 表格行的编号在第一个单元格开头.
@@ -171,6 +174,7 @@ function Node({
   className,
   target,
   pendingOnly,
+  expanded,
 }: Shared & { point: Point; index: number; movable: boolean; className?: string }) {
   const edit = useEditPoint()
   const link = useLink()
@@ -203,8 +207,10 @@ function Node({
   const table = cols ?? (p.row ? inherited : null)
   // 表头正文的起点比下级各行靠左 2px; 带编号的行再靠右一个圆形数字与间距的宽度.
   const shift = (cols ? -2 : 0) + (num ? 22 : 0)
-  const flagged = hasPending(p)
-  // 标题、加粗或冒号引出的分组默认展开, 列表项的细则默认收起; 其下出现待核对条目时展开.
+  const notes = useContext(PointNotes)
+  const noted = (q: Point): boolean => q.children.some((c) => notes.has(c.hash) || noted(c))
+  const flagged = expanded || hasPending(p) || noted(p)
+  // 标题、加粗或冒号引出的分组默认展开, 列表项的细则默认收起; 区块待核对、其下出现待核对条目或意见时展开.
   const [open, setOpen] = useState(flagged || (has && p.marker === ""))
   const [seen, setSeen] = useState(flagged)
   if (flagged !== seen) {
@@ -352,13 +358,14 @@ function Node({
           </div>
         )}
       </div>
+      <NoteList notes={notes.get(p.hash) ?? []} className="pt-2 pl-5" />
       {has && (
         <div className={cn("grid transition-[grid-template-rows] duration-200", open ? "grid-rows-[1fr]" : "grid-rows-[0fr]")}>
           {/* 收起时裁掉内容; 左右留出余量, 不裁掉待核对条目的色条. */}
           <div className={cn("-mx-3 min-h-0 px-3", !open && "invisible overflow-hidden")} inert={!open}>
             {/* 待核对条目整体待核对, 其下不再逐条筛选. */}
             <TableContext value={cols}>
-              <Outline points={p.children} target={target} pendingOnly={pendingOnly && !p.pending} className="pt-3 pl-5" />
+              <Outline points={p.children} target={target} pendingOnly={pendingOnly && !p.pending} expanded={expanded} className="pt-3 pl-5" />
             </TableContext>
           </div>
         </div>

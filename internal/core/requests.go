@@ -16,6 +16,7 @@ import (
 	"github.com/FooFishes/pairwise/internal/daemon"
 	"github.com/FooFishes/pairwise/internal/doc"
 	"github.com/FooFishes/pairwise/internal/merge"
+	"github.com/FooFishes/pairwise/internal/repo"
 	"github.com/FooFishes/pairwise/internal/store"
 )
 
@@ -34,6 +35,7 @@ const (
 	outcomeNoted     = "noted"
 	outcomeEdited    = "edited"
 	outcomeConfirmed = "confirmed"
+	outcomePending   = "pending"
 	outcomeUntouched = "untouched"
 )
 
@@ -218,7 +220,7 @@ func (w *Workspace) close(id string, state pairv1.InteractionState, answer *pair
 }
 
 // Respond 记录开发者在工作台的回应. ask 三选一: 选方案 (可附备注)、自定义回复、按默认 / 暂不决定;
-// review 带总体意见与区块意见, 服务端按过目起点计算每个区块的判定; 两者都可以取消.
+// review 带总体意见、随审阅送达的意见与随审阅确认的区块, 服务端按过目起点计算每个区块的判定; 两者都可以取消.
 func (w *Workspace) Respond(ctx context.Context, req *pairv1.RespondRequest) (*pairv1.RespondResponse, error) {
 	r, err := w.store.Request(req.Id)
 	if err != nil {
@@ -246,6 +248,13 @@ func (w *Workspace) Respond(ctx context.Context, req *pairv1.RespondRequest) (*p
 	}
 	if err != nil {
 		return nil, err
+	}
+	if notes := r.GetAnswer().GetNotes(); len(notes) > 0 {
+		var ids []string
+		for _, n := range notes {
+			ids = append(ids, n.Id)
+		}
+		w.emit(&pairv1.Event{Type: evNoteChanged, Ids: ids})
 	}
 	return &pairv1.RespondResponse{Request: r}, nil
 }
@@ -284,20 +293,23 @@ func askAnswer(card *pairv1.AskCard, req *pairv1.RespondRequest) (pairv1.Interac
 	return stateAnswered, &pairv1.Answer{Reply: req.Reply}, nil
 }
 
-// reviewAnswer 按过目起点为每个目标区块给出判定, 并带回各文档的最新 base.
+// reviewAnswer 确认随回应确认的区块, 按过目起点为每个目标区块给出判定, 并带回送达的意见与各文档的最新 base.
 func (w *Workspace) reviewAnswer(ctx context.Context, spec *pairv1.ReviewSpec, req *pairv1.RespondRequest) (*pairv1.Answer, error) {
-	notes := map[string]string{}
-	for _, n := range req.SectionNotes {
-		if !slices.ContainsFunc(spec.Sections, func(s *pairv1.ReviewSection) bool { return s.Target == n.Target }) {
-			return nil, connect.NewError(connect.CodeInvalidArgument, fmt.Sprintf("区块「%s」不在本次审阅范围内。\n修复操作：重新载入后仅对本次审阅中的区块添加意见", n.Target))
-		}
-		notes[n.Target] = strings.TrimSpace(n.Note)
-	}
-	ix, _, err := w.sync(ctx)
+	notes, err := w.queuedNotes(req.NoteIds)
 	if err != nil {
 		return nil, err
 	}
-	answer := &pairv1.Answer{Comment: req.Comment}
+	w.wmu.Lock()
+	defer w.wmu.Unlock()
+	ix, err := w.confirmSeen(ctx, spec, req.Confirm)
+	if err != nil {
+		return nil, err
+	}
+	// 回应中的意见按送达后的样子记下, 意见队列在请求结束的同一事务中更新.
+	for _, n := range notes {
+		n.State, n.Method, n.DeliveredAt = pairv1.NoteState_NOTE_STATE_DELIVERED, pairv1.NoteMethod_NOTE_METHOD_REVIEW, time.Now().UnixMilli()
+	}
+	answer := &pairv1.Answer{Comment: req.Comment, Notes: notes}
 	for _, s := range spec.Sections {
 		t, _ := doc.ParseTarget(s.Target)
 		var cur *doc.Section
@@ -305,22 +317,25 @@ func (w *Workspace) reviewAnswer(ctx context.Context, spec *pairv1.ReviewSpec, r
 		if e != nil && e.Doc != nil {
 			cur = e.Doc.Section(t.Section)
 		}
-		out := &pairv1.ReviewOutcome{Target: s.Target, Note: notes[s.Target], Outcome: outcomeUntouched}
+		out := &pairv1.ReviewOutcome{Target: s.Target, Outcome: outcomeUntouched}
 		var now []byte
+		pending := false
 		if cur != nil {
 			now = e.Doc.Text(cur.Span)
+			pending = e.Doc.Status(cur) != doc.StatusConfirmed || len(e.Doc.Pending(cur)) > 0
 		}
 		edited := !slices.Equal(doc.Normalize([]byte(s.Content)), doc.Normalize(now))
 		if edited {
 			out.Diff = merge.Diff("审阅起点/"+s.Target, "当前/"+s.Target, []byte(s.Content), now)
 		}
 		switch {
-		case out.Note != "":
+		case slices.ContainsFunc(notes, func(n *pairv1.Note) bool { return n.Place.Doc == t.Doc && n.Place.Section == t.Section }):
 			out.Outcome = outcomeNoted
 		case edited:
 			out.Outcome = outcomeEdited
-		case (s.Status != pairv1.SectionStatus_SECTION_STATUS_CONFIRMED || s.PointCount > 0) && cur != nil &&
-			e.Doc.Status(cur) == doc.StatusConfirmed && len(e.Doc.Pending(cur)) == 0:
+		case pending:
+			out.Outcome = outcomePending
+		case cur != nil && (s.Status != pairv1.SectionStatus_SECTION_STATUS_CONFIRMED || s.PointCount > 0):
 			out.Outcome = outcomeConfirmed
 		}
 		answer.Sections = append(answer.Sections, out)
@@ -333,6 +348,56 @@ func (w *Workspace) reviewAnswer(ctx context.Context, spec *pairv1.ReviewSpec, r
 		}
 	}
 	return answer, nil
+}
+
+// queuedNotes 取出随审阅送达的意见, 按写下的顺序排列. 有意见已删除或已送达时拒绝.
+func (w *Workspace) queuedNotes(ids []string) ([]*pairv1.Note, error) {
+	if len(ids) == 0 {
+		return nil, nil
+	}
+	all, err := w.store.Notes()
+	if err != nil {
+		return nil, err
+	}
+	notes := slices.DeleteFunc(all, func(n *pairv1.Note) bool {
+		return n.State != pairv1.NoteState_NOTE_STATE_QUEUED || !slices.Contains(ids, n.Id)
+	})
+	if len(notes) != len(ids) {
+		return nil, connect.NewError(connect.CodeAborted, "部分意见已被删除或送达。\n修复操作：重新载入后再次提交")
+	}
+	return notes, nil
+}
+
+// confirmSeen 确认开发者看到的区块, 返回确认后的索引. 全部校验在写入之前完成: 有区块的内容已不是开发者看到的那一版时一个也不确认.
+// 调用方持有 wmu.
+func (w *Workspace) confirmSeen(ctx context.Context, spec *pairv1.ReviewSpec, seen []*pairv1.SectionHash) (*repo.Index, error) {
+	ix, _, err := w.sync(ctx)
+	if err != nil {
+		return nil, err
+	}
+	docs := map[string][]string{}
+	for _, c := range seen {
+		if !slices.ContainsFunc(spec.Sections, func(s *pairv1.ReviewSection) bool { return s.Target == c.Target }) {
+			return nil, connect.NewError(connect.CodeInvalidArgument, fmt.Sprintf("区块「%s」不在本次审阅范围内。\n修复操作：重新载入后再次提交", c.Target))
+		}
+		e, s, err := findSection(ix, c.Target)
+		if err != nil {
+			return nil, err
+		}
+		if s.Full != c.Hash {
+			return nil, connect.NewError(connect.CodeAborted, fmt.Sprintf("「%s」的内容刚刚有变化。\n修复操作：核对最新内容后再次提交", s.Title))
+		}
+		docs[e.ID] = append(docs[e.ID], s.ID)
+	}
+	for id, ids := range docs {
+		if _, err := w.confirm(ix, ix.Doc(id), ids); err != nil {
+			return nil, err
+		}
+	}
+	if len(docs) > 0 {
+		ix, _, err = w.sync(ctx)
+	}
+	return ix, err
 }
 
 // ListRequests 按创建顺序列出请求, 默认只列出等待中的.

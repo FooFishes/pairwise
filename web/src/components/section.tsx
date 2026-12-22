@@ -4,13 +4,14 @@ import { diffWords } from "diff"
 import { CheckIcon, GitCompareArrowsIcon, PencilIcon } from "lucide-react"
 import { cn } from "cn"
 
-import { NoteButton } from "@/components/note"
+import { NoteButton, NoteList } from "@/components/note"
 import { Outline } from "@/components/outline"
-import { Capsule } from "@/components/kit"
+import { Capsule, Title } from "@/components/kit"
 import { Button } from "@/components/ui/button"
 import { Skeleton } from "@/components/ui/skeleton"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import { SectionStatus, type Doc, type Section } from "@/gen/pair/v1/pair_pb"
+import { PointNotes, useSectionNotes } from "@/lib/notes"
 import { useConfirm, useSectionDiff } from "@/lib/queries"
 import { anchorId, errorText } from "@/lib/rpc"
 import { fade, isPending, pendingPoints } from "@/lib/ui"
@@ -18,13 +19,12 @@ import { fade, isPending, pendingPoints } from "@/lib/ui"
 // 编辑器只在进入编辑态时加载, 不拖慢首屏.
 const SectionEditor = lazy(() => import("@/components/section-editor").then((m) => ({ default: m.SectionEditor })))
 
-/** SectionView 是一个区块: 大纲正文、待核对的轻高亮、确认、按需字词差异与就地编辑. children 附在区块末尾. */
+/** SectionView 是一个区块: 大纲正文、待核对的轻高亮、确认、按需字词差异、就地编辑与未送出的意见. */
 export function SectionView({
   doc,
   section: s,
   eyebrow,
   pendingOnly,
-  children,
 }: {
   doc: Doc
   section: Section
@@ -32,7 +32,6 @@ export function SectionView({
   pendingOnly?: boolean
   // eyebrow 显示在标题上方, 如过目视图中的所属文档.
   eyebrow?: ReactNode
-  children?: ReactNode
 }) {
   const confirm = useConfirm()
   const [editing, setEditing] = useState(false)
@@ -42,6 +41,7 @@ export function SectionView({
   const points = s.status === SectionStatus.CONFIRMED ? pendingPoints(s.points) : 0
   const diffable = s.status === SectionStatus.PENDING && s.confirmedHash !== ""
   const diffing = diffable && showDiff
+  const notes = useSectionNotes(doc.id, s.id, s.points)
 
   return (
     <motion.section
@@ -56,7 +56,9 @@ export function SectionView({
       {eyebrow}
       {/* 标题行高度等于标题行高, 按钮上下等量溢出, 不撑高卡片的上内边距. */}
       <header className="flex h-6 items-center gap-2">
-        <h2 className="min-w-0 truncate text-[17px] leading-6 font-semibold tracking-[-0.01em]">{s.title}</h2>
+        <h2 className="min-w-0 truncate text-[17px] leading-6 font-semibold tracking-[-0.01em]">
+          <Title text={s.title} />
+        </h2>
         <AnimatePresence initial={false}>
           {pending && !editing && (
             <motion.span {...fade} className="flex">
@@ -115,12 +117,19 @@ export function SectionView({
             {diffing ? (
               <SectionDiff target={target} hash={s.hash} />
             ) : (
-              <Outline target={target} points={s.points} pendingOnly={pendingOnly && points > 0} />
+              <PointNotes value={notes.byPoint}>
+                <Outline
+                  target={target}
+                  points={s.points}
+                  pendingOnly={pendingOnly && points > 0}
+                  expanded={s.status !== SectionStatus.CONFIRMED}
+                />
+              </PointNotes>
             )}
           </motion.div>
         )}
       </AnimatePresence>
-      {children}
+      <NoteList notes={notes.rest} className="pt-3" />
     </motion.section>
   )
 }

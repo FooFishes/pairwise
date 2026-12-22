@@ -6,19 +6,20 @@ import { cn } from "cn"
 import { Blocks } from "@/components/blocks"
 import { Group, KindTile, LargeTitle, Title } from "@/components/kit"
 import { Outline } from "@/components/outline"
-import { CancelButton, Footer, Meta, StateChip } from "@/components/request-parts"
+import { CancelButton, Footer, Meta, StateChip, Submit } from "@/components/request-parts"
 import { ReviewView } from "@/components/review-view"
 import { Button } from "@/components/ui/button"
-import { Kbd } from "@/components/ui/kbd"
 import { Skeleton } from "@/components/ui/skeleton"
 import { Textarea } from "@/components/ui/textarea"
 import { DocKind, InteractionKind, InteractionState, type Interaction } from "@/gen/pair/v1/pair_pb"
 import { ChoiceContext } from "@/lib/choice"
+import { useDraft } from "@/lib/draft"
+import { useSubmitKey } from "@/lib/keys"
 import { DocContext, useNav } from "@/lib/nav"
 import { useDoc, useRequests, useRespond } from "@/lib/queries"
 import { kindLabels, splitTarget } from "@/lib/rpc"
 import { useNow } from "@/lib/time"
-import { isPending, plainTitle, requestMeta, submitOnModEnter } from "@/lib/ui"
+import { isPending, plainTitle, requestMeta } from "@/lib/ui"
 
 /** RequestView 是单个请求: 拍板或过目, 已结束时展示结论. */
 export function RequestView({ id }: { id: string }) {
@@ -60,7 +61,7 @@ export function RequestView({ id }: { id: string }) {
         title={<Title text={r.title} />}
         subtitle={<Meta items={[...requestMeta(r, now), ["编号", r.id]]} className="mt-1" />}
       />
-      {r.kind === InteractionKind.ASK ? <AskView request={r} /> : <ReviewView request={r} />}
+      {r.kind === InteractionKind.ASK ? <AskView key={r.id} request={r} /> : <ReviewView key={r.id} request={r} />}
     </div>
   )
 }
@@ -69,9 +70,8 @@ function AskView({ request: r }: { request: Interaction }) {
   const card = r.ask!
   const respond = useRespond()
   const pending = r.state === InteractionState.PENDING
-  const [picks, setPicks] = useState<string[]>([])
-  const [replying, setReplying] = useState(false)
-  const [text, setText] = useState("")
+  const [draft, setDraft, clearDraft] = useDraft(`request/${r.id}`, { picks: [] as string[], replying: false, text: "" })
+  const { picks, replying, text } = draft
   const picked = card.options
     .filter((o) => picks.includes(o.id))
     .map((o) => `「${plainTitle(o.title)}」`)
@@ -80,8 +80,9 @@ function AskView({ request: r }: { request: Interaction }) {
 
   const submit = () => {
     if (!ready || respond.isPending) return
-    respond.mutate(replying ? { id: r.id, reply: text.trim() } : { id: r.id, picks, note: text.trim() })
+    respond.mutate(replying ? { id: r.id, reply: text.trim() } : { id: r.id, picks, note: text.trim() }, { onSuccess: clearDraft })
   }
+  useSubmitKey(submit)
 
   return (
     <>
@@ -93,10 +94,12 @@ function AskView({ request: r }: { request: Interaction }) {
           multiple: card.multiple,
           picked: pending ? picks : (r.answer?.picks.map((p) => p.id) ?? []),
           onPick: pending
-            ? (id) => {
-                setPicks(!card.multiple ? [id] : picks.includes(id) ? picks.filter((p) => p !== id) : [...picks, id])
-                setReplying(false)
-              }
+            ? (id) =>
+                setDraft({
+                  picks: !card.multiple ? [id] : picks.includes(id) ? picks.filter((p) => p !== id) : [...picks, id],
+                  replying: false,
+                  text,
+                })
             : undefined,
         }}
       >
@@ -120,28 +123,26 @@ function AskView({ request: r }: { request: Interaction }) {
               rows={1}
               placeholder={replying ? "输入自定义回复…" : picked ? `为${picked}添加备注（可选）` : "添加备注（可选）"}
               className="max-h-40 bg-card shadow-card focus-visible:shadow-none"
-              onChange={(e) => setText(e.target.value)}
-              onKeyDown={submitOnModEnter(submit)}
+              onChange={(e) => setDraft({ ...draft, text: e.target.value })}
             />
             <div className="mt-2.5 flex items-center gap-1">
-              <Button variant="plain" className="-ml-2.5 px-2.5" disabled={respond.isPending} onClick={() => respond.mutate({ id: r.id, skip: true })}>
+              <Button variant="plain" className="-ml-2.5 px-2.5" disabled={respond.isPending} onClick={() => respond.mutate({ id: r.id, skip: true }, { onSuccess: clearDraft })}>
                 {card.defaultOption ? "使用默认方案" : "暂不决定"}
               </Button>
               <Button
                 variant="plain"
                 aria-pressed={replying}
                 className="px-2.5 aria-pressed:bg-primary/12"
-                onClick={() => {
-                  setReplying((v) => !v)
-                  setPicks([])
-                }}
+                onClick={() => setDraft({ picks: [], replying: !replying, text })}
               >
                 自定义回复
               </Button>
-              <Kbd className="ml-auto hidden sm:inline-flex">⌘↩</Kbd>
-              <Button size="lg" className="min-w-0 max-sm:ml-auto max-sm:px-3.5" disabled={!ready || respond.isPending} onClick={submit}>
-                <span className="truncate">{replying ? "发送回复" : picks.length > 1 ? `选择 ${picks.length} 个方案` : picked ? `选择${picked}` : "确认选择"}</span>
-              </Button>
+              <Submit
+                label={replying ? "发送回复" : picks.length > 1 ? "选择" : picked ? `选择${picked}` : "确认选择"}
+                count={picks.length > 1 ? picks.length : 0}
+                disabled={!ready || respond.isPending}
+                onClick={submit}
+              />
             </div>
           </Footer>
         )}

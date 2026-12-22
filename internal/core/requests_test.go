@@ -114,7 +114,7 @@ func TestWaitTimeoutAndCancel(t *testing.T) {
 	}
 }
 
-// review 记录过目起点, 回应时按区块给出 noted / edited / confirmed / untouched 判定与各文档的最新 base.
+// review 记录过目起点, 回应时按区块给出判定, 送达意见并带回各文档的最新 base.
 func TestReview(t *testing.T) {
 	w := newWorkspace(t)
 	if _, err := w.Review(ctx, &pairv1.ReviewRequest{}); connect.CodeOf(err) != connect.CodeInvalidArgument {
@@ -133,11 +133,17 @@ func TestReview(t *testing.T) {
 	base := w.showBase(t, "discover")
 	must(w.Edit(ctx, &pairv1.EditRequest{Target: "discover#tabs", Base: base, Content: "分类正文, 人改.\n"}))
 	must(w.Confirm(ctx, &pairv1.ConfirmRequest{Target: "discover#list"}))
-	if _, err := w.Respond(ctx, &pairv1.RespondRequest{Id: r.Id, SectionNotes: []*pairv1.SectionNote{{Target: "pick#x", Note: "x"}}}); connect.CodeOf(err) != connect.CodeInvalidArgument {
-		t.Errorf("范围外的意见 err = %v", err)
+	note := must(w.AddNote(ctx, &pairv1.AddNoteRequest{Target: "discover#stage", Text: "舞台要写高度"})).Note
+	if _, err := w.Respond(ctx, &pairv1.RespondRequest{Id: r.Id, NoteIds: []string{note.Id, "n-99"}}); connect.CodeOf(err) != connect.CodeAborted {
+		t.Errorf("意见已不在队列中 err = %v", err)
 	}
-	got := must(w.Respond(ctx, &pairv1.RespondRequest{Id: r.Id, Comment: "整体可以",
-		SectionNotes: []*pairv1.SectionNote{{Target: "discover#stage", Note: "舞台要写高度"}}})).Request
+	got := must(w.Respond(ctx, &pairv1.RespondRequest{Id: r.Id, Comment: "整体可以", NoteIds: []string{note.Id}})).Request
+	if n := must(w.ListNotes(ctx, nil)).Notes[0]; n.State != pairv1.NoteState_NOTE_STATE_DELIVERED || n.Method != pairv1.NoteMethod_NOTE_METHOD_REVIEW {
+		t.Errorf("送达后的意见 = %v", n)
+	}
+	if len(got.Answer.Notes) != 1 || got.Answer.Notes[0].Text != "舞台要写高度" {
+		t.Errorf("回应中的意见 = %v", got.Answer.Notes)
+	}
 	want := map[string]string{"discover#stage": outcomeNoted, "discover#tabs": outcomeEdited, "discover#list": outcomeConfirmed}
 	for _, o := range got.Answer.Sections {
 		if o.Outcome != want[o.Target] || (o.Target == "discover#tabs") != (o.Diff != "") {
@@ -150,5 +156,36 @@ func TestReview(t *testing.T) {
 	}
 	if !strings.Contains(got.Answer.Sections[1].Diff, "+分类正文, 人改.") {
 		t.Errorf("diff = %s", got.Answer.Sections[1].Diff)
+	}
+}
+
+// 通过审阅时确认开发者看到的区块; 有区块的内容已经变化时整个回应被拒绝, 一个区块也不确认.
+func TestReviewConfirm(t *testing.T) {
+	w := newWorkspace(t)
+	r := must(w.Review(ctx, &pairv1.ReviewRequest{Targets: []string{"discover"}})).Request
+	seen := func() []*pairv1.SectionHash {
+		var out []*pairv1.SectionHash
+		for _, s := range must(w.GetDoc(ctx, &pairv1.GetDocRequest{Id: "discover"})).Doc.Sections {
+			out = append(out, &pairv1.SectionHash{Target: "discover#" + s.Id, Hash: s.Hash})
+		}
+		return out
+	}
+	stale := seen()
+	must(w.Update(ctx, &pairv1.UpdateRequest{Target: "discover#list", Base: w.showBase(t, "discover"), Content: "Agent 改的列表.\n"}))
+	if _, err := w.Respond(ctx, &pairv1.RespondRequest{Id: r.Id, Confirm: stale}); connect.CodeOf(err) != connect.CodeAborted {
+		t.Fatalf("内容已变化 err = %v", err)
+	}
+	if n := must(w.Status(ctx, nil)).PendingCount; n != 3 {
+		t.Fatalf("拒绝后待核对 = %d", n)
+	}
+	got := must(w.Respond(ctx, &pairv1.RespondRequest{Id: r.Id, Confirm: seen()})).Request
+	want := []string{outcomeConfirmed, outcomeConfirmed, outcomeEdited}
+	for i, o := range got.Answer.Sections {
+		if o.Outcome != want[i] {
+			t.Errorf("%s = %s, 期望 %s", o.Target, o.Outcome, want[i])
+		}
+	}
+	if n := must(w.Status(ctx, nil)).PendingCount; n != 0 {
+		t.Errorf("通过后待核对 = %d", n)
 	}
 }

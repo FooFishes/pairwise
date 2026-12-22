@@ -122,7 +122,8 @@ check "review 按会话 ID 发起请求" "[ -n '$ID' ]"
 BASE=$(pair show discover | sed -n 's/^base: \([0-9a-f]*\).*/\1/p')
 rpc Edit "$(jq -nc --arg b "$BASE" '{target: "discover#rules", base: $b, content: "## 规则 {#rules}\n\n列表按评分从高到低排序, 评分相同时按距离.\n"}')" >/dev/null
 check "review 等待回应时会话保持阻塞" "alive $P2"
-rpc Respond "{\"id\":\"$ID\",\"comment\":\"整体可以\",\"sectionNotes\":[{\"target\":\"discover#rules\",\"note\":\"NOTE-9C1\"}]}" >/dev/null
+NOTE=$(rpc AddNote '{"target":"discover#rules","text":"NOTE-9C1"}' | jq -r .note.id)
+rpc Respond "{\"id\":\"$ID\",\"comment\":\"整体可以\",\"noteIds\":[\"$NOTE\"]}" >/dev/null
 check "回应后会话解除阻塞" "finished $P2"
 check "review 结果带回差异、意见与新 base" "results review | grep -q '相对审阅起点的改动' && results review | grep -q '评分相同时按距离' && results review | grep -q 'NOTE-9C1' && results review | grep -q '总体意见：整体可以' && results review | grep -q '最新 base: discover '"
 

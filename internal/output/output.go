@@ -455,7 +455,9 @@ func ask(t *Text, r *pairv1.Interaction) {
 	}
 }
 
-var outcomeNames = map[string]string{"noted": "已附意见", "edited": "开发者已编辑", "confirmed": "开发者已确认", "untouched": "未改动"}
+var outcomeNames = map[string]string{
+	"noted": "已附意见", "edited": "开发者已编辑", "confirmed": "开发者已确认", "pending": "仍待核对", "untouched": "未改动",
+}
 
 func review(t *Text, r *pairv1.Interaction) {
 	a := r.GetAnswer()
@@ -463,14 +465,8 @@ func review(t *Text, r *pairv1.Interaction) {
 	if a.GetComment() != "" {
 		t.Line("总体意见：%s", a.Comment)
 	}
-	noted := false
 	for _, o := range a.GetSections() {
-		line := o.Target + "：" + outcomeNames[o.Outcome]
-		if o.Note != "" {
-			line += "，意见：" + o.Note
-			noted = true
-		}
-		t.Line("- %s", line)
+		t.Line("- %s：%s", o.Target, outcomeNames[o.Outcome])
 		if o.Diff != "" {
 			t.Line("  相对审阅起点的改动：")
 			for l := range strings.Lines(o.Diff) {
@@ -481,6 +477,10 @@ func review(t *Text, r *pairv1.Interaction) {
 			}
 		}
 	}
+	if notes := a.GetNotes(); len(notes) > 0 {
+		t.Line("意见：")
+		noteList(t, notes)
+	}
 	var bases []string
 	for _, b := range a.GetBases() {
 		bases = append(bases, b.DocId+" "+b.Base)
@@ -488,7 +488,7 @@ func review(t *Text, r *pairv1.Interaction) {
 	if len(bases) > 0 {
 		t.Line("最新 base: %s", strings.Join(bases, ", "))
 	}
-	if noted || a.GetComment() != "" {
+	if len(a.GetNotes()) > 0 || a.GetComment() != "" {
 		t.Line("下一步：按意见修改，使用上述最新 base 执行 `pair update <doc#sec> --base <hash> <<'EOF'`；开发者编辑过的内容已是最新，不要改回")
 	} else {
 		t.Line("下一步：开发者无修改意见，继续执行；开发者编辑过的内容已是最新，不要改回")
@@ -602,8 +602,19 @@ func Projects(res *pairv1.ListProjectsResponse) string {
 func Notes(notes []*pairv1.Note) string {
 	var t Text
 	t.Line("开发者在工作台写了 %d 条意见：", len(notes))
+	t.WriteByte('\n')
+	noteList(&t, notes)
+	t.WriteByte('\n')
+	t.Line("下一步：逐条处理上述意见；需要修改文档时，先执行 `pair show <文档>#<区块>` 读取最新内容与 base，再执行 `pair update <文档>#<区块> --base <hash>` 写入")
+	return t.String()
+}
+
+// noteList 逐条写出意见的位置、原文与文字.
+func noteList(t *Text, notes []*pairv1.Note) {
 	for i, n := range notes {
-		t.WriteByte('\n')
+		if i > 0 {
+			t.WriteByte('\n')
+		}
 		t.Line("%d. 位置：%s", i+1, NotePlace(n.Place))
 		if q := n.Place.GetQuote(); q != "" && !n.Place.GetSketch() {
 			t.Line("   原文：")
@@ -617,9 +628,6 @@ func Notes(notes []*pairv1.Note) string {
 			t.Line("   %s", l)
 		}
 	}
-	t.WriteByte('\n')
-	t.Line("下一步：逐条处理上述意见；需要修改文档时，先执行 `pair show <文档>#<区块>` 读取最新内容与 base，再执行 `pair update <文档>#<区块> --base <hash>` 写入")
-	return t.String()
 }
 
 // NotePlace 写出意见的位置: 文档、区块, 以及条目、草图或草图中的元素.

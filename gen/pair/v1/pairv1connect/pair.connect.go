@@ -679,7 +679,7 @@ type PairServiceClient interface {
 	ListRequests(context.Context, *v1.ListRequestsRequest) (*v1.ListRequestsResponse, error)
 	// 宿主
 	Hook(context.Context, *v1.HookRequest) (*v1.HookResponse, error)
-	// 意见: 开发者主动写下的意见先进入队列, 由开发者决定何时、以何种方式送出, 不自动送达 Agent.
+	// 意见: 开发者写下的意见先进入队列, 随审阅的回应送达 Agent, 或由开发者复制后送出.
 	AddNote(context.Context, *v1.AddNoteRequest) (*v1.AddNoteResponse, error)
 	EditNote(context.Context, *v1.EditNoteRequest) (*v1.EditNoteResponse, error)
 	DeleteNote(context.Context, *v1.DeleteNoteRequest) (*v1.DeleteNoteResponse, error)
@@ -729,7 +729,7 @@ type PairServiceHandler interface {
 	ListRequests(context.Context, *v1.ListRequestsRequest) (*v1.ListRequestsResponse, error)
 	// 宿主
 	Hook(context.Context, *v1.HookRequest) (*v1.HookResponse, error)
-	// 意见: 开发者主动写下的意见先进入队列, 由开发者决定何时、以何种方式送出, 不自动送达 Agent.
+	// 意见: 开发者写下的意见先进入队列, 随审阅的回应送达 Agent, 或由开发者复制后送出.
 	AddNote(context.Context, *v1.AddNoteRequest) (*v1.AddNoteResponse, error)
 	EditNote(context.Context, *v1.EditNoteRequest) (*v1.EditNoteResponse, error)
 	DeleteNote(context.Context, *v1.DeleteNoteRequest) (*v1.DeleteNoteResponse, error)

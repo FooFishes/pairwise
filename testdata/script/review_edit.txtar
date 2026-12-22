@@ -1,5 +1,5 @@
 # review 记录过目起点并阻塞; 过目期间开发者就地编辑 (Edit, 改动区块写入新的 confirmed_hash) 或确认区块,
-# 「通过 / 继续」带回每个区块的判定、意见、相对过目起点的差异与最新 base. 工作台以 Connect 请求模拟.
+# 提交审阅时带回每个区块的判定、意见、相对过目起点的差异与最新 base. 工作台以 Connect 请求模拟.
 
 exec git init -q -b main
 pair init
@@ -36,17 +36,20 @@ stdout '开发者改为按距离排序'
 stdout '冲突'
 pair confirm 'discover#list'
 
-# 提交审阅回应: 附总体意见与 stage 的意见.
-http -H 'Content-Type: application/json' POST $RPC/Respond '{"project":"'$PROJECT'","id":"r-1","comment":"整体可以","sectionNotes":[{"target":"discover#stage","note":"舞台要写高度"}]}'
+# 提交审阅回应: 附总体意见, 并送达写在 stage 上的意见.
+http -H 'Content-Type: application/json' POST $RPC/AddNote '{"project":"'$PROJECT'","target":"discover#stage","text":"舞台要写高度"}'
+http -H 'Content-Type: application/json' POST $RPC/Respond '{"project":"'$PROJECT'","id":"r-1","comment":"整体可以","noteIds":["n-1"]}'
 wait review
 stdout '^请求 r-1「审阅 discover」：开发者已完成审阅$'
 stdout '^总体意见：整体可以$'
-stdout '^- discover#stage：已附意见，意见：舞台要写高度$'
+stdout '^- discover#stage：已附意见$'
 stdout '^    \+Agent 改的舞台\.$'
 stdout '^- discover#tabs：开发者已编辑$'
 stdout '^    -分类正文\.$'
 stdout '^    \+分类正文, 开发者改为按距离排序\.$'
 stdout '^- discover#list：开发者已确认$'
+stdout '^1\. 位置：discover#stage「舞台」$'
+stdout '^   意见：舞台要写高度$'
 stdout '^最新 base: discover [0-9a-f]{12}$'
 stdout '^下一步：按意见修改，使用上述最新 base 执行 `pair update <doc#sec> --base <hash> <<''EOF''`'
 grab NEW 'discover ([0-9a-f]{12})' stdout
