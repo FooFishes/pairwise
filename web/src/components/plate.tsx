@@ -45,7 +45,7 @@ export function Plate({ figure, rules }: { figure: ReactNode; rules: { n: string
   return (
     <div ref={root} className="@container relative">
       <div className="flex flex-col gap-4 @[700px]:grid @[700px]:grid-cols-[minmax(0,1fr)_minmax(0,40%)] @[700px]:gap-x-8">
-        <div className="min-w-0 self-start @[700px]:sticky @[700px]:top-16">{figure}</div>
+        <div className="min-w-0 @[700px]:sticky @[700px]:self-start @[700px]:top-16">{figure}</div>
         <div className="flex min-w-0 flex-col gap-3 @[700px]:pt-2">
           {rules.map(({ n, node }, i) => (
             <div key={i} data-rule={n}>
