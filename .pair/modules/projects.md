@@ -1,5 +1,6 @@
 ---
 id: projects
+group: Agent 与命令行
 scope:
   - "internal/daemon/**"
   - "internal/client/**"

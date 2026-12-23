@@ -1,21 +1,23 @@
 <sketch states="未复制 已复制">
-  <div class="row"><b class="grow">pairwise</b><span class="tag">总览</span><span class="tag">改动</span><span class="tag accent">意见 <span show-when="未复制">2</span></span></div>
-  <div class="row"><small class="grow" n="1">未送出</small><button n="5" show-when="未复制" goto="已复制">复制</button></div>
-  <div class="box" show-when="未复制">
-    <div class="row">
-      <div class="grow">
-        <a n="2" class="accent">命令行 · 等待开发者回应 (3)</a>
-        <small>「等待超时或中断等待时，请求保持等待」</small>
-        <div n="3">中断后应提示续等的命令</div>
-      </div>
-      <button n="4">删除</button>
+  <style>.q { color: var(--sk-muted); border-left: 2px solid var(--sk-line); padding-left: 8px; margin: 2px 0; font-size: 12.5px; }</style>
+  <div class="row"><b n="1" class="grow">未送出</b><button n="5" show-when="未复制" goto="已复制">复制</button></div>
+  <div class="box list" show-when="未复制">
+    <div>
+      <div class="row"><small class="grow"><a n="2" class="accent">结算 › 运费</a></small><button n="4">删除</button></div>
+      <div class="q">满 99 元免运费。</div>
+      <div n="3">偏远地区也免吗？要写清楚。</div>
     </div>
+    <div><small class="accent">结算 › 付款 · 草图「付款页」中的 (2)</small><div>倒计时要更醒目。</div></div>
   </div>
-  <div class="box" show-when="未复制"><a class="accent">工作台：请求 · 决策视图 草图 (2)</a><div>按钮文字太长</div></div>
   <div class="box muted" show-when="已复制">没有未送出的意见</div>
-  <small>已送达</small>
-  <div class="box" show-when="已复制"><span class="muted">命令行 · 等待开发者回应 (3)</span><div>中断后应提示续等的命令</div></div>
-  <div class="box" show-when="已复制"><span class="muted">工作台：请求 · 决策视图 草图 (2)</span><div>按钮文字太长</div></div>
-  <div class="box"><span class="muted">合并与冲突 · Git 合并</span><div>表格的第三列可以去掉</div></div>
-  <div class="row" show-when="已复制"><span class="tag accent">已复制 2 条意见</span></div>
+  <div show-when="已复制">
+    <div class="then" label="开发者粘贴给 Agent"></div>
+    <div class="term" label="Claude Code"><div>&gt; 开发者在工作台写了 2 条意见：</div><div>1. 结算 › 运费</div><div>   原文：满 99 元免运费。</div><div>   意见：偏远地区也免吗？要写清楚。</div><div>2. 结算 › 付款 · 草图「付款页」中的 (2)</div><div>   意见：倒计时要更醒目。</div></div>
+  </div>
+  <div class="row" style="margin-top:12px"><b>已送达</b></div>
+  <div class="box list">
+    <div show-when="已复制"><small>结算 › 运费</small><div>偏远地区也免吗？要写清楚。</div></div>
+    <div show-when="已复制"><small>结算 › 付款 · 草图「付款页」中的 (2)</small><div>倒计时要更醒目。</div></div>
+    <div><small>购物车 › 库存</small><div>缺货时要说明何时补货。</div></div>
+  </div>
 </sketch>

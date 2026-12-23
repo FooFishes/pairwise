@@ -1,5 +1,6 @@
 ---
 id: commands
+group: Agent 与命令行
 scope:
   - "internal/cli/**"
   - "internal/output/**"

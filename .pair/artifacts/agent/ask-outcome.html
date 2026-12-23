@@ -1,21 +1,20 @@
 <sketch>
   <style>
-    .outs { display: grid; grid-template-columns: repeat(5, 1fr); gap: var(--sk-s2); margin-top: var(--sk-s2); }
-    .outs .box { margin: 0; padding: var(--sk-s2); }
-    .outs .box + .box { margin-top: 0; }
-    .outs hr { border: 0; border-top: 1px dashed var(--sk-line); margin: var(--sk-s2) 0; }
-    @media (max-width: 460px) { .outs { grid-template-columns: 1fr 1fr; } }
+    .way { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); gap: 4px 18px; padding: 10px 0; border-top: 1px solid var(--sk-line); }
+    .way > :last-child { position: relative; }
+    .way > :last-child::before { content: "→"; position: absolute; left: -16px; color: var(--sk-muted); }
+    .head { border-top: 0; padding: 0 0 6px; font-size: 12px; color: var(--sk-muted); }
+    .head > :last-child::before { content: none; }
   </style>
   <div class="box">
-    <div class="row"><span class="tag">Agent</span><span class="grow">发起决策，会话停下等待</span></div>
-    <div class="row"><span class="tag">工作台</span><span class="grow">出现决策卡片</span></div>
+    <div class="row"><span class="tag">决策</span><b>优惠券能否叠加使用？</b></div>
+    <div class="muted">只能用一张（默认） · 可以叠加。Agent 在这里停下等待。</div>
   </div>
-  <div class="outs">
-    <div class="box" n="1"><b>选择方案</b><br><small>可附备注</small><hr><span>按所选方案与备注执行</span></div>
-    <div class="box" n="2"><b>自定义回复</b><hr><span>按回复执行</span></div>
-    <div class="box" n="3"><b>使用默认方案</b><hr><span>按默认方案执行</span></div>
-    <div class="box" n="4"><b>暂不决定</b><hr><span>搁置取舍，做无关的工作</span></div>
-    <div class="box" n="5"><b>取消请求</b><hr><span>告知没有结论</span></div>
-  </div>
-  <small>每格上方是开发者在工作台的操作，下方是 Agent 的做法。</small>
+  <div class="then" label="开发者在工作台回应"></div>
+  <div class="way head"><span>开发者</span><span>Agent 接着做</span></div>
+  <div class="way" n="1"><div>选「可以叠加」<br><small>备注：最多三张</small></div><div>按叠加实现，并把上限设为三张。</div></div>
+  <div class="way" n="2"><div>回复「先只支持满减券」</div><div>两个方案都不采用，只做满减券。</div></div>
+  <div class="way" n="3"><div>点「使用默认方案」</div><div>按「只能用一张」实现。</div></div>
+  <div class="way" n="4"><div>点「暂不决定」</div><div>不动优惠券，先去做运费与发票。</div></div>
+  <div class="way" n="5"><div>点「取消请求」</div><div>告诉开发者：这件事还没有结论。</div></div>
 </sketch>

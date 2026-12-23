@@ -1,15 +1,18 @@
 <sketch states="全部 待核对 过渡项">
-  <style>[state="全部"] .f1, [state="待核对"] .f2, [state="过渡项"] .f3 { color: var(--sk-accent); box-shadow: 0 0 0 1.5px var(--sk-accent) inset; }</style>
-  <div class="row">
-    <button n="1" class="f1" goto="全部">全部</button>
-    <button n="2" class="f2" goto="待核对">待核对 2</button>
-    <button n="3" class="f3" goto="过渡项">过渡项</button>
+  <style>[state="全部"] .f1, [state="待核对"] .f2, [state="过渡项"] .f3 { background: var(--sk-bg); color: var(--sk-fg); font-weight: 600; } .f { box-shadow: none; background: transparent; }</style>
+  <div class="row" style="margin-bottom:8px">
+    <button n="1" class="f f1" goto="全部">全部</button>
+    <button n="2" class="f f2" goto="待核对">待核对 2</button>
+    <button n="3" class="f f3" goto="过渡项">过渡项 1</button>
     <span class="grow"></span>
     <button n="4">全部确认</button>
   </div>
-  <div class="box" show-when="全部"><i class="ph w90"></i><i class="ph w50"></i></div>
-  <div class="box" show-when="全部"><b>命令总览</b><i class="ph w70"></i></div>
-  <div class="box accent" show-when="全部 待核对"><div class="row"><b class="grow">输出与退出码</b><span class="tag accent">待核对</span></div><i class="ph w80"></i><i class="ph w60"></i></div>
-  <div class="box" show-when="全部 待核对"><div class="row"><b class="grow">读取文档</b><span class="tag">1 条待核对</span></div><div show-when="全部"><i class="ph w70"></i></div><div class="row"><span class="accent">▍</span><i class="ph w60"></i></div></div>
-  <div class="box" show-when="全部 过渡项"><b>初始化</b><div class="box"><small>过渡做法</small><i class="ph w60"></i></div></div>
+  <p show-when="全部" style="padding:0 2px 10px">开发者点击「去结算」后进入结算页，核对商品、优惠与运费，再付款。</p>
+  <div class="box" show-when="全部"><b>商品清单</b><div>缺货的商品排在最后，不计入总价。</div></div>
+  <div class="box" show-when="全部 待核对"><div class="row"><b>运费</b><span class="tag">待核对</span></div><div>满 99 元免运费。</div><div>偏远地区加收 10 元。</div></div>
+  <div class="box" show-when="全部 待核对"><div class="row"><b>优惠券</b><span class="tag">1 条待核对</span></div>
+    <div show-when="全部">一个订单最多使用 1 张优惠券。</div>
+    <div class="mark">优惠券过期前 3 天提醒一次。</div>
+  </div>
+  <div class="box" show-when="全部 过渡项"><b>付款</b><div>支持微信与支付宝。</div><div class="muted">过渡做法，直到银联接口开通：银行卡付款转人工处理。</div></div>
 </sketch>

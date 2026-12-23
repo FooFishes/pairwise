@@ -1,18 +1,21 @@
 <sketch states="无请求 有请求 断线">
-  <div class="box">
+  <div class="page" style="padding:10px 14px">
     <div class="row">
-      <button aria-label="侧栏">◧</button>
-      <button n="2">pairwise / 命令行 ▾</button>
+      <button n="2"><span class="muted">shop /</span> 结算 ▾</button>
       <span class="grow"></span>
       <button n="3">✎ 2</button>
       <button n="4" show-when="无请求 断线">待办</button>
-      <button n="4" show-when="有请求" class="accent">待办 <span class="tag accent">1</span></button>
+      <button n="4" show-when="有请求" class="accent">待办 1</button>
     </div>
-    <div n="5" show-when="断线" class="row"><span class="muted grow">连接已断开，正在重连…</span><code>pair serve --open</code><button>复制</button></div>
+    <div n="5" show-when="断线" class="row" style="margin-top:8px"><span class="grow">连接已断开，正在重连…</span><code>pair serve --open</code><button>复制</button></div>
   </div>
+  <p class="muted" show-when="无请求" style="padding:8px 4px 0">正在看 shop 的「结算」，写了 2 条意见还没有送出。</p>
+  <p class="muted" show-when="有请求" style="padding:8px 4px 0">Agent 问「优惠券能否叠加使用」，待办变色并显示 1。</p>
+  <p class="muted" show-when="断线" style="padding:8px 4px 0">在终端执行这条命令，重新连上后提示自动收起。</p>
   <div class="drive">
-    <button goto="有请求">Agent 发起决策</button>
-    <button goto="断线">常驻进程停止</button>
-    <button goto="无请求">重新连上</button>
+    <button goto="有请求" show-when="无请求">Agent 发起决策</button>
+    <button goto="断线" show-when="无请求 有请求">常驻进程停止</button>
+    <button goto="无请求" show-when="断线">重新连上</button>
+    <button goto="无请求" show-when="有请求">开发者回应决策</button>
   </div>
 </sketch>

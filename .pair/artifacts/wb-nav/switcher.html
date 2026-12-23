@@ -1,22 +1,26 @@
 <sketch states="打开 输入文字">
-  <div class="box">
-    <div n="1" show-when="打开"><input placeholder="搜索" style="width:100%"></div>
-    <div n="1" show-when="输入文字"><input value="30 天" style="width:100%"></div>
+  <style>.panel { border-radius: 14px; } .hd { margin-top: 10px; font-size: 12px; font-weight: 600; color: var(--sk-muted); } .dot { color: var(--sk-pending); }</style>
+  <div class="box panel">
+    <input n="1" show-when="打开" placeholder="搜索" style="width:100%">
+    <input n="1" show-when="输入文字" value="优惠券 退回" style="width:100%">
     <div show-when="打开">
-      <small n="6">等待回应</small>
-      <div class="row"><span>◇</span><span class="grow">登录状态保持多久</span><small>pairwise</small></div>
-      <small n="2">模块</small>
-      <div class="row"><span>▤</span><span class="grow">命令行</span><span n="3" class="tag">●</span></div>
-      <div class="row"><span>▤</span><span class="grow">合并与冲突</span></div>
-      <small n="4">项目</small>
-      <div class="row"><span>▦</span><span class="grow">pairwise</span><span>✓</span></div>
-      <div class="row"><span>▦</span><span class="grow">notes-app</span></div>
+      <div n="6" class="hd">等待回应</div>
+      <div class="row"><span class="grow">优惠券能否叠加使用</span><small>shop</small></div>
+      <div n="2" class="hd">模块</div>
+      <div class="row"><span class="grow">结算</span><span n="3" class="dot">●</span></div>
+      <div class="row"><span class="grow">优惠券</span></div>
+      <div class="hd">流程</div>
+      <div class="row"><span class="grow">从下单到收货</span></div>
+      <div n="4" class="hd">项目</div>
+      <div class="row"><span class="grow">shop</span><span>✓</span></div>
+      <div class="row"><span class="grow">shop-admin</span></div>
     </div>
     <div show-when="输入文字">
-      <small n="7">正文</small>
-      <div class="row"><span>≡</span><div class="grow accent">项目与常驻进程 › 登录<br><small>浏览器的登录状态保持 30 天。</small></div></div>
+      <div n="7" class="hd">正文</div>
+      <div class="row accent"><span class="grow">优惠券 › 退款<br><small>退款后，没有过期的<span class="mark">优惠券</span><span class="mark">退回</span>账户。</small></span></div>
+      <div class="row"><span class="grow">结算 › 取消订单<br><small>取消订单时，<span class="mark">优惠券</span>立即<span class="mark">退回</span>。</small></span></div>
     </div>
-    <div n="5" class="row muted">pairwise · main</div>
+    <div n="5" class="row muted" style="border-top:1px solid var(--sk-line);margin-top:8px">shop · main</div>
   </div>
-  <div class="drive"><button goto="输入文字">输入「30 天」</button><button goto="打开">清空输入</button></div>
+  <div class="drive"><button goto="输入文字" show-when="打开">输入「优惠券 退回」</button><button goto="打开" show-when="输入文字">清空输入</button></div>
 </sketch>

@@ -1,5 +1,6 @@
 ---
 id: wb-requests
+group: 工作台
 scope:
   - "web/src/components/request-view.tsx"
   - "web/src/components/review-view.tsx"

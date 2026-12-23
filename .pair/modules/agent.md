@@ -1,5 +1,6 @@
 ---
 id: agent
+group: Agent 与命令行
 scope:
   - "internal/mcp/**"
   - "internal/hook/**"
@@ -66,7 +67,7 @@ Agent 调用 `ask` 或 `review` 后，会话停下等待，直到开发者在工
 
 Agent 发起决策后停下等待。开发者的回应决定 Agent 接下来做什么。
 
-```sketch 决策的四条去向
+```sketch 决策的五条去向
 ```
 
 - (1) 开发者选择方案时，Agent 按所选方案执行。

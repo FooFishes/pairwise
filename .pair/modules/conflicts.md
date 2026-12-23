@@ -1,5 +1,6 @@
 ---
 id: conflicts
+group: 文档与合并
 scope:
   - "internal/merge/**"
   - "internal/gitx/**"

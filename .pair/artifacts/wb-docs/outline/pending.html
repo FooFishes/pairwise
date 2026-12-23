@@ -1,11 +1,15 @@
 <sketch states="待核对 已接受 已移除">
-  <div class="box">
-    <div class="row"><span>•</span><span class="grow">开发者点击「重置」时，草图从初始状态重新运行。</span></div>
-    <div class="row" show-when="待核对">
-      <span n="1" class="accent">▍</span><span class="grow">草图跟随工作台的明暗外观。</span>
-      <button n="4" goto="已移除">移除</button><button n="2" class="accent" goto="已接受">接受</button>
+  <style>.new { position: relative; padding-left: 14px; } .new::before { content: ""; position: absolute; left: 0; top: 7px; bottom: 7px; width: 3px; border-radius: 2px; background: var(--sk-pending); }</style>
+  <div class="box list">
+    <div class="row"><b>优惠券</b><span class="tag" show-when="待核对">1 条待核对</span></div>
+    <div>一个订单最多使用 1 张优惠券。</div>
+    <div class="new" n="1" show-when="待核对">
+      <div class="row"><span class="grow">优惠券过期前 3 天提醒一次。</span><span n="2" class="row"><button n="4" goto="已移除">移除</button><button n="3" class="accent" goto="已接受">接受</button></span></div>
+      <small>• 提醒发到下单时的手机号。</small>
     </div>
-    <div class="row" show-when="已接受"><span n="3">•</span><span class="grow">草图跟随工作台的明暗外观。</span></div>
-    <div class="row"><span>•</span><span class="grow"><i class="ph w70"></i></span></div>
+    <div n="3" show-when="已接受">优惠券过期前 3 天提醒一次。<br><small>• 提醒发到下单时的手机号。</small></div>
+    <div>退款后，优惠券退回账户。</div>
   </div>
+  <p class="muted" n="4" show-when="已移除" style="margin-top:8px">这一条与它下面的「提醒发到下单时的手机号」一起删除了。</p>
+  <div class="drive" show-when="已接受 已移除"><button goto="待核对">撤销</button></div>
 </sketch>
