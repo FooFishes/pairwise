@@ -1,8 +1,8 @@
 import { useEffect, useId, useRef, useState, type ReactNode } from "react"
+import { motion } from "motion/react"
 import { MessageSquarePlusIcon, PencilIcon, RotateCcwIcon } from "lucide-react"
 import { cn } from "cn"
 
-import { Segmented } from "@/components/kit"
 import { NotePopover } from "@/components/note"
 import type { NoteAt } from "@/lib/notes"
 import { Button } from "@/components/ui/button"
@@ -14,7 +14,7 @@ import { sketchDoc, usePreset, useLink, type SketchMessage, type SketchMode, typ
 import { useDark } from "@/lib/theme"
 
 /**
- * SketchFrame 是每张草图外面的统一部件: 标题、当前状态、动手试与并排看、重置, 以及出错与冲突时的提示.
+ * SketchFrame 是每张草图外面的统一部件: 标题、各状态的切换与「全部」、重置, 以及出错与冲突时的提示.
  * 「写意见」让草图进入点选模式, 点选的元素带着编号写意见; 「编辑」让草图进入编辑模式, 改写的文字直接写回草图文件.
  */
 export function SketchFrame({ block }: { block: Block }) {
@@ -34,10 +34,10 @@ export function SketchFrame({ block }: { block: Block }) {
   }, [])
   const [states, setStates] = useState<string[]>([])
   const [state, setState] = useState("")
-  const [height, setHeight] = useState(0)
-  // 出错与编号的可见性都记下所属的文档或编号, 换了文档或编号后自然失效.
+  // 首次得到高度时直接显示, 之后切换状态时高度平滑过渡.
+  const [size, setSize] = useState({ height: 0, ease: false })
+  // 出错记下所属的文档, 换了文档后自然失效.
   const [error, setError] = useState<{ doc: string; message: string } | null>(null)
-  const [reply, setReply] = useState<{ n: string; visible: boolean } | null>(null)
   const [tool, setTool] = useState<SketchTool>("")
   const [note, setNote] = useState<NoteAt | null>(null)
   const editSketch = useEditSketch()
@@ -77,13 +77,13 @@ export function SketchFrame({ block }: { block: Block }) {
           setState(m.state)
           break
         case "size":
-          setHeight(m.height)
+          setSize((s) => ({ height: m.height, ease: s.height > 0 }))
           break
         case "hover":
           live.current.link?.set(m.n, "sketch")
           break
-        case "hl":
-          setReply({ n: m.n, visible: m.visible })
+        case "places":
+          live.current.link?.setPlaces(m.places)
           break
         case "error":
           setError({ doc: live.current.srcDoc, message: m.message || "未知错误" })
@@ -117,14 +117,23 @@ export function SketchFrame({ block }: { block: Block }) {
     ref.current?.contentWindow?.postMessage({ pair: "sketch", type: "tool", tool }, "*")
   }, [tool])
 
-  // 规则悬停时高亮草图里同号的元素.
+  // 规则悬停时高亮草图里同号的元素; 元素在别的状态中时, 草图临时切换过去.
   const ruleN = link?.from === "rule" ? link.n : null
   useEffect(() => {
     ref.current?.contentWindow?.postMessage({ pair: "sketch", type: "hl", n: ruleN }, "*")
   }, [ruleN])
 
   const failed = error !== null && error.doc === srcDoc ? error.message : ""
-  const hidden = ruleN !== null && reply?.n === ruleN && !reply.visible
+  // 切换状态: 正在看全部状态时, 回到单个状态并从所选状态开始.
+  const show = (s: string) => {
+    if (s === "") return setMode("side")
+    if (mode === "side") {
+      kept.current = s
+      setMode("try")
+    } else {
+      ref.current?.contentWindow?.postMessage({ pair: "sketch", type: "set", state: s }, "*")
+    }
+  }
 
   const title = block.title || "草图"
   if (!sketch?.exists || sketch.conflictMarkers) {
@@ -137,39 +146,50 @@ export function SketchFrame({ block }: { block: Block }) {
   }
 
   return (
-    <div className="overflow-hidden rounded-xl bg-fill">
+    <div className="group/figure overflow-hidden rounded-xl bg-fill">
       <NotePopover
         at={note}
         label={note && (note.num ? `草图「${title}」中的 (${note.num})` : `草图「${title}」`)}
         onClose={() => setNote(null)}
       >
-        <div className="flex min-h-10 flex-wrap items-center gap-x-2 gap-y-1 py-1.5 pr-1.5 pl-3 text-[13px]">
+        <div className="flex min-h-10 flex-wrap items-center gap-x-3 gap-y-1 pt-1 pr-1.5 pl-3 text-[13px]">
           <span className="min-w-0 truncate font-semibold">{title}</span>
-          {states.length > 0 && mode === "try" && !failed && state && (
-            <span className="shrink-0 rounded-full bg-card px-2 text-[12px] leading-5 whitespace-nowrap">{state}</span>
+          {states.length > 1 && !failed && (
+            <div role="tablist" aria-label="状态" className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-0.5">
+              {[...states, ""].map((s) => {
+                const on = mode === "side" ? s === "" : s === state
+                return (
+                  <button
+                    key={s}
+                    type="button"
+                    role="tab"
+                    aria-selected={on}
+                    onClick={() => show(s)}
+                    className={cn(
+                      "relative h-7 whitespace-nowrap text-muted-foreground transition-colors outline-none hover:text-foreground focus-visible:text-primary",
+                      on && "text-foreground",
+                    )}
+                  >
+                    {s || "全部"}
+                    {on && (
+                      <motion.span
+                        layoutId={id}
+                        transition={{ type: "spring", bounce: 0.15, duration: 0.35 }}
+                        className="absolute inset-x-0 bottom-0 h-[2px] rounded-full bg-primary"
+                      />
+                    )}
+                  </button>
+                )
+              })}
+            </div>
           )}
-          {/* 提示放在标题栏里: 放在草图上方会推动下面的规则, 鼠标随之离开规则, 提示又消失. */}
-          {hidden && mode === "try" && states.length > 0 && (
-            <span className="min-w-0 truncate text-[12px] text-muted-foreground">
-              ({ruleN}) 不在当前状态。
-              <button type="button" className="text-primary" onClick={() => setMode("side")}>
-                并排看
-              </button>
-            </span>
-          )}
-          {/* 控件成组靠右; 窄屏放不下时整组换到下一行, 标题不被挤短. */}
-          <div className="ml-auto flex items-center gap-2">
-            {states.length > 0 && !failed && (
-              <Segmented
-                value={mode}
-                onChange={setMode}
-                className="h-7 [&_button]:min-w-0 [&_button]:px-2 [&_button]:text-[12px]"
-                items={[
-                  { value: "try", label: "动手试" },
-                  { value: "side", label: "并排看" },
-                ]}
-              />
+          {/* 工具悬停在图上时出现, 成组靠右. */}
+          <div
+            className={cn(
+              "ml-auto flex items-center gap-0.5 opacity-0 transition-opacity group-focus-within/figure:opacity-100 group-hover/figure:opacity-100 [@media(hover:none)]:opacity-100",
+              tool && "opacity-100",
             )}
+          >
             {!failed && (
               <>
                 <ToolButton label="写意见" on={tool === "note"} onClick={() => setTool((t) => (t === "note" ? "" : "note"))}>
@@ -211,9 +231,9 @@ export function SketchFrame({ block }: { block: Block }) {
             title={title}
             sandbox="allow-scripts"
             srcDoc={srcDoc}
-            className="block w-full border-0"
+            className={cn("block w-full border-0", size.ease && "transition-[height] duration-200 ease-out")}
             // 高度为 0 的 iframe 会被浏览器暂停渲染, 收到高度之前先给 1px.
-            style={{ height: height || 1 }}
+            style={{ height: size.height || 1 }}
             onMouseLeave={() => link?.from === "sketch" && link.set(null, "sketch")}
           />
         )

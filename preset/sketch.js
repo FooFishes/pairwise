@@ -3,11 +3,13 @@
 // 根元素 <html> 的属性: mode="try" (动手试) 或 "side" (并排看); theme="light" 或 "dark", 省略时跟随系统. 两者变化时显示端重新加载文档.
 // 根元素的 token 属性由显示端为每份文档生成, 草图发出的消息都带上它, 显示端据此丢弃已被替换的文档发来的消息.
 // 本文件与外框只通过 postMessage 通信, 消息都带 pair: "sketch":
-//   草图 → 外框: ready {states}、state {state}、size {height}、hover {n}、hl {n, visible}、error {message}、
+//   草图 → 外框: ready {states}、state {state}、size {height}、hover {n}、error {message}、
+//               places {places} (当前显示的编号元素的位置 {n, x, y, w, h}, 外框据此把规则排在元素旁边; 并排看时为空)、
 //               leave (文档被卸载; 外框没有替换文档时, 说明草图离开了自己的页面)、
 //               pick {n} (点选模式下开发者点选的编号, 点在没有编号的地方时为空)、
 //               edit {index, old, text} (编辑模式下开发者改写的文字)
-//   外框 → 草图: hl {n} (n 为空时取消高亮)、tool {tool} (tool 为 "note" 时进入点选模式, "edit" 时进入编辑模式, 为空时退出)
+//   外框 → 草图: set {state} (切换到这个状态)、
+//               hl {n} (n 为空时取消高亮; 元素不在当前状态时, 草图临时切换到第一个有它的状态, 取消高亮后切换回来)、tool {tool} (tool 为 "note" 时进入点选模式, "edit" 时进入编辑模式, 为空时退出)
 // 根元素的 start 属性是初始状态, 显示端在草图改写后重新加载时用它保留开发者所在的状态.
 // 编辑模式: 草图原文 <sketch> 根元素内的非空白文字按出现顺序编号, 只含一段文字、没有子元素的元素带 sk-text 属性 (值为文字的序号),
 // 编辑模式下这些元素可以直接改写; 序号与 internal/doc 中 SketchText 的编号一致, 显示端据此改写草图文件.
@@ -79,6 +81,9 @@
     const behaviour = new Set()
     const listeners = []
     let cur = state
+    // 临时切换之前所在的状态, 没有临时切换时为 null.
+    let peeked = null
+    let shown = false
     const clear = (set) => {
       for (const id of set) {
         clearTimeout(id)
@@ -94,6 +99,7 @@
       },
       set(s) {
         cur = s
+        peeked = null
         apply()
         hover()
         for (const fn of listeners) guard(fn)(s)
@@ -128,10 +134,14 @@
     function apply() {
       el.setAttribute("state", cur)
       for (const e of el.querySelectorAll("[show-when]")) {
-        e.classList.toggle("sk-off", !e.getAttribute("show-when").split(/\s+/).includes(cur))
+        const off = !e.getAttribute("show-when").split(/\s+/).includes(cur)
+        // 切换状态时新出现的元素淡入; 首次显示与并排看时没有动画.
+        if (shown && !off && e.classList.contains("sk-off")) e.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 180, easing: "ease-out" })
+        e.classList.toggle("sk-off", off)
       }
+      shown = !frozen
       clear(behaviour)
-      if (frozen) return
+      if (frozen || peeked !== null) return
       for (const e of el.querySelectorAll("[after]")) {
         if (e.closest(".sk-off")) continue
         const m = /^\s*(\d+(?:\.\d+)?)(ms|s)\s*:\s*(\S+)\s*$/.exec(e.getAttribute("after"))
@@ -158,6 +168,24 @@
       },
       resume() {
         apply()
+      },
+      set: api.set,
+      // peek 临时切换到第一个显示 [n] 元素的状态, n 为空时切换回来; 不通知草图的脚本, 不启动计时.
+      peek(n) {
+        const back = peeked ?? cur
+        const has = (e, s) => {
+          for (let w = e.closest("[show-when]"); w; w = w.parentElement?.closest("[show-when]")) {
+            if (!w.getAttribute("show-when").split(/\s+/).includes(s)) return false
+          }
+          return true
+        }
+        const els = n == null ? [] : [...el.querySelectorAll(`[n="${CSS.escape(String(n))}"]`)]
+        const to = els.some((e) => has(e, back)) ? back : (src.states.find((s) => els.some((e) => has(e, s))) ?? back)
+        if (to === cur) return
+        cur = to
+        peeked = to === back ? null : back
+        apply()
+        post({ type: "state", state: to })
       },
     }
   }
@@ -210,9 +238,19 @@
   }
 
   let height = -1
+  let placed = ""
   function size() {
     const h = failed ? 0 : Math.ceil(html.getBoundingClientRect().height)
     if (h !== height) post({ type: "size", height: (height = h) })
+    const places = []
+    for (const el of mode === "side" ? [] : document.querySelectorAll(".sk-instance [n]")) {
+      const b = el.getBoundingClientRect()
+      const n = el.getAttribute("n")
+      if (b.width > 0 && !places.some((p) => p.n === n)) places.push({ n, x: b.x, y: b.y, w: b.width, h: b.height })
+    }
+    const key = JSON.stringify(places)
+    if (key !== placed) post({ type: "places", places })
+    placed = key
   }
 
   // hover 上报鼠标下的编号. 状态切换后鼠标下的元素可能已经换了, 而鼠标不动时浏览器不更新 :hover,
@@ -294,13 +332,14 @@
     const m = e.data
     if (e.source !== parent || !m || m.pair !== "sketch") return
     if (m.type === "tool") setTool(m.tool || "")
+    if (m.type === "set") for (const i of instances) guard(i.set)(m.state)
     if (m.type === "hl") {
+      if (mode !== "side" && !tool) for (const i of instances) i.peek(m.n)
       for (const el of document.querySelectorAll(".sk-hl")) el.classList.remove("sk-hl")
       if (m.n == null) return
-      const els = [...document.querySelectorAll(`.sk-instance [n="${CSS.escape(String(m.n))}"]`)]
-      for (const el of els) el.classList.add("sk-hl")
-      post({ type: "hl", n: m.n, visible: els.some((el) => el.getClientRects().length > 0) })
+      for (const el of document.querySelectorAll(`.sk-instance [n="${CSS.escape(String(m.n))}"]`)) el.classList.add("sk-hl")
     }
+    size()
   })
 
   try {

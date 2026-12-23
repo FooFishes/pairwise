@@ -9,9 +9,10 @@
   --sk-bg: #ffffff;
   --sk-fg: #1d1d1f;
   --sk-muted: rgb(60 60 67 / 0.6);
-  --sk-line: rgb(60 60 67 / 0.28);
+  --sk-line: rgb(60 60 67 / 0.18);
   --sk-fill: rgb(118 118 128 / 0.1);
   --sk-ph: rgb(118 118 128 / 0.22);
+  --sk-mark: rgb(255 204 0 / 0.32);
   --sk-accent: #007aff;
   --sk-danger: #ff3b30;
   --sk-hl: rgb(0 122 255 / 0.16);
@@ -34,9 +35,10 @@
   --sk-bg: #1c1c1e;
   --sk-fg: #f5f5f7;
   --sk-muted: rgb(235 235 245 / 0.6);
-  --sk-line: rgb(235 235 245 / 0.28);
+  --sk-line: rgb(235 235 245 / 0.17);
   --sk-fill: rgb(118 118 128 / 0.2);
   --sk-ph: rgb(118 118 128 / 0.42);
+  --sk-mark: rgb(255 214 10 / 0.28);
   --sk-accent: #0a84ff;
   --sk-danger: #ff453a;
   --sk-hl: rgb(10 132 255 / 0.28);
@@ -50,9 +52,10 @@
     --sk-bg: #1c1c1e;
     --sk-fg: #f5f5f7;
     --sk-muted: rgb(235 235 245 / 0.6);
-    --sk-line: rgb(235 235 245 / 0.28);
+    --sk-line: rgb(235 235 245 / 0.17);
     --sk-fill: rgb(118 118 128 / 0.2);
     --sk-ph: rgb(118 118 128 / 0.42);
+  --sk-mark: rgb(255 214 10 / 0.28);
     --sk-accent: #0a84ff;
     --sk-danger: #ff453a;
     --sk-hl: rgb(10 132 255 / 0.28);
@@ -61,11 +64,11 @@
   }
 }
 
-/* 样式层: 字号 12px, 次要文字 11px; 原生元素直接有统一外观. */
+/* 样式层: 字号 13.5px, 次要文字 12px; 原生元素直接有统一外观. */
 * { box-sizing: border-box; }
 html, body { margin: 0; background: transparent; }
 body {
-  font: 12px/1.5 var(--sk-font);
+  font: 13.5px/1.55 var(--sk-font);
   color: var(--sk-fg);
   -webkit-font-smoothing: antialiased;
   overflow: hidden;
@@ -97,31 +100,58 @@ input, textarea, select {
 }
 [hidden], .sk-off { display: none !important; }
 
-/* 组件层. */
+/* 组件层. 图里写真实的内容, 不用灰条占位. */
 .box {
   display: block;
-  padding: var(--sk-s3);
+  padding: 12px 14px;
   border-radius: var(--sk-r3);
   background: var(--sk-bg);
   box-shadow: 0 0 0 1px var(--sk-line) inset;
 }
-.box + .box { margin-top: var(--sk-s2); }
-.row { display: flex; align-items: center; gap: var(--sk-s2); padding: 5px var(--sk-s2); border-radius: var(--sk-r1); }
+.box + .box { margin-top: 8px; }
+.row { display: flex; align-items: center; gap: 8px; min-height: 30px; }
 .grow { flex: 1; min-width: 0; }
-.ph { display: block; height: 8px; border-radius: 4px; background: var(--sk-ph); }
-.ph + .ph { margin-top: 7px; }
-.w30 { width: 30%; } .w40 { width: 40%; } .w50 { width: 50%; } .w60 { width: 60%; }
-.w70 { width: 70%; } .w80 { width: 80%; } .w90 { width: 90%; }
+.muted, small { font-size: 12px; color: var(--sk-muted); }
+.ref { color: var(--sk-accent); }
+.mark { background: var(--sk-mark); border-radius: 3px; padding: 0 2px; }
 .tag {
   display: inline-block;
-  font-size: 11px;
-  line-height: 18px;
+  font-size: 11.5px;
+  line-height: 19px;
   padding: 0 7px;
-  border-radius: 99px;
+  border-radius: 5px;
   background: var(--sk-fill);
   color: var(--sk-muted);
   white-space: nowrap;
 }
+
+/* 列表: 每个子元素一行, 以发丝线分隔. */
+.list > * { padding: 7px 0; border-top: 1px solid var(--sk-line); }
+.list > :first-child { border-top: 0; }
+
+/* 网页: label 属性是地址. */
+.page { border-radius: 12px; background: var(--sk-bg); box-shadow: 0 0 0 1px var(--sk-line) inset, 0 8px 24px -12px rgb(0 0 0 / 0.22); padding: 16px 18px 18px; }
+.page[label]::before {
+  content: attr(label);
+  display: block;
+  margin: -16px -18px 14px;
+  padding: 7px 14px;
+  border-bottom: 1px solid var(--sk-line);
+  font: 11.5px/1.5 var(--sk-mono);
+  color: var(--sk-muted);
+}
+
+/* 会话: who 属性是说话的人. */
+.say { display: grid; grid-template-columns: 64px minmax(0, 1fr); gap: 12px; padding: 5px 0; }
+.say::before { content: attr(who); font-size: 12px; font-weight: 600; color: var(--sk-muted); text-align: right; }
+.say > * { grid-column: 2; }
+
+/* 先后与去向: .then 是向下的箭头, label 属性写在箭头旁; .cols 把几条去向并排, 窄时上下排列. */
+.then { position: relative; height: 34px; margin-left: 22px; border-left: 1.5px solid var(--sk-fg); }
+.then::before { content: attr(label); position: absolute; left: 14px; top: 6px; font-size: 12px; color: var(--sk-muted); white-space: nowrap; }
+.then::after { content: ""; position: absolute; left: -5.25px; bottom: 0; width: 7px; height: 7px; border: solid var(--sk-fg); border-width: 0 1.5px 1.5px 0; transform: rotate(45deg); }
+.cols { display: grid; gap: 14px; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); align-items: start; }
+
 .accent { color: var(--sk-accent); }
 .box.accent, button.accent, .tag.accent { box-shadow: 0 0 0 1.5px var(--sk-accent) inset; }
 .tag.accent { background: color-mix(in srgb, var(--sk-accent) 14%, transparent); }
@@ -147,7 +177,7 @@ button.danger { background: var(--sk-danger); color: #fff; box-shadow: none; }
   background: var(--sk-term-bg);
   color: var(--sk-term-fg);
   box-shadow: 0 0 0 1px var(--sk-line) inset;
-  font: 11.5px/1.6 var(--sk-mono);
+  font: 12.5px/1.65 var(--sk-mono);
   padding: var(--sk-s3) var(--sk-s3) var(--sk-s3) 28px;
   word-break: break-all;
 }
@@ -207,7 +237,7 @@ button.danger { background: var(--sk-danger); color: #fff; box-shadow: none; }
 .notice > :first-child { font-weight: 600; }
 
 /* 编号: n 属性的元素左上角画圆形数字. 行内元素、标题、段落与 details 没有内边距, 数字画在元素左侧的留白里, 不压住自己与相邻的文字. */
-[n] { position: relative; }
+[n] { position: relative; outline: 2px solid transparent; outline-offset: 5px; transition: outline-color 0.16s, outline-offset 0.2s ease-out; }
 [n]::after {
   content: attr(n);
   position: absolute;
@@ -228,7 +258,7 @@ button.danger { background: var(--sk-danger); color: #fff; box-shadow: none; }
 }
 :where(span, button, a, b, i, em, strong, code, kbd, label, small, .tag, h1, h2, h3, h4, p, details)[n] { margin-left: 18px; }
 :where(span, button, a, b, i, em, strong, code, kbd, label, small, .tag, h1, h2, h3, h4, p, details)[n]::after { left: -18px; top: 1px; }
-.sk-hl { outline: 2px solid var(--sk-accent); outline-offset: 2px; border-radius: var(--sk-r1); }
+.sk-hl { outline-color: var(--sk-accent); outline-offset: 2px; }
 
 /* 运行时: 每个实例四周留出编号的位置; 并排看时各状态带标签, 实例不响应操作. */
 .sk-instance { padding: 9px 9px 10px; }

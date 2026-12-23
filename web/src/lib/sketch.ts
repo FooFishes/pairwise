@@ -56,21 +56,26 @@ export type SketchMessage = { pair: "sketch"; token: string } & (
   | { type: "state"; state: string }
   | { type: "size"; height: number }
   | { type: "hover"; n: string | null }
-  | { type: "hl"; n: string; visible: boolean }
+  | { type: "places"; places: Place[] }
   | { type: "error"; message: string }
   | { type: "leave" }
   | { type: "pick"; n: string | null }
   | { type: "edit"; index: number; old: string; text: string }
 )
 
+/** Place 是草图中一个编号元素的位置, 以 iframe 的左上角为原点. */
+export type Place = { n: string; x: number; y: number; w: number; h: number }
+
 /** SketchTool 是外框让草图进入的模式: 点选元素写意见, 或直接改写文字. */
 export type SketchTool = "" | "note" | "edit"
 
-/** Link 是一个单元内规则与草图之间的编号联动: 当前高亮的编号, 以及高亮来自规则还是草图. */
+/** Link 是一个单元内规则与草图之间的编号联动: 当前高亮的编号、高亮来自规则还是草图, 以及草图中各编号元素的位置. */
 export type Link = {
   n: string | null
   from: "rule" | "sketch"
   set: (n: string | null, from: "rule" | "sketch") => void
+  places: Place[]
+  setPlaces: (places: Place[]) => void
 }
 
 /** LinkContext 由含草图的单元提供; 不在这样的单元中时为空, 编号只显示不联动. */

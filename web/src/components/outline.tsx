@@ -1,9 +1,10 @@
-import { createContext, useContext, useMemo, useState, type CSSProperties, type DragEvent, type MouseEvent, type ReactNode } from "react"
+import { createContext, useContext, useMemo, useState, type CSSProperties, type DragEvent, type MouseEvent } from "react"
 import { ChevronRightIcon, GripVerticalIcon, PencilIcon } from "lucide-react"
 import { cn } from "cn"
 
 import { BlockView, Markdown } from "@/components/blocks"
 import { NoteButton, NoteList } from "@/components/note"
+import { Plate, PlateLink } from "@/components/plate"
 import { Button } from "@/components/ui/button"
 import { Textarea } from "@/components/ui/textarea"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
@@ -12,7 +13,7 @@ import { ValueEditContext } from "@/lib/choice"
 import { PointNotes } from "@/lib/notes"
 import { useEditPoint } from "@/lib/queries"
 import { hasPending } from "@/lib/ui"
-import { LinkContext, useLink, type Link } from "@/lib/sketch"
+import { useLink } from "@/lib/sketch"
 
 type Shared = {
   // target 为空时只读: 不提供接受、移除与改值.
@@ -73,13 +74,6 @@ function gridCols(cols: number[], shift: number): string {
   // 窄屏下各列合计不超过 70% 的宽度, 给最后一列留出位置.
   const cap = Math.floor(70 / cols.length)
   return [...cols.map((w, i) => `min(${w - (i === 0 ? shift : 0)}px, ${cap}%)`), "minmax(0, 1fr)"].join(" ")
-}
-
-/** UnitLink 为含草图的单元提供编号联动: 规则与草图元素互相高亮. */
-function UnitLink({ children }: { children: ReactNode }) {
-  const [hl, setHl] = useState<Pick<Link, "n" | "from">>({ n: null, from: "rule" })
-  const value = useMemo<Link>(() => ({ ...hl, set: (n, from) => setHl({ n, from }) }), [hl])
-  return <LinkContext value={value}>{children}</LinkContext>
 }
 
 // 可以移动的条目: 列表项或表格行, 只在同一层相邻的同类条目之间移动; 与 internal/doc 的 Movable 一致.
@@ -146,25 +140,38 @@ export function Outline({ points, className, ...shared }: Shared & { points: Poi
     target && !shared.pendingOnly ? (p, to) => edit.mutate({ target, point: p.hash, op: PointOp.MOVE, to }) : null,
   )
   const visible = shared.pendingOnly ? points.filter(hasPending) : points
-  const list = (
+  // 按位置而非哈希取 key: 条目内容变化后保留展开状态.
+  const node = (p: Point, className?: string) => {
+    const i = points.indexOf(p)
+    return (
+      <Node key={i} point={p} index={i} movable={drag !== null && movable(points, i).join() !== `${i},${i}`} className={className} {...shared} />
+    )
+  }
+  // 相邻列表项的间距与列表行距一致, 其余按段落间距.
+  const list = (ps: Point[]) => ps.map((p, i) => node(p, i > 0 ? (p.marker && ps[i - 1].marker ? "mt-3" : "mt-4") : undefined))
+  // 草图引用与同一单元的规则是同一层的条目: 带编号的规则排在图旁, 其余规则接在后面; 小节的单元在小节标题的下级中.
+  const at = visible.findIndex((p) => p.block?.kind === BlockKind.SKETCH)
+  const sketch = visible[at]
+  const beside = sketch ? visible.slice(at + 1).filter((p) => p.num > 0 && !p.row) : []
+  return (
     <DragContext value={drag}>
       <div className={cn("flex flex-col", className)}>
-        {visible.map((p, i) => (
-          // 按位置而非哈希取 key: 条目内容变化后保留展开状态. 相邻列表项的间距与列表行距一致, 其余按段落间距.
-          <Node
-            key={i}
-            point={p}
-            index={points.indexOf(p)}
-            movable={drag !== null && movable(points, points.indexOf(p)).join() !== `${points.indexOf(p)},${points.indexOf(p)}`}
-            className={i > 0 ? (p.marker && visible[i - 1].marker ? "mt-3" : "mt-4") : undefined}
-            {...shared}
-          />
-        ))}
+        {sketch ? (
+          <>
+            {list(visible.slice(0, at))}
+            <div className={at > 0 ? "mt-4" : undefined}>
+              <PlateLink>
+                <Plate figure={node(sketch)} rules={beside.map((p) => ({ n: String(p.num), node: node(p) }))} />
+              </PlateLink>
+            </div>
+            <div className="mt-6 flex flex-col empty:hidden">{list(visible.slice(at + 1).filter((p) => !beside.includes(p)))}</div>
+          </>
+        ) : (
+          list(visible)
+        )}
       </div>
     </DragContext>
   )
-  // 草图引用与同一单元的规则是同一层的条目; 小节的单元在小节标题的下级中.
-  return points.some((p) => p.block?.kind === BlockKind.SKETCH) ? <UnitLink>{list}</UnitLink> : list
 }
 
 function Node({
@@ -245,6 +252,9 @@ function Node({
         drag?.from === index && "opacity-40",
         className,
       )}
+      // 细则说的是上级规则所指的元素, 悬停在细则上时同样高亮.
+      onMouseEnter={num ? () => link?.set(num, "rule") : undefined}
+      onMouseLeave={num ? () => link?.set(null, "rule") : undefined}
       onDragOver={onDragOver}
       onDrop={(e) => {
         if (!drag || drag.from === null) return
@@ -283,8 +293,6 @@ function Node({
           lit && "-mx-1.5 bg-primary/10 px-1.5",
         )}
         onClick={has ? toggle : undefined}
-        onMouseEnter={num ? () => link?.set(num, "rule") : undefined}
-        onMouseLeave={num ? () => link?.set(null, "rule") : undefined}
       >
         {has ? (
           <button
@@ -299,7 +307,8 @@ function Node({
             <ChevronRightIcon className={cn("size-3.5 self-center transition-transform duration-200", open && "rotate-90")} strokeWidth={2.4} />
           </button>
         ) : (
-          !num && p.marker && <span className="w-3 shrink-0 text-center text-[15px] whitespace-nowrap text-tertiary tabular-nums">{p.marker}</span>
+          // 带编号的条目没有下级时留出箭头的位置, 各条编号对齐.
+          (num || p.marker) && !p.row && <span className="w-3 shrink-0 text-center text-[15px] whitespace-nowrap text-tertiary tabular-nums">{!num && p.marker}</span>
         )}
         {num && (
           // 圆形数字与首行文字的基线对齐.
@@ -379,7 +388,7 @@ function Node({
           <div className={cn("-mx-3 min-h-0 px-3", !open && "invisible overflow-hidden")} inert={!open}>
             {/* 待核对条目整体待核对, 其下不再逐条筛选. */}
             <TableContext value={cols}>
-              <Outline points={p.children} target={target} pendingOnly={pendingOnly && !p.pending} expanded={expanded} className="pt-3 pl-5" />
+              <Outline points={p.children} target={target} pendingOnly={pendingOnly && !p.pending} expanded={expanded} className={cn("pt-3", num ? "pl-[34px]" : "pl-5")} />
             </TableContext>
           </div>
         </div>
