@@ -107,13 +107,13 @@ export function DocView({ route, filter, setFilter }: { route: DocRoute; filter:
           <DocMenu doc={doc} onEditSource={() => setSource(true)} />
         </div>
       </div>
-      {doc.preambleBlocks.length > 0 && mode === "all" && (
-        // 前言区的一级标题即文档标题, 已在页头显示.
-        <Blocks blocks={doc.preambleBlocks} className="mt-2 [&_.md>h1]:hidden" />
-      )}
-      {mode === "all" && <NoteList notes={notes} className="pt-3" />}
-      <div className="mt-3 flex gap-8">
+      <div className="mt-2 flex gap-8">
         <div className="flex min-w-0 flex-1 flex-col gap-3">
+          {doc.preambleBlocks.length > 0 && mode === "all" && (
+            // 前言区的一级标题即文档标题, 已在页头显示.
+            <Blocks blocks={doc.preambleBlocks} className="[&_.md>h1]:hidden" />
+          )}
+          {mode === "all" && <NoteList notes={notes} />}
           <AnimatePresence initial={false}>
             {visible.map((s) => (
               <SectionView key={s.id} doc={doc} section={s} pendingOnly={mode === "pending"} located={s.id === route.sec} />

@@ -86,6 +86,8 @@ async function arrange(docs: DocSummary[], detail: boolean, direction: Direction
       "elk.layered.spacing.edgeNodeBetweenLayers": "20",
       "elk.layered.nodePlacement.strategy": "NETWORK_SIMPLEX",
       "elk.layered.considerModelOrder.strategy": "PREFER_EDGES",
+      // 循环引用按文档的顺序断开: 移动一篇文档时, 其余卡片大多留在原处.
+      "elk.layered.cycleBreaking.strategy": "MODEL_ORDER",
     },
     children: grouped
       ? groups.map((g) => ({
