@@ -15,6 +15,9 @@
   --sk-mark: rgb(255 204 0 / 0.32);
   --sk-accent: #007aff;
   --sk-danger: #ff3b30;
+  --sk-pending: #f08a00;
+  --sk-add: rgb(52 199 89 / 0.22);
+  --sk-del: rgb(255 59 48 / 0.16);
   --sk-hl: rgb(0 122 255 / 0.16);
   --sk-term-bg: #f6f6f8;
   --sk-term-fg: #1d1d1f;
@@ -41,6 +44,9 @@
   --sk-mark: rgb(255 214 10 / 0.28);
   --sk-accent: #0a84ff;
   --sk-danger: #ff453a;
+  --sk-pending: #ff9f0a;
+  --sk-add: rgb(48 209 88 / 0.24);
+  --sk-del: rgb(255 69 58 / 0.22);
   --sk-hl: rgb(10 132 255 / 0.28);
   --sk-term-bg: #0d0d0f;
   --sk-term-fg: #e5e5ea;
@@ -55,9 +61,12 @@
     --sk-line: rgb(235 235 245 / 0.17);
     --sk-fill: rgb(118 118 128 / 0.2);
     --sk-ph: rgb(118 118 128 / 0.42);
-  --sk-mark: rgb(255 214 10 / 0.28);
+    --sk-mark: rgb(255 214 10 / 0.28);
     --sk-accent: #0a84ff;
     --sk-danger: #ff453a;
+    --sk-pending: #ff9f0a;
+    --sk-add: rgb(48 209 88 / 0.24);
+    --sk-del: rgb(255 69 58 / 0.22);
     --sk-hl: rgb(10 132 255 / 0.28);
     --sk-term-bg: #0d0d0f;
     --sk-term-fg: #e5e5ea;
@@ -75,8 +84,7 @@ body {
 }
 p, h1, h2, h3, h4, ul, ol { margin: 0; }
 h1, h2, h3, h4 { font-size: 13px; font-weight: 600; }
-small, .muted { font-size: 11px; color: var(--sk-muted); }
-code, kbd, pre, .mono { font-family: var(--sk-mono); font-size: 11px; }
+code, kbd, pre, .mono { font-family: var(--sk-mono); font-size: 12px; }
 button {
   font: inherit;
   color: inherit;

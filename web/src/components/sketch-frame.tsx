@@ -14,7 +14,7 @@ import { sketchDoc, usePreset, useLink, type SketchMessage, type SketchMode, typ
 import { useDark } from "@/lib/theme"
 
 /**
- * SketchFrame 是每张草图外面的统一部件: 标题、各状态的切换与「全部」、重置, 以及出错与冲突时的提示.
+ * SketchFrame 是每张草图外面的统一部件: 标题、各状态的切换与「并排」、重置, 以及出错与冲突时的提示.
  * 「写意见」让草图进入点选模式, 点选的元素带着编号写意见; 「编辑」让草图进入编辑模式, 改写的文字直接写回草图文件.
  */
 export function SketchFrame({ block }: { block: Block }) {
@@ -124,7 +124,7 @@ export function SketchFrame({ block }: { block: Block }) {
   }, [ruleN])
 
   const failed = error !== null && error.doc === srcDoc ? error.message : ""
-  // 切换状态: 正在看全部状态时, 回到单个状态并从所选状态开始.
+  // 切换状态: 正在并排看时, 回到单个状态并从所选状态开始.
   const show = (s: string) => {
     if (s === "") return setMode("side")
     if (mode === "side") {
@@ -170,7 +170,7 @@ export function SketchFrame({ block }: { block: Block }) {
                       on && "text-foreground",
                     )}
                   >
-                    {s || "全部"}
+                    {s || "并排"}
                     {on && (
                       <motion.span
                         layoutId={id}
