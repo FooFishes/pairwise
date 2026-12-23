@@ -14,7 +14,7 @@ import { sketchDoc, usePreset, useLink, type SketchMessage, type SketchMode, typ
 import { useDark } from "@/lib/theme"
 
 /**
- * SketchFrame 是每张草图外面的统一部件: 标题、各状态的切换与「并排」、重置, 以及出错与冲突时的提示.
+ * SketchFrame 是每张草图外面的统一部件: 各状态的切换与「并排」、重置, 以及出错与冲突时的提示.
  * 「写意见」让草图进入点选模式, 点选的元素带着编号写意见; 「编辑」让草图进入编辑模式, 改写的文字直接写回草图文件.
  */
 export function SketchFrame({ block }: { block: Block }) {
@@ -152,10 +152,10 @@ export function SketchFrame({ block }: { block: Block }) {
         label={note && (note.num ? `草图「${title}」中的 (${note.num})` : `草图「${title}」`)}
         onClose={() => setNote(null)}
       >
-        <div className="flex min-h-10 flex-wrap items-center gap-x-3 pt-1 pr-1.5 pl-3 text-[13px]">
-          <span className="min-w-0 truncate font-semibold">{title}</span>
+        {/* 草图的标题与所在的区块说的是同一件事, 不再显示; 只有一个状态时标题栏没有内容, 不占高度. */}
+        <div className="flex flex-wrap items-center gap-x-3 pr-1.5 pl-[18px] text-[13px]">
           {states.length > 1 && !failed && (
-            <div role="tablist" aria-label="状态" className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-0.5">
+            <div role="tablist" aria-label="状态" className="flex min-w-0 flex-wrap items-center gap-x-4 gap-y-0.5 pt-2">
               {[...states, ""].map((s) => {
                 const on = mode === "side" ? s === "" : s === state
                 return (

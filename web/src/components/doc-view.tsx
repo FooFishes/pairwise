@@ -108,7 +108,7 @@ export function DocView({ route, filter, setFilter }: { route: DocRoute; filter:
         </div>
       </div>
       <div className="mt-2 flex gap-8">
-        <div className="flex min-w-0 flex-1 flex-col gap-3">
+        <div className="flex min-w-0 flex-1 flex-col gap-4">
           {doc.preambleBlocks.length > 0 && mode === "all" && (
             // 前言区的一级标题即文档标题, 已在页头显示.
             <Blocks blocks={doc.preambleBlocks} className="[&_.md>h1]:hidden" />
@@ -189,28 +189,23 @@ function DocMenu({ doc, onEditSource }: { doc: Doc; onEditSource: () => void }) 
 function DocHeader({ doc }: { doc: Doc }) {
   const { openTarget } = useNav()
   const [scope, setScope] = useState(false)
+  // 类型只在是流程时说明: 绝大多数文档是模块.
+  const place = [doc.group, doc.kind === DocKind.FLOW && "流程"].filter(Boolean).join(" · ")
   return (
     <div className="flex flex-col gap-3">
       <LargeTitle
-        eyebrow={<span className="text-[13px] font-semibold text-primary">{doc.group ? `${doc.group} · ${kindLabel[doc.kind]}` : kindLabel[doc.kind]}</span>}
+        eyebrow={place && <span className="text-[13px] text-muted-foreground">{place}</span>}
         title={doc.title || doc.id}
         subtitle={
-          <span className="flex flex-wrap items-baseline gap-x-4 gap-y-1">
-            <span className="font-mono text-[12px]">{doc.path}</span>
-            {doc.scope.length > 0 && (
-              <button type="button" aria-expanded={scope} className="transition-colors hover:text-foreground" onClick={() => setScope((v) => !v)}>
-                对应 {doc.scope.length} 组源码
-              </button>
-            )}
-          </span>
+          <button type="button" aria-expanded={scope} className="transition-colors hover:text-foreground" onClick={() => setScope((v) => !v)}>
+            {doc.scope.length > 0 ? `对应 ${doc.scope.length} 组源码` : "文件路径"}
+          </button>
         }
       />
       <Collapse open={scope}>
-        <div className="flex flex-wrap items-center gap-1.5">
-          {doc.scope.map((g) => (
-            <span key={g} className="rounded-full bg-fill px-2.5 py-0.5 font-mono text-[12px] text-muted-foreground">
-              {g}
-            </span>
+        <div className="flex flex-col gap-0.5 font-mono text-[12px] text-muted-foreground">
+          {[doc.path, ...doc.scope].map((g) => (
+            <span key={g}>{g}</span>
           ))}
         </div>
       </Collapse>
@@ -282,12 +277,9 @@ function DocRail({ sections, onOpen }: { sections: Section[]; onOpen: (sec: stri
             {/* 指示条在各行之间滑动, 不逐行闪现. */}
             {on && <motion.span layoutId="rail" className="absolute inset-y-1.5 left-0 w-0.5 rounded-full bg-primary" />}
             <span className="min-w-0 flex-1">{plainTitle(s.title)}</span>
-            {isPending(s) && <span aria-label="待核对" className="size-1.5 shrink-0 rounded-full bg-pending" />}
           </button>
         )
       })}
     </nav>
   )
 }
-
-const kindLabel: Record<number, string> = { [DocKind.MODULE]: "模块", [DocKind.FLOW]: "流程" }

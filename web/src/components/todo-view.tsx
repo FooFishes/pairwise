@@ -1,14 +1,14 @@
 import { useState } from "react"
 import { AnimatePresence, motion } from "motion/react"
-import { ChevronRightIcon, FileTextIcon, FolderIcon, InboxIcon, PlusIcon, WorkflowIcon } from "lucide-react"
+import { ChevronRightIcon, FolderIcon, InboxIcon, PlusIcon } from "lucide-react"
 import { cn } from "cn"
 
 import { AddProject } from "@/components/add-project"
-import { Capsule, Group, KindTile, LargeTitle, Title } from "@/components/kit"
+import { Group, KindTile, LargeTitle, Title } from "@/components/kit"
 import { CancelButton, StateChip } from "@/components/request-parts"
 import { Button } from "@/components/ui/button"
 import { Skeleton } from "@/components/ui/skeleton"
-import { DocKind, InteractionState, type DocSummary } from "@/gen/pair/v1/pair_pb"
+import { InteractionState, type DocSummary } from "@/gen/pair/v1/pair_pb"
 import { useNav } from "@/lib/nav"
 import { ProjectContext, scopedKey, useAllRequests, usePending, useProjects, useRespond, useStatuses, type Scoped } from "@/lib/queries"
 import { kindLabels, kindName } from "@/lib/rpc"
@@ -133,17 +133,15 @@ export function TodoView() {
 /** DocRow 是一篇有待核对内容的文档. */
 function DocRow({ project, doc: d }: { project: string; doc: DocSummary }) {
   const { go } = useNav()
-  const Icon = d.kind === DocKind.FLOW ? WorkflowIcon : FileTextIcon
   return (
     <button
       type="button"
       onClick={() => go({ view: "doc", project, kind: kindName(d.kind), id: d.id })}
       className="group/row flex h-11 w-full cursor-default items-center gap-3 pl-4 text-left outline-none transition-colors duration-150 hover:bg-fill focus-visible:bg-fill active:bg-muted"
     >
-      <Icon className="size-[17px] shrink-0 text-primary" />
       <span className="flex h-full min-w-0 flex-1 items-center gap-2 pr-2.5 shadow-[inset_0_-0.5px_0_var(--border)] group-last/row:shadow-none">
         <span className="min-w-0 flex-1 truncate text-[15px]">{d.title || d.id}</span>
-        <Capsule tone="pending">{reviewCount(d)} 处待核对</Capsule>
+        <span className="shrink-0 text-[13px] text-muted-foreground tabular-nums">{reviewCount(d)} 处待核对</span>
         <ChevronRightIcon className="size-4 shrink-0 text-tertiary" strokeWidth={2.4} />
       </span>
     </button>

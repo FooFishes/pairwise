@@ -3,16 +3,14 @@ import { AnimatePresence, motion } from "motion/react"
 import { select } from "d3-selection"
 import "d3-transition"
 import { zoom as d3zoom, zoomIdentity, type D3ZoomEvent, type ZoomBehavior } from "d3-zoom"
-import { FileTextIcon, MinusIcon, PlusIcon, ScanIcon, WorkflowIcon, XIcon } from "lucide-react"
+import { CheckIcon, MinusIcon, PlusIcon, ScanIcon, XIcon } from "lucide-react"
 import { cn } from "cn"
 
-import { Capsule, Segmented } from "@/components/kit"
-import { SectionStrip } from "@/components/section-strip"
+import { Segmented } from "@/components/kit"
 import { Button } from "@/components/ui/button"
-import { Skeleton } from "@/components/ui/skeleton"
-import { DocKind, type DocSummary } from "@/gen/pair/v1/pair_pb"
-import { groupDocs, groupTint, sectionState, stateFill, stateNames, type Ref } from "@/lib/graph"
-import { card, layoutMap, midpoint, refCurve, roundedPath, type Box, type MapLayout } from "@/lib/map-layout"
+import type { DocSummary } from "@/gen/pair/v1/pair_pb"
+import { sectionState, type Ref } from "@/lib/graph"
+import { card, layoutMap, refCurve, type Box, type MapLayout } from "@/lib/map-layout"
 import { useNav } from "@/lib/nav"
 import { useProject, useSetGroup } from "@/lib/queries"
 import { kindName } from "@/lib/rpc"
@@ -24,6 +22,8 @@ type Detail = "docs" | "sections"
 type Focus = { doc: string; sec?: string }
 
 const PAD = 32
+// 上下留白避开画布左上角的明细切换与左下角的缩放.
+const PAD_Y = 60
 // 宽画布下详情面板连同边距占去的宽度.
 const PANEL = 332
 
@@ -31,13 +31,13 @@ const PANEL = 332
  * DocMap 是文档地图: 每篇文档一张卡片, 分组是容器, 连线是文档之间的引用. 可以缩放与平移;
  * 悬停时突出相关的文档, 点击时列出区块与引用, 拖动卡片到另一个分组即改变分组.
  */
-export function DocMap({ docs, busy, className }: { docs: DocSummary[]; busy: Set<string>; className?: string }) {
+export function DocMap({ docs, className }: { docs: DocSummary[]; className?: string }) {
   const { go } = useNav()
   const project = useProject()
   const setGroup = useSetGroup()
   const [detail, setDetail] = useState<Detail>("docs")
-  const [layout, setLayout] = useState<MapLayout & { detail: Detail }>()
-  const drawn = useRef<MapLayout & { detail: Detail }>(undefined)
+  // 画布的大小, 决定每行放几个分组; 首次测得之前不排布.
+  const [size, setSize] = useState<{ width: number; height: number }>()
   const [hover, setHover] = useState<Focus>()
   const [selected, setSelected] = useState<string>()
   const [scale, setScale] = useState(1)
@@ -50,28 +50,14 @@ export function DocMap({ docs, busy, className }: { docs: DocSummary[]; busy: Se
   const moved = useRef(false)
 
   const byId = useMemo(() => new Map(docs.map((d) => [d.id, d])), [docs])
-  const groups = useMemo(() => groupDocs(docs), [docs])
 
-  useEffect(() => {
-    let alive = true
-    const { clientWidth: width, clientHeight: height } = canvas.current!
-    // 文档变化后保持原来的方向, 移动一篇文档不会让整张图改变走向; 切换明细时重新选择.
-    const direction = drawn.current?.detail === detail ? drawn.current.direction : undefined
-    void layoutMap(docs, detail === "sections", { width, height }, direction).then((l) => {
-      if (!alive) return
-      drawn.current = { ...l, detail }
-      setLayout(drawn.current)
-    })
-    return () => {
-      alive = false
-    }
-  }, [docs, detail])
+  const layout = useMemo(() => size && layoutMap(docs, detail === "sections", size), [docs, detail, size])
 
   const fit = useCallback(
     (animate: boolean) => {
       const c = canvas.current
       if (!c || !layout || !behavior.current) return
-      const k = Math.min(1.1, (c.clientWidth - 2 * PAD) / layout.width, (c.clientHeight - 2 * PAD) / layout.height)
+      const k = Math.min(1.1, (c.clientWidth - 2 * PAD) / layout.width, (c.clientHeight - 2 * PAD_Y) / layout.height)
       const t = zoomIdentity.translate((c.clientWidth - layout.width * k) / 2, (c.clientHeight - layout.height * k) / 2).scale(k)
       const s = select(c)
       behavior.current.transform(animate ? (s.transition().duration(280) as never) : s, t)
@@ -93,9 +79,6 @@ export function DocMap({ docs, busy, className }: { docs: DocSummary[]; busy: Se
       .on("zoom", (e: D3ZoomEvent<HTMLDivElement, unknown>) => {
         transform.current = e.transform
         stage.current!.style.transform = `translate(${e.transform.x}px,${e.transform.y}px) scale(${e.transform.k})`
-        c.style.setProperty("--x", `${e.transform.x}px`)
-        c.style.setProperty("--y", `${e.transform.y}px`)
-        c.style.setProperty("--dot", `${24 * e.transform.k}px`)
         setScale(e.transform.k)
         if (e.sourceEvent) moved.current = true
       })
@@ -117,10 +100,13 @@ export function DocMap({ docs, busy, className }: { docs: DocSummary[]; busy: Se
   }, [])
 
   // 首次排布与切换明细后适应画布; 画布大小变化时, 没有手动移动过才重新适应.
-  const shape = layout && `${layout.detail}/${layout.width}/${layout.height}`
+  const shape = layout && `${detail}/${layout.width}/${layout.height}`
   useEffect(() => fit(false), [shape]) // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
-    const ro = new ResizeObserver(() => !moved.current && fit(false))
+    const ro = new ResizeObserver(([{ contentRect: r }]) => {
+      setSize((s) => (s?.width === r.width && s.height === r.height ? s : { width: r.width, height: r.height }))
+      if (!moved.current) fit(false)
+    })
     ro.observe(canvas.current!)
     return () => ro.disconnect()
   }, [fit])
@@ -181,7 +167,7 @@ export function DocMap({ docs, busy, className }: { docs: DocSummary[]; busy: Se
   const sectionsOf = (id: string) => byId.get(id)?.sections ?? []
   const rowY = (box: Box, id: string, sec: string) => {
     const i = sectionsOf(id).findIndex((s) => s.id === sec)
-    return i < 0 ? box.y + card.head / 2 : box.y + card.head + (i + 0.5) * card.row
+    return i < 0 || detail === "docs" ? box.y + card.height / 2 : box.y + card.height + (i + 0.5) * card.row
   }
   const shown = selected ? byId.get(selected) : undefined
 
@@ -192,27 +178,26 @@ export function DocMap({ docs, busy, className }: { docs: DocSummary[]; busy: Se
       onDoubleClick={(e) => !(e.target as Element).closest("[data-card], button") && fit(true)}
       onKeyDown={(e) => e.key === "Escape" && setSelected(undefined)}
       className={cn(
-        "relative cursor-grab touch-none overflow-hidden bg-[radial-gradient(circle,var(--border)_1px,transparent_1px)] bg-[length:var(--dot,24px)_var(--dot,24px)] bg-[position:var(--x,0)_var(--y,0)] select-none active:cursor-grabbing",
+        "relative cursor-grab touch-none overflow-hidden select-none active:cursor-grabbing",
         className,
       )}
     >
-      {!layout && <Skeleton className="absolute inset-6 rounded-2xl" />}
-      <div ref={stage} className={cn("absolute top-0 left-0 origin-top-left transition-opacity duration-300", !layout && "opacity-0")}>
+      <div ref={stage} className="absolute top-0 left-0 origin-top-left">
         {layout && (
           <>
             {[...layout.groups].map(([name, b]) => (
               <div
                 key={name}
-                style={{ left: b.x, top: b.y, width: b.width, height: b.height, ["--tint" as never]: groupTint(groups, name) }}
+                style={{ left: b.x, top: b.y, width: b.width, height: b.height }}
                 className={cn(
-                  "absolute rounded-[22px] bg-[color-mix(in_srgb,var(--tint)_7%,var(--background))] ring-1 ring-[color-mix(in_srgb,var(--tint)_28%,transparent)] transition-[left,top,width,height,box-shadow] duration-300 ring-inset",
-                  drag?.over === name && "ring-2 ring-(--tint)",
+                  "absolute rounded-[20px] bg-fill transition-[left,top,width,height,background-color] duration-300 ring-inset",
+                  drag?.over === name && "bg-primary/10 ring-2 ring-primary",
                 )}
               >
-                <span className="absolute top-3.5 left-5 text-[14px] font-semibold text-(--tint)">{name || "未分组"}</span>
+                <span className="absolute top-3.5 left-5 text-[13px] text-muted-foreground">{name || "未分组"}</span>
               </div>
             ))}
-            <Links layout={layout} focus={focus} detail={layout.detail} touches={touches} rowY={rowY} />
+            <Links layout={layout} focus={focus} detail={detail} touches={touches} rowY={rowY} />
             {docs.map((d) => {
               const b = layout.cards.get(d.id)
               if (!b) return null
@@ -222,8 +207,7 @@ export function DocMap({ docs, busy, className }: { docs: DocSummary[]; busy: Se
                   key={d.id}
                   doc={d}
                   box={b}
-                  detail={layout.detail}
-                  busy={busy.has(d.id)}
+                  detail={detail}
                   selected={selected === d.id}
                   dim={!!focus && !related.has(d.id)}
                   offset={dragging ? drag : undefined}
@@ -272,7 +256,10 @@ function zoomBy(el: HTMLDivElement, z: ZoomBehavior<HTMLDivElement, unknown>, fa
   z.scaleBy(select(el).transition().duration(180) as never, factor)
 }
 
-/** Links 画出引用: 文档明细下每两篇文档一条线, 突出时标出处数; 区块明细下每处引用一条线, 从区块到区块. */
+/**
+ * Links 画出引用: 平时只是一层淡线, 看得出疏密; 突出一篇文档时, 与它有关的引用变成强调色并带箭头.
+ * 文档明细下每两篇文档一条线, 区块明细下每处引用一条线, 从区块到区块.
+ */
 function Links({
   layout,
   detail,
@@ -286,68 +273,40 @@ function Links({
   touches: (r: Ref) => boolean
   rowY: (box: Box, id: string, sec: string) => number
 }) {
-  const line = (on: boolean) =>
-    cn("fill-none transition-[stroke,opacity] duration-150", on ? "stroke-primary" : "stroke-muted-foreground", focus && !on ? "opacity-15" : !on && "opacity-55")
+  const curves = new Map<string, { d: string; on: boolean }>()
+  for (const r of layout.refs) {
+    const from = layout.cards.get(r.from)
+    const to = layout.cards.get(r.to)
+    if (!from || !to) continue
+    const d = refCurve(from, rowY(from, r.from, r.fromSec), to, rowY(to, r.to, r.toSec))
+    const key = detail === "docs" ? `${r.from}>${r.to}` : `${r.from}#${r.fromSec}>${r.to}#${r.toSec}`
+    curves.set(key, { d, on: touches(r) })
+  }
   return (
     <svg width={layout.width} height={layout.height} className="pointer-events-none absolute top-0 left-0 overflow-visible">
       <defs>
-        {["on", "off"].map((k) => (
-          <marker key={k} id={`map-arrow-${k}`} viewBox="0 0 8 8" refX="7" refY="4" markerWidth="8" markerHeight="8" markerUnits="userSpaceOnUse" orient="auto-start-reverse">
-            <path d="M0.5,0.5L7,4L0.5,7.5Z" className={k === "on" ? "fill-primary" : "fill-muted-foreground"} />
-          </marker>
-        ))}
+        <marker id="map-arrow" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="8" markerHeight="8" markerUnits="userSpaceOnUse" orient="auto-start-reverse">
+          <path d="M0.5,0.5L7,4L0.5,7.5Z" className="fill-primary" />
+        </marker>
       </defs>
-      {detail === "docs"
-        ? layout.links.map((l) => {
-            const on = focus?.doc === l.a || focus?.doc === l.b
-            const mark = `url(#map-arrow-${on ? "on" : "off"})`
-            const mid = midpoint(l.points)
-            const n = l.forward + l.backward
-            return (
-              <g key={l.id}>
-                <path
-                  d={roundedPath(l.points)}
-                  strokeWidth={Math.min(1.25 + n * 0.25, 3)}
-                  markerEnd={l.forward > 0 ? mark : undefined}
-                  markerStart={l.backward > 0 ? mark : undefined}
-                  className={line(on)}
-                />
-                {on && mid && (
-                  <g transform={`translate(${mid.x},${mid.y})`}>
-                    <rect x={-13} y={-9} width={26} height={18} rx={9} className="fill-primary" />
-                    <text textAnchor="middle" dy="0.35em" className="fill-primary-foreground text-[11px] font-semibold tabular-nums">
-                      {n}
-                    </text>
-                  </g>
-                )}
-              </g>
-            )
-          })
-        : layout.refs.map((r, i) => {
-            const from = layout.cards.get(r.from)
-            const to = layout.cards.get(r.to)
-            if (!from || !to) return null
-            const on = touches(r)
-            return (
-              <path
-                key={i}
-                d={refCurve(from, rowY(from, r.from, r.fromSec), to, rowY(to, r.to, r.toSec))}
-                strokeWidth={on ? 1.75 : 1}
-                markerEnd={`url(#map-arrow-${on ? "on" : "off"})`}
-                className={line(on)}
-              />
-            )
-          })}
+      {[...curves].map(([key, { d, on }]) => (
+        <path
+          key={key}
+          d={d}
+          strokeWidth={1.5}
+          markerEnd={on ? "url(#map-arrow)" : undefined}
+          className={cn("fill-none transition-[stroke,opacity] duration-200", on ? "stroke-primary" : "stroke-foreground", on ? "opacity-100" : focus ? "opacity-0" : "opacity-10")}
+        />
+      ))}
     </svg>
   )
 }
 
-/** Card 是一篇文档: 标题、核对进度与待核对数; 区块明细下逐行列出区块. 单击选中, 双击打开. */
+/** Card 是一篇文档: 标题与待核对数; 区块明细下逐行列出区块. 单击选中, 双击打开. */
 function Card({
   doc: d,
   box: b,
   detail,
-  busy,
   selected,
   dim,
   offset,
@@ -360,7 +319,6 @@ function Card({
   doc: DocSummary
   box: Box
   detail: Detail
-  busy: boolean
   selected: boolean
   dim: boolean
   offset?: { dx: number; dy: number }
@@ -370,7 +328,6 @@ function Card({
   onSelect: () => void
   onOpen: (sec?: string) => void
 }) {
-  const Icon = d.kind === DocKind.FLOW ? WorkflowIcon : FileTextIcon
   const review = reviewCount(d)
   return (
     <div
@@ -404,42 +361,32 @@ function Card({
         }
       }}
       className={cn(
-        "absolute flex cursor-default flex-col rounded-2xl bg-card shadow-card outline-none transition-[left,top,height,opacity,box-shadow,transform] duration-300 ease-[cubic-bezier(0.3,0,0.1,1)] hover:shadow-raised focus-visible:ring-[3px] focus-visible:ring-ring/40",
-        selected && "ring-2 ring-primary",
-        dim && "opacity-30",
+        "absolute flex cursor-default flex-col rounded-xl bg-card shadow-card outline-none transition-[left,top,height,opacity,box-shadow,transform] duration-300 ease-[cubic-bezier(0.3,0,0.1,1)] hover:shadow-raised focus-visible:ring-[3px] focus-visible:ring-ring/40",
+        selected && "ring-[1.5px] ring-primary",
+        dim && "opacity-45",
         offset && "z-20 cursor-grabbing shadow-raised transition-none",
       )}
     >
-      <div className="flex h-[46px] shrink-0 items-center gap-2 px-3.5">
-        <Icon className="size-4 shrink-0 text-primary" />
-        <span className="min-w-0 truncate text-[14px] font-semibold">{d.title || d.id}</span>
-        {busy && <span title="有会话正在改这篇文档" className="size-2 shrink-0 rounded-full bg-confirmed" />}
-        {review > 0 && <span className="ml-auto shrink-0 text-[12px] font-semibold text-pending tabular-nums">{review}</span>}
+      <div style={{ height: card.height }} className="flex shrink-0 items-center gap-2 px-3.5">
+        <span className="min-w-0 truncate text-[14px]">{d.title || d.id}</span>
+        {review > 0 && <span className="ml-auto shrink-0 text-[12px] text-tertiary tabular-nums">{review}</span>}
       </div>
-      {detail === "docs" ? (
-        <SectionStrip sections={d.sections} className="mx-3.5" />
-      ) : (
-        d.sections.map((s) => {
-          const state = sectionState(s)
-          return (
-            <div
-              key={s.id}
-              title={stateNames[state]}
-              onMouseEnter={() => onHover(s.id)}
-              onMouseLeave={() => onHover()}
-              onDoubleClick={(e) => {
-                e.stopPropagation()
-                onOpen(s.id)
-              }}
-              style={{ height: card.row }}
-              className="mx-1.5 flex shrink-0 items-center gap-2 rounded-lg px-2 text-[12.5px] hover:bg-fill"
-            >
-              <span className={cn("size-2 shrink-0 rounded-full", stateFill[state])} />
-              <span className="min-w-0 truncate">{s.title}</span>
-            </div>
-          )
-        })
-      )}
+      {detail === "sections" &&
+        d.sections.map((s) => (
+          <div
+            key={s.id}
+            onMouseEnter={() => onHover(s.id)}
+            onMouseLeave={() => onHover()}
+            onDoubleClick={(e) => {
+              e.stopPropagation()
+              onOpen(s.id)
+            }}
+            style={{ height: card.row }}
+            className="mx-1.5 flex shrink-0 items-center rounded-md px-2 text-[12.5px] text-muted-foreground hover:bg-fill hover:text-foreground"
+          >
+            <span className="min-w-0 truncate">{s.title}</span>
+          </div>
+        ))}
     </div>
   )
 }
@@ -498,12 +445,10 @@ function Inspector({
       <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto overscroll-contain px-2 pb-3">
         <section className="flex flex-col gap-px">
           {d.sections.map((s) => {
-            const state = sectionState(s)
             return (
               <button key={s.id} type="button" onClick={() => onOpen(d.id, s.id)} className={inspectorRow}>
-                <span className={cn("size-2 shrink-0 rounded-full", stateFill[state])} />
                 <span className="min-w-0 truncate">{s.title}</span>
-                {state !== "confirmed" && <span className="ml-auto shrink-0 text-[12px] text-pending">{state === "partial" ? `${s.pointCount} 条` : "待核对"}</span>}
+                {sectionState(s) === "confirmed" && <CheckIcon aria-label="已确认" className="ml-auto size-3.5 shrink-0 text-tertiary" strokeWidth={2.4} />}
               </button>
             )
           })}
@@ -512,7 +457,7 @@ function Inspector({
         {list("被引用", refs.filter((r) => r.to === d.id).map((r) => ({ id: r.from, sec: r.fromSec, via: r.toSec })))}
       </div>
       <footer className="hairline-t flex items-center gap-2 px-4 py-2.5">
-        {review > 0 && <Capsule tone="pending">{review} 处待核对</Capsule>}
+        {review > 0 && <span className="text-[12px] text-muted-foreground">{review} 处待核对</span>}
         <Button size="sm" className="ml-auto" onClick={() => onOpen(d.id)}>
           打开
         </Button>

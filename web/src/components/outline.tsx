@@ -188,7 +188,8 @@ function Node({
   const drag = useContext(DragContext)
   const [editing, setEditing] = useState(false)
   // 小节标题带锚点, 改文字可能改掉锚点; 只有文字条目可以原位改写.
-  const textual = p.block?.kind === BlockKind.MARKDOWN && p.part !== PointPart.HEADING
+  const heading = p.part === PointPart.HEADING
+  const textual = p.block?.kind === BlockKind.MARKDOWN && !heading
   const over = drag?.over?.index === index && drag.from !== null && drag.from !== index ? drag.over : null
   const onDragOver = (e: DragEvent) => {
     if (!drag || drag.from === null || !drag.allowed(index)) return
@@ -302,12 +303,24 @@ function Node({
             type="button"
             aria-expanded={open}
             aria-label={open ? "收起" : "展开"}
-            className="-mx-0.5 flex w-4 shrink-0 justify-center rounded-[5px] text-[15px] text-tertiary outline-none hover:text-muted-foreground focus-visible:ring-2 focus-visible:ring-ring/40"
+            className={cn(
+              "-mx-0.5 flex w-4 shrink-0 justify-center rounded-[5px] text-[15px] text-tertiary outline-none hover:text-muted-foreground focus-visible:ring-2 focus-visible:ring-ring/40",
+              // 小节标题的箭头放在左侧留白里, 标题与正文左对齐.
+              heading && "absolute -left-4",
+            )}
             onClick={() => setOpen((v) => !v)}
           >
             {/* 零宽字符提供基线, 图标与首行文字对齐. */}
             &#8203;
-            <ChevronRightIcon className={cn("size-3.5 self-center transition-transform duration-200", open && "rotate-90")} strokeWidth={2.4} />
+            {/* 展开时平时只显示列表标记, 悬停或获得焦点时换成箭头. */}
+            {open && !num && p.marker && <span className="group-focus-within/head:hidden group-hover/head:hidden [@media(hover:none)]:hidden">{p.marker}</span>}
+            <ChevronRightIcon
+              className={cn(
+                "size-3.5 self-center transition-transform duration-200",
+                open && "rotate-90 group-focus-within/head:block group-hover/head:block [@media(hover:hover)]:hidden",
+              )}
+              strokeWidth={2.4}
+            />
           </button>
         ) : (
           // 带编号的条目没有下级时留出箭头的位置, 各条编号对齐.
@@ -315,7 +328,12 @@ function Node({
         )}
         {num && (
           // 圆形数字与首行文字的基线对齐.
-          <span className="flex size-4 shrink-0 translate-y-[2px] items-center justify-center self-start rounded-full bg-foreground text-[10px] leading-none font-semibold text-card tabular-nums">
+          <span
+            className={cn(
+              "flex size-4 shrink-0 translate-y-[2px] items-center justify-center self-start rounded-full text-[10px] leading-none font-medium tabular-nums transition-colors duration-150",
+              lit ? "bg-primary text-primary-foreground" : "bg-muted text-muted-foreground",
+            )}
+          >
             {num}
           </span>
         )}
@@ -391,7 +409,7 @@ function Node({
           <div className={cn("-mx-3 min-h-0 px-3", !open && "invisible overflow-hidden")} inert={!open}>
             {/* 待核对条目整体待核对, 其下不再逐条筛选. */}
             <TableContext value={cols}>
-              <Outline points={p.children} target={target} pendingOnly={pendingOnly && !p.pending} expanded={expanded} className={cn("pt-3", num ? "pl-[34px]" : "pl-5")} />
+              <Outline points={p.children} target={target} pendingOnly={pendingOnly && !p.pending} expanded={expanded} className={cn("pt-3", num ? "pl-[34px]" : !heading && "pl-5", p.marker && !p.row && "text-muted-foreground [&_.md]:text-[14px]")} />
             </TableContext>
           </div>
         </div>

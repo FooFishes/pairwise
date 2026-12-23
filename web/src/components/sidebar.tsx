@@ -4,14 +4,12 @@ import { Dialog } from "radix-ui"
 import {
   ChevronRightIcon,
   EyeIcon,
-  FileTextIcon,
   FolderIcon,
   InboxIcon,
   SettingsIcon,
   PanelLeftIcon,
   PlusIcon,
   SignpostIcon,
-  WorkflowIcon,
   type LucideIcon,
 } from "lucide-react"
 import { cn } from "cn"
@@ -398,7 +396,7 @@ function Section({
             else return
             e.preventDefault()
           }}
-          className="inline-flex h-6 min-w-0 flex-1 cursor-default items-center gap-1 rounded-md px-2 text-left text-[12px] font-semibold text-muted-foreground outline-none focus-visible:ring-[3px] focus-visible:ring-ring/40"
+          className="inline-flex h-6 min-w-0 flex-1 cursor-default items-center gap-1 rounded-md px-2 text-left text-[12px] text-muted-foreground outline-none focus-visible:ring-[3px] focus-visible:ring-ring/40"
         >
           {label}
           <ChevronRightIcon
@@ -505,7 +503,7 @@ function ProjectNode({
 }
 
 /**
- * Docs 是展开的项目下的文档, 取自状态概况, 不为每个项目另取文档列表; 文档图标与项目名称对齐.
+ * Docs 是展开的项目下的文档, 取自状态概况, 不为每个项目另取文档列表; 文档的标题与项目名称对齐.
  * 文档按分组排列, 点击分组的标题收起或展开; 没有任何分组时按流程与模块排列.
  */
 function Docs({ project, docs }: { project: string; docs: DocSummary[] }) {
@@ -539,18 +537,13 @@ function Docs({ project, docs }: { project: string; docs: DocSummary[] }) {
               else return
               e.preventDefault()
             }}
-            className="group/head mt-1 flex h-6 w-full cursor-default items-center gap-1 rounded-md px-2 text-left text-[12px] font-semibold text-muted-foreground outline-none focus-visible:ring-[3px] focus-visible:ring-ring/40"
+            className="group/head mt-2 flex h-6 w-full cursor-default items-center gap-1 rounded-md px-2 text-left text-[12px] text-muted-foreground outline-none focus-visible:ring-[3px] focus-visible:ring-ring/40"
           >
             <span className="min-w-0 truncate">{g.name || "未分组"}</span>
             <ChevronRightIcon
               className={cn("size-3 shrink-0 text-tertiary transition-[opacity,transform] duration-200 group-hover/head:opacity-100", shown && "rotate-90 opacity-0")}
               strokeWidth={2.6}
             />
-            {!shown && g.docs.some((d) => reviewCount(d) > 0) && (
-              <span className="mr-1 ml-auto flex">
-                <Dot />
-              </span>
-            )}
           </button>
         )
         return (
@@ -571,13 +564,11 @@ function Docs({ project, docs }: { project: string; docs: DocSummary[] }) {
                     >
                       <div className="group/node">
                         <Item
-                          icon={d.kind === DocKind.FLOW ? WorkflowIcon : FileTextIcon}
                           label={d.title || d.id}
                           title={d.id}
                           size="sm"
                           to={to}
                           active={here && route.view === "doc" && route.id === d.id && route.kind === to.kind}
-                          trailing={reviewCount(d) > 0 && <Dot />}
                         />
                       </div>
                     </RowMenu>
@@ -640,7 +631,7 @@ function Item({
   tone,
   size = "md",
 }: {
-  icon: LucideIcon
+  icon?: LucideIcon
   label: string
   detail?: string
   title?: string
@@ -670,13 +661,15 @@ function Item({
   )
   const body = (
     <>
-      <Icon
-        className={cn(
-          "shrink-0",
-          size === "md" ? "size-[17px]" : "size-[15px]",
-          tone === "destructive" ? "text-destructive" : active || tone === "primary" ? "text-primary" : "text-muted-foreground",
-        )}
-      />
+      {Icon && (
+        <Icon
+          className={cn(
+            "shrink-0",
+            size === "md" ? "size-[17px]" : "size-[15px]",
+            tone === "destructive" ? "text-destructive" : active || tone === "primary" ? "text-primary" : "text-muted-foreground",
+          )}
+        />
+      )}
       <span className="min-w-0 truncate">{label}</span>
       {detail && <span className="min-w-0 shrink-[2] truncate text-[12px] text-muted-foreground">{detail}</span>}
       <span className="flex-1" />

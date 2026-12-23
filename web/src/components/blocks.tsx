@@ -11,6 +11,7 @@ import { Capsule, Segmented, Title } from "@/components/kit"
 import { BlockKind, type Block, type BlockItem } from "@/gen/pair/v1/pair_pb"
 import { ChoiceContext, ValueEditContext, type Choice } from "@/lib/choice"
 import { routeHash, useNav } from "@/lib/nav"
+import { splitTarget } from "@/lib/rpc"
 import { fade, plainTitle } from "@/lib/ui"
 
 type MdNode = { type: string; value?: string; url?: string; children?: MdNode[] }
@@ -46,9 +47,9 @@ function remarkRefs() {
   return walk
 }
 
-/** MdLink 渲染正文链接: 引用解析到文档时在工作台内跳转并定位区块, 解析不到时按原文显示. */
+/** MdLink 渲染正文链接: 引用解析到文档时显示所指文档或区块的标题, 点击时跳转并定位; 解析不到时按原文显示. */
 function MdLink({ node, href = "", children, ...props }: ComponentProps<"a"> & ExtraProps) {
-  const { resolve, go } = useNav()
+  const { resolve, go, docs } = useNav()
   if (!href.startsWith("@")) {
     return (
       <a href={href} target="_blank" rel="noreferrer" {...props}>
@@ -58,17 +59,21 @@ function MdLink({ node, href = "", children, ...props }: ComponentProps<"a"> & E
   }
   const route = resolve(href)
   if (!route) return <span className="ref ref-missing">{children}</span>
+  const [id, sec] = splitTarget(href.slice(1))
+  const doc = docs.find((d) => d.id === id)
+  const section = doc?.sections.find((s) => s.id === sec.split("/")[0])
   return (
     <a
       href={routeHash(route)}
       className="ref"
+      title={href}
       onClick={(e) => {
         // 经 go 跳转才会递增 seq, 重复点击同一引用也会再次定位.
         e.preventDefault()
         go(route)
       }}
     >
-      {children}
+      {plainTitle(section?.title || doc?.title || "") || children}
     </a>
   )
 }

@@ -6,7 +6,7 @@ import { cn } from "cn"
 
 import { NoteButton, NoteList } from "@/components/note"
 import { Outline } from "@/components/outline"
-import { Capsule, Count, Title } from "@/components/kit"
+import { Count, Title } from "@/components/kit"
 import { Button } from "@/components/ui/button"
 import { Skeleton } from "@/components/ui/skeleton"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
@@ -19,7 +19,7 @@ import { fade, isPending, pendingPoints } from "@/lib/ui"
 // 编辑器只在进入编辑态时加载, 不拖慢首屏.
 const SectionEditor = lazy(() => import("@/components/section-editor").then((m) => ({ default: m.SectionEditor })))
 
-/** SectionView 是一个区块: 大纲正文、待核对的轻高亮、确认、按需字词差异、就地编辑与未送出的意见. */
+/** SectionView 是一个区块: 大纲正文、待核对的圆点、确认、按需字词差异、就地编辑与未送出的意见. */
 export function SectionView({
   doc,
   section: s,
@@ -59,8 +59,7 @@ export function SectionView({
       layout="position"
       {...fade}
       className={cn(
-        "relative scroll-mt-20 rounded-2xl bg-card p-4 shadow-card transition-shadow duration-300 ring-inset",
-        s.status === SectionStatus.PENDING && !editing && "ring-1 ring-pending/35",
+        "group/section relative scroll-mt-20 rounded-2xl bg-card p-5 shadow-card transition-shadow duration-300 ring-inset",
         done && "ring-1 ring-confirmed/45",
       )}
     >
@@ -73,23 +72,27 @@ export function SectionView({
         <AnimatePresence mode="popLayout" initial={false}>
           {pending && !editing && (
             <motion.span key="pending" {...fade} className="flex">
-              <Capsule tone="pending">
-                {points > 0 ? (
-                  <>
-                    <Count value={points} />
-                    &nbsp;条待核对
-                  </>
-                ) : (
-                  "待核对"
-                )}
-              </Capsule>
+              {points > 0 ? (
+                <span className="text-[12px] text-pending">
+                  <Count value={points} /> 条待核对
+                </span>
+              ) : (
+                <span role="img" aria-label="待核对" title="待核对" className="size-1.5 rounded-full bg-pending" />
+              )}
             </motion.span>
           )}
           {done && !editing && <Confirmed key="done" onDone={() => setDone(false)} />}
         </AnimatePresence>
         {!editing && (
+          // 悬停在区块上时出现, 静止时只有内容; 触屏没有悬停, 始终显示.
           // 「确认」排在最左: 确认后它消失, 其余图标不移位, 连续点击不会误触. 最右侧按图标笔画对齐卡片内边距.
-          <div className="-my-1 -mr-2 ml-auto flex shrink-0 items-center gap-0.5">
+          <div
+            className={cn(
+              "-my-1 -mr-2 ml-auto flex shrink-0 items-center gap-0.5 transition-opacity duration-150 [@media(hover:hover)]:opacity-0",
+              "group-focus-within/section:opacity-100! group-hover/section:opacity-100! has-[[data-state=open]]:opacity-100!",
+              showDiff && "opacity-100!",
+            )}
+          >
             <AnimatePresence initial={false}>
               {pending && (
                 <motion.div {...fade} className="mr-1.5 flex">

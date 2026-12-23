@@ -15,11 +15,6 @@ export function groupDocs(docs: DocSummary[]): DocGroup[] {
 /** groupNames 是已有的分组名称. */
 export const groupNames = (docs: DocSummary[]) => groupDocs(docs).flatMap((g) => (g.name ? [g.name] : []))
 
-// 分组的颜色按分组的顺序取用, 避开表示状态的橙、绿、红; 分组同时以名称标出, 不只靠颜色区分.
-const tints = ["#0a84ff", "#af52de", "#30b0c7", "#5e5ce6", "#a2845e", "#ff6fa5"]
-export const groupTint = (groups: DocGroup[], name: string) =>
-  name === "" ? "var(--muted-foreground)" : tints[groups.findIndex((g) => g.name === name) % tints.length]
-
 /** Ref 是一处引用: from 与 to 是文档 ID, 区块 ID 为空时指前言区或整篇文档. */
 export type Ref = { from: string; fromSec: string; to: string; toSec: string }
 
@@ -44,12 +39,3 @@ export type SectionState = "confirmed" | "partial" | "pending"
 /** sectionState 是区块的核对进度: 已确认而带有待核对条目时为 partial. */
 export const sectionState = (s: SectionSummary): SectionState =>
   s.status !== SectionStatus.CONFIRMED ? "pending" : s.pointCount > 0 ? "partial" : "confirmed"
-
-export const stateNames: Record<SectionState, string> = { confirmed: "已确认", partial: "有待核对条目", pending: "待核对" }
-
-// 核对进度画成填满的轨道: 已确认填满, 待核对是空轨道, 已确认而带有待核对条目时后一半为橙色.
-export const stateFill: Record<SectionState, string> = {
-  confirmed: "bg-confirmed",
-  partial: "bg-[linear-gradient(to_right,var(--confirmed)_50%,var(--pending)_50%)]",
-  pending: "bg-muted",
-}

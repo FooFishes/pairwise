@@ -163,10 +163,10 @@
             @apply text-primary underline-offset-2 hover:underline;
         }
         & .ref {
-            @apply rounded-[5px] bg-primary/10 px-1 py-px font-medium text-primary no-underline transition-colors hover:bg-primary/16;
+            @apply text-primary;
         }
         & .ref-missing {
-            @apply bg-fill text-muted-foreground;
+            @apply text-muted-foreground line-through;
         }
         & ul {
             @apply list-disc pl-5;

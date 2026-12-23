@@ -214,9 +214,6 @@ importers:
       diff:
         specifier: 9.0.0
         version: 9.0.0
-      elkjs:
-        specifier: 0.12.1
-        version: 0.12.1
       lucide-react:
         specifier: 1.78.0
         version: 1.78.0(@types/react@19.3.0)(react@19.3.1)
