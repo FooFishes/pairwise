@@ -134,8 +134,8 @@ input, textarea, select {
 }
 
 /* 列表: 每个子元素一行, 以发丝线分隔. */
-.list > * { padding: 7px 0; border-top: 1px solid var(--sk-line); }
-.list > :first-child { border-top: 0; }
+.list > * { padding: 7px 0; }
+.list > :not(.sk-off) ~ * { border-top: 1px solid var(--sk-line); }
 
 /* 网页: label 属性是地址. */
 .page { border-radius: 12px; background: var(--sk-bg); box-shadow: 0 0 0 1px var(--sk-line) inset, 0 8px 24px -12px rgb(0 0 0 / 0.22); padding: 16px 18px 18px; }
@@ -155,7 +155,7 @@ input, textarea, select {
 .say > * { grid-column: 2; }
 
 /* 先后与去向: .then 是向下的箭头, label 属性写在箭头旁; .cols 把几条去向并排, 窄时上下排列. */
-.then { position: relative; height: 34px; margin-left: 22px; border-left: 1.5px solid var(--sk-fg); }
+.then { position: relative; height: 34px; margin: 2px 0 10px 22px; border-left: 1.5px solid var(--sk-fg); }
 .then::before { content: attr(label); position: absolute; left: 14px; top: 6px; font-size: 12px; color: var(--sk-muted); white-space: nowrap; }
 .then::after { content: ""; position: absolute; left: -5.25px; bottom: 0; width: 7px; height: 7px; border: solid var(--sk-fg); border-width: 0 1.5px 1.5px 0; transform: rotate(45deg); }
 .cols { display: grid; gap: 14px; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); align-items: start; }
@@ -244,13 +244,13 @@ button.danger { background: var(--sk-danger); color: #fff; box-shadow: none; }
 .notice[label]::before { content: attr(label); font-size: 11px; color: var(--sk-muted); }
 .notice > :first-child { font-weight: 600; }
 
-/* 编号: n 属性的元素左上角画圆形数字. 行内元素、标题、段落与 details 没有内边距, 数字画在元素左侧的留白里, 不压住自己与相邻的文字. */
+/* 编号: n 属性的元素旁画圆形数字, 不压住任何文字. 带边框的块画在左上角; 其余的块画在左侧留白里; 行内元素自己让出左侧的位置. */
 [n] { position: relative; outline: 2px solid transparent; outline-offset: 5px; transition: outline-color 0.16s, outline-offset 0.2s ease-out; }
 [n]::after {
   content: attr(n);
   position: absolute;
-  top: -7px;
-  left: -7px;
+  top: 3px;
+  left: -18px;
   z-index: 2;
   width: 15px;
   height: 15px;
@@ -264,16 +264,16 @@ button.danger { background: var(--sk-danger); color: #fff; box-shadow: none; }
   font-variant-numeric: tabular-nums;
   pointer-events: none;
 }
-:where(span, button, a, b, i, em, strong, code, kbd, label, small, .tag, h1, h2, h3, h4, p, details)[n] { margin-left: 18px; }
-:where(span, button, a, b, i, em, strong, code, kbd, label, small, .tag, h1, h2, h3, h4, p, details)[n]::after { left: -18px; top: 1px; }
+:where(.box, .page, .term, .window, .notice, textarea)[n]::after { top: -7px; left: -7px; }
+:where(span, button, a, b, i, em, strong, code, kbd, label, small, .tag)[n] { margin-left: 18px; }
 .sk-hl { outline-color: var(--sk-accent); outline-offset: 2px; }
 
 /* 运行时: 每个实例四周留出编号的位置; 并排看时各状态带标签, 实例不响应操作. */
-.sk-instance { padding: 9px 9px 10px; }
+.sk-instance { padding: 9px 12px 12px 22px; }
 .sk-side { display: grid; gap: var(--sk-s3); grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); }
 .sk-side.stack { grid-template-columns: 1fr; }
 .sk-cell { min-width: 0; }
-.sk-cell > .sk-label { padding: 0 9px; font-size: 11px; color: var(--sk-muted); }
+.sk-cell > .sk-label { padding: 0 22px; font-size: 11px; color: var(--sk-muted); }
 .sk-cell > .sk-label b { color: var(--sk-fg); font-weight: 600; }
 :root[mode="side"] .sk-instance { pointer-events: none; }
 :root[mode="side"] .cursor { animation: none; }
