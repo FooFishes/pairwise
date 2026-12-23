@@ -6,14 +6,16 @@ import { AppBar } from "@/components/app-bar"
 import { DocView, type Filter } from "@/components/doc-view"
 import { ChangesView } from "@/components/changes-view"
 import { CheckView } from "@/components/check-view"
+import { MapView } from "@/components/map-view"
 import { NotesView } from "@/components/notes-view"
 import { OverviewView } from "@/components/overview-view"
+import { ProjectTabs } from "@/components/project-tabs"
 import { RequestView } from "@/components/request-view"
 import { Sidebar } from "@/components/sidebar"
 import { Button } from "@/components/ui/button"
 import { SettingsView } from "@/components/settings-view"
 import { TodoView } from "@/components/todo-view"
-import { NavContext, routeKey, useHashRoute, useNav, type Nav, type Route } from "@/lib/nav"
+import { isTab, NavContext, routeKey, useHashRoute, useNav, type Nav, type Route, type Tab, type TabRoute } from "@/lib/nav"
 import { useKeydown } from "@/lib/keys"
 import { ProjectContext, scopedKey, useAllRequests, useEvents, usePending, useProjects, useUndo } from "@/lib/queries"
 import { kindLabels } from "@/lib/rpc"
@@ -91,12 +93,10 @@ function Shell({ connected }: { connected: boolean }) {
         <main ref={scroller} className="min-h-0 flex-1 overflow-y-auto overscroll-contain [scrollbar-gutter:stable]">
           <AnimatePresence mode="wait" initial={false}>
             <motion.div
-              key={key}
-              initial={{ opacity: 0, y: 8 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0 }}
-              transition={{ duration: 0.22, ease: [0.25, 0.1, 0.25, 1] }}
-              className={`column flex min-h-full flex-col pt-5 ${route.view === "request" ? "pb-0" : "pb-24"}`}
+              // 项目的各标签页共用页头, 切换标签时只换页头之下的内容, 见 ProjectPages.
+              key={isTab(route) ? route.project : key}
+              {...enter}
+              className={isTab(route) ? "flex min-h-full flex-col pt-5" : `column flex min-h-full flex-col pt-5 ${route.view === "request" ? "pb-0" : "pb-24"}`}
             >
               <View route={route} filter={filter} setFilter={setFilter} />
             </motion.div>
@@ -105,6 +105,45 @@ function Shell({ connected }: { connected: boolean }) {
       </div>
     </div>
   )
+}
+
+// enter 是视图进入与离开的过渡.
+const enter = {
+  initial: { opacity: 0, y: 8 },
+  animate: { opacity: 1, y: 0 },
+  exit: { opacity: 0, transition: { duration: 0.1 } },
+  transition: { duration: 0.22, ease: [0.25, 0.1, 0.25, 1] },
+} as const
+
+/** ProjectPages 是项目的五个标签页: 页头常驻, 其下的内容随标签切换; 地图占满余下的主区. */
+function ProjectPages({ route }: { route: TabRoute }) {
+  const map = route.view === "map"
+  return (
+    <>
+      <div className="column">
+        <ProjectTabs tab={route.view} />
+      </div>
+      <AnimatePresence mode="wait" initial={false}>
+        <motion.div key={route.view} {...enter} className={map ? "relative mt-4 min-h-96 flex-1" : "column pb-24"}>
+          {map ? (
+            // 主区以最小高度撑满, 百分比高度取不到, 地图以绝对定位占满余下的空间.
+            <div className="absolute inset-0">
+              <MapView />
+            </div>
+          ) : (
+            pages[route.view as Exclude<Tab, "map">]
+          )}
+        </motion.div>
+      </AnimatePresence>
+    </>
+  )
+}
+
+const pages = {
+  project: <OverviewView />,
+  changes: <ChangesView />,
+  notes: <NotesView />,
+  check: <CheckView />,
 }
 
 /**
@@ -144,18 +183,7 @@ function ProjectView({
       </div>
     )
   }
-  switch (route.view) {
-    case "project":
-      return <OverviewView />
-    case "changes":
-      return <ChangesView />
-    case "doc":
-      return <DocView route={route} filter={filter} setFilter={setFilter} />
-    case "request":
-      return <RequestView id={route.id} />
-    case "notes":
-      return <NotesView />
-    case "check":
-      return <CheckView />
-  }
+  if (isTab(route)) return <ProjectPages route={route} />
+  if (route.view === "doc") return <DocView route={route} filter={filter} setFilter={setFilter} />
+  return <RequestView id={route.id} />
 }

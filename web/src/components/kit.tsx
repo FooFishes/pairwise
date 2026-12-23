@@ -6,7 +6,52 @@ import { cn } from "cn"
 import { Button } from "@/components/ui/button"
 import { InteractionKind } from "@/gen/pair/v1/pair_pb"
 
-/** Segmented 是 Apple 风格的分段控件: 填充色轨道上滑动的浮起滑块. */
+const ease = [0.25, 0.1, 0.25, 1] as const
+
+/** Collapse 展开与收起内容: 高度与透明度一起过渡, 下方的内容随之平移. */
+export function Collapse({ open, children, ...props }: { open: boolean; children: ReactNode; "data-sidebar-children"?: boolean }) {
+  return (
+    <AnimatePresence initial={false}>
+      {open && (
+        <motion.div
+          {...props}
+          initial={{ height: 0, opacity: 0 }}
+          animate={{ height: "auto", opacity: 1 }}
+          exit={{ height: 0, opacity: 0 }}
+          transition={{ duration: 0.22, ease }}
+          className="overflow-hidden"
+        >
+          {children}
+        </motion.div>
+      )}
+    </AnimatePresence>
+  )
+}
+
+/** Count 是会变化的数量: 增加时新数字自下而上滚入, 减少时自上而下. */
+export function Count({ value }: { value: number }) {
+  const [last, setLast] = useState({ value, up: true })
+  if (last.value !== value) setLast({ value, up: value > last.value })
+  const from = (up: boolean) => ({ y: up ? "70%" : "-70%", opacity: 0 })
+  return (
+    <span className="relative inline-flex overflow-y-clip tabular-nums">
+      <AnimatePresence mode="popLayout" initial={false} custom={last.up}>
+        <motion.span
+          key={value}
+          custom={last.up}
+          variants={{ enter: from, rest: { y: 0, opacity: 1 }, leave: (up: boolean) => from(!up) }}
+          initial="enter"
+          animate="rest"
+          exit="leave"
+        >
+          {value}
+        </motion.span>
+      </AnimatePresence>
+    </span>
+  )
+}
+
+/** Segmented 是 Apple 风格的分段控件: 填充色轨道上滑动的浮起滑块; 左右方向键切换. */
 export function Segmented<T extends string>({
   value,
   onChange,
@@ -20,7 +65,18 @@ export function Segmented<T extends string>({
 }) {
   const id = useId()
   return (
-    <div role="tablist" className={cn("inline-flex h-8 shrink-0 rounded-[9px] bg-muted p-[2px]", className)}>
+    <div
+      role="tablist"
+      onKeyDown={(e) => {
+        const step = e.key === "ArrowLeft" ? -1 : e.key === "ArrowRight" ? 1 : 0
+        const next = step && items[items.findIndex((it) => it.value === value) + step]
+        if (!next) return
+        e.preventDefault()
+        onChange(next.value)
+        ;(e.currentTarget.children[items.indexOf(next)] as HTMLElement).focus()
+      }}
+      className={cn("inline-flex h-8 shrink-0 rounded-[9px] bg-muted p-[2px]", className)}
+    >
       {items.map((it) => {
         const on = it.value === value
         return (
@@ -29,9 +85,10 @@ export function Segmented<T extends string>({
             type="button"
             role="tab"
             aria-selected={on}
+            tabIndex={on ? 0 : -1}
             onClick={() => onChange(it.value)}
             className={cn(
-              "relative flex min-w-14 flex-1 items-center justify-center gap-1 rounded-[7px] px-3 text-[13px] whitespace-nowrap transition-colors duration-200 outline-none focus-visible:ring-2 focus-visible:ring-ring/40",
+              "group/seg relative flex min-w-14 flex-1 items-center justify-center gap-1 rounded-[7px] px-3 text-[13px] whitespace-nowrap transition-colors duration-200 outline-none focus-visible:ring-2 focus-visible:ring-ring/40",
               on ? "font-semibold text-foreground" : "font-medium text-foreground/70 hover:text-foreground",
             )}
           >
@@ -42,8 +99,8 @@ export function Segmented<T extends string>({
                 className="absolute inset-0 rounded-[7px] bg-card shadow-raised dark:bg-[#636366]"
               />
             )}
-            <span className="relative">{it.label}</span>
-            {it.count !== undefined && <span className="relative text-muted-foreground tabular-nums">{it.count}</span>}
+            <span className="relative transition-transform duration-150 group-active/seg:scale-[0.96]">{it.label}</span>
+            {it.count !== undefined && <span className="relative text-muted-foreground"><Count value={it.count} /></span>}
           </button>
         )
       })}
@@ -119,7 +176,7 @@ export function Capsule({ tone, children }: { tone: "pending" | "confirmed" | "g
   )
 }
 
-/** ArmedButton 是需要二次确认的破坏性操作: 先点一下变为确认态, 三秒内再点才执行. */
+/** ArmedButton 是需要二次确认的破坏性操作: 先点一下变为确认态, 三秒内再点才执行; 底色随剩余的时间缩短. */
 export function ArmedButton({
   idle,
   armed: armedLabel,
@@ -144,7 +201,7 @@ export function ArmedButton({
       variant={armed ? "destructive" : "gray"}
       size="sm"
       disabled={disabled}
-      className={cn("rounded-full px-3 transition-[color,background-color,opacity]", !armed && "text-muted-foreground", className, armed && "opacity-100!")}
+      className={cn("relative overflow-hidden rounded-full px-3 transition-[color,background-color,opacity]", !armed && "text-muted-foreground", className, armed && "opacity-100!")}
       onClick={(e) => {
         e.stopPropagation()
         if (armed) onConfirm()
@@ -152,8 +209,18 @@ export function ArmedButton({
       }}
       onKeyDown={(e) => e.stopPropagation()}
     >
+      {armed && (
+        <motion.span
+          aria-hidden
+          initial={{ scaleX: 1 }}
+          animate={{ scaleX: 0 }}
+          transition={{ duration: 3, ease: "linear" }}
+          className="absolute inset-0 origin-left bg-destructive/15"
+        />
+      )}
       <AnimatePresence mode="wait" initial={false}>
         <motion.span
+          className="relative"
           key={armed ? "armed" : "idle"}
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}

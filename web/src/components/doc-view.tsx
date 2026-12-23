@@ -5,20 +5,21 @@ import { toast } from "sonner"
 import { cn } from "cn"
 
 import { Blocks } from "@/components/blocks"
-import { LargeTitle, Segmented } from "@/components/kit"
+import { GroupDialog, type GroupTarget } from "@/components/group-dialog"
+import { Collapse, LargeTitle, Segmented } from "@/components/kit"
 import { MenuButton, type Action } from "@/components/menu"
 import { NoteList } from "@/components/note"
 import { SectionView } from "@/components/section"
 import { DocSourceEditor } from "@/components/section-editor"
 import { Button } from "@/components/ui/button"
 import { Skeleton } from "@/components/ui/skeleton"
-import { BlockKind, DocKind, Severity, type Doc } from "@/gen/pair/v1/pair_pb"
+import { BlockKind, DocKind, Severity, type Doc, type Section } from "@/gen/pair/v1/pair_pb"
 import { copyMarkdown, downloadMarkdown } from "@/lib/export"
 import { DocContext, useNav, type DocRoute } from "@/lib/nav"
 import { useSectionNotes } from "@/lib/notes"
 import { useConfirm, useDeleteDoc, useDoc, useProject } from "@/lib/queries"
-import { errorText, hasBlock, isNotFound, kindNames } from "@/lib/rpc"
-import { copy, fade, isPending, scrollToSection } from "@/lib/ui"
+import { anchorId, errorText, hasBlock, isNotFound, kindNames } from "@/lib/rpc"
+import { copy, fade, isPending, plainTitle, scrollToSection } from "@/lib/ui"
 
 const none: never[] = []
 
@@ -28,6 +29,7 @@ export function DocView({ route, filter, setFilter }: { route: DocRoute; filter:
   const kind = kindNames[route.kind]
   const q = useDoc(kind, route.id)
   const confirm = useConfirm()
+  const { go } = useNav()
   // 落在总览草图上的意见.
   const notes = useSectionNotes(route.id, "", none).rest
   // 整篇编辑源码时以编辑器代替区块列表.
@@ -110,12 +112,15 @@ export function DocView({ route, filter, setFilter }: { route: DocRoute; filter:
         <Blocks blocks={doc.preambleBlocks} className="mt-2 [&_.md>h1]:hidden" />
       )}
       {mode === "all" && <NoteList notes={notes} className="pt-3" />}
-      <div className="mt-3 flex flex-col gap-3">
-        <AnimatePresence initial={false}>
-          {visible.map((s) => (
-            <SectionView key={s.id} doc={doc} section={s} pendingOnly={mode === "pending"} located={s.id === route.sec} />
-          ))}
-        </AnimatePresence>
+      <div className="mt-3 flex gap-8">
+        <div className="flex min-w-0 flex-1 flex-col gap-3">
+          <AnimatePresence initial={false}>
+            {visible.map((s) => (
+              <SectionView key={s.id} doc={doc} section={s} pendingOnly={mode === "pending"} located={s.id === route.sec} />
+            ))}
+          </AnimatePresence>
+        </div>
+        {visible.length > 1 && <DocRail sections={visible} onOpen={(sec) => go({ ...route, sec })} />}
       </div>
       {doc.sections.length === 0 && (
         <div className="flex flex-col items-center gap-3 py-20 text-muted-foreground">
@@ -138,13 +143,16 @@ export function DocView({ route, filter, setFilter }: { route: DocRoute; filter:
   )
 }
 
-/** DocMenu 是文档的更多操作: 编辑源码、导出、复制引用与删除. */
+/** DocMenu 是文档的更多操作: 编辑源码、移到分组、导出、复制引用与删除. */
 function DocMenu({ doc, onEditSource }: { doc: Doc; onEditSource: () => void }) {
   const project = useProject()
-  const { go } = useNav()
+  const { go, docs } = useNav()
+  const summary = docs.find((d) => d.id === doc.id)
+  const [moving, setMoving] = useState<GroupTarget>()
   const del = useDeleteDoc()
   const actions: Action[] = [
     { label: "编辑源码", onSelect: onEditSource },
+    { label: "移到分组…", onSelect: () => summary && setMoving({ doc: summary }) },
     { label: "复制为 Markdown", separated: true, onSelect: () => void copyMarkdown(project, [doc.id]) },
     { label: "下载为 Markdown", onSelect: () => void downloadMarkdown(project, [doc.id], doc.id) },
     { label: "复制引用", onSelect: () => copy(`@${doc.id}`, "已复制引用") },
@@ -167,30 +175,47 @@ function DocMenu({ doc, onEditSource }: { doc: Doc; onEditSource: () => void }) 
     },
   ]
   return (
-    <MenuButton actions={actions}>
-      <Button variant="ghost" size="icon" aria-label="更多操作" className="-mr-1.5 rounded-full">
-        <EllipsisIcon />
-      </Button>
-    </MenuButton>
+    <>
+      <MenuButton actions={actions}>
+        <Button variant="ghost" size="icon" aria-label="更多操作" className="-mr-1.5 rounded-full">
+          <EllipsisIcon />
+        </Button>
+      </MenuButton>
+      <GroupDialog target={moving} docs={docs} onClose={() => setMoving(undefined)} />
+    </>
   )
 }
 
 function DocHeader({ doc }: { doc: Doc }) {
   const { openTarget } = useNav()
+  const [scope, setScope] = useState(false)
   return (
     <div className="flex flex-col gap-3">
       <LargeTitle
-        eyebrow={<span className="text-[13px] font-semibold text-primary">{kindLabel[doc.kind]}</span>}
+        eyebrow={<span className="text-[13px] font-semibold text-primary">{doc.group ? `${doc.group} · ${kindLabel[doc.kind]}` : kindLabel[doc.kind]}</span>}
         title={doc.title || doc.id}
-        subtitle={<span className="font-mono text-[12px]">{doc.path}</span>}
+        subtitle={
+          <span className="flex flex-wrap items-baseline gap-x-4 gap-y-1">
+            <span className="font-mono text-[12px]">{doc.path}</span>
+            {doc.scope.length > 0 && (
+              <button type="button" aria-expanded={scope} className="transition-colors hover:text-foreground" onClick={() => setScope((v) => !v)}>
+                对应 {doc.scope.length} 组源码
+              </button>
+            )}
+          </span>
+        }
       />
-      {(doc.scope.length > 0 || doc.refs.length > 0) && (
+      <Collapse open={scope}>
         <div className="flex flex-wrap items-center gap-1.5">
           {doc.scope.map((g) => (
             <span key={g} className="rounded-full bg-fill px-2.5 py-0.5 font-mono text-[12px] text-muted-foreground">
               {g}
             </span>
           ))}
+        </div>
+      </Collapse>
+      {doc.refs.length > 0 && (
+        <div className="flex flex-wrap items-center gap-1.5">
           {doc.refs.map((r) => (
             <button
               key={r}
@@ -218,6 +243,50 @@ function DocHeader({ doc }: { doc: Doc }) {
         </ul>
       )}
     </div>
+  )
+}
+
+/** DocRail 是正文右侧的目录: 每个区块一行, 随滚动标出所在的区块. 窗口较窄时不显示. */
+function DocRail({ sections, onOpen }: { sections: Section[]; onOpen: (sec: string) => void }) {
+  const [here, setHere] = useState("")
+  const ids = sections.map((s) => s.id).join()
+  useEffect(() => {
+    const els = ids.split(",").flatMap((id) => document.getElementById(anchorId(id)) ?? [])
+    const scroller = els[0]?.closest("main")
+    if (!scroller) return
+    // 所在的区块是标题已经滚过视口上方三分之一处的最后一个.
+    const update = () => {
+      const line = scroller.getBoundingClientRect().top + scroller.clientHeight / 3
+      const passed = els.filter((el) => el.getBoundingClientRect().top <= line)
+      setHere((passed.at(-1) ?? els[0]).id)
+    }
+    update()
+    scroller.addEventListener("scroll", update, { passive: true })
+    return () => scroller.removeEventListener("scroll", update)
+  }, [ids])
+  return (
+    <nav aria-label="目录" className="sticky top-20 hidden max-h-[calc(100dvh-10rem)] w-40 shrink-0 flex-col self-start overflow-y-auto min-[1360px]:flex">
+      {sections.map((s) => {
+        const on = here === anchorId(s.id)
+        return (
+          <button
+            key={s.id}
+            type="button"
+            aria-current={on || undefined}
+            onClick={() => onOpen(s.id)}
+            className={cn(
+              "relative flex min-h-7 items-center gap-2 rounded-md py-1 pr-2 pl-3 text-left text-[13px] leading-5 text-muted-foreground transition-colors duration-150 outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/40",
+              on && "text-foreground",
+            )}
+          >
+            {/* 指示条在各行之间滑动, 不逐行闪现. */}
+            {on && <motion.span layoutId="rail" className="absolute inset-y-1.5 left-0 w-0.5 rounded-full bg-primary" />}
+            <span className="min-w-0 flex-1">{plainTitle(s.title)}</span>
+            {isPending(s) && <span aria-label="待核对" className="size-1.5 shrink-0 rounded-full bg-pending" />}
+          </button>
+        )
+      })}
+    </nav>
   )
 }
 

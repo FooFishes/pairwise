@@ -5,7 +5,6 @@ import { toast } from "sonner"
 
 import { Group } from "@/components/kit"
 import { NoteRow } from "@/components/note"
-import { ProjectTabs } from "@/components/project-tabs"
 import { Button } from "@/components/ui/button"
 import { Skeleton } from "@/components/ui/skeleton"
 import { NoteState } from "@/gen/pair/v1/pair_pb"
@@ -44,7 +43,6 @@ export function NotesView() {
 
   return (
     <div className="flex flex-col">
-      <ProjectTabs tab="notes" />
       {q.isPending ? (
         <Skeleton className="mt-6 h-32 rounded-2xl" />
       ) : (

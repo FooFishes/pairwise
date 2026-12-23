@@ -5,7 +5,6 @@ import { ChevronRightIcon, HistoryIcon } from "lucide-react"
 import { cn } from "cn"
 
 import { Group } from "@/components/kit"
-import { ProjectTabs } from "@/components/project-tabs"
 import { Skeleton } from "@/components/ui/skeleton"
 import { ChangePartKind, type Change, type ChangePart } from "@/gen/pair/v1/pair_pb"
 import { useNav } from "@/lib/nav"
@@ -28,7 +27,6 @@ export function ChangesView() {
   }, [q.data])
   return (
     <div className="flex flex-col">
-      <ProjectTabs tab="changes" />
       {q.isPending ? (
         <Skeleton className="mt-6 h-44 rounded-2xl" />
       ) : days.length === 0 ? (

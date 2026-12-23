@@ -17,12 +17,15 @@ import {
 import { cn } from "cn"
 
 import { AddProject } from "@/components/add-project"
+import { Collapse } from "@/components/kit"
+import { GroupDialog, type GroupTarget } from "@/components/group-dialog"
 import { MoreButton, RowMenu, type Action } from "@/components/menu"
 import { Skeleton } from "@/components/ui/skeleton"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import { DocKind, InteractionKind, type DocSummary, type Project, type StatusResponse } from "@/gen/pair/v1/pair_pb"
+import { groupDocs } from "@/lib/graph"
 import { routeHash, useNav, type Route } from "@/lib/nav"
-import { usePending, useProjects, useRemoveProject, useStatuses, type Scoped } from "@/lib/queries"
+import { ProjectContext, usePending, useProjects, useRemoveProject, useStatuses, type Scoped } from "@/lib/queries"
 import { kindLabels, kindName } from "@/lib/rpc"
 import { isOpen, useSidebar, widths } from "@/lib/sidebar"
 import { copy, dialogOverlay, plainTitle, reviewCount } from "@/lib/ui"
@@ -359,20 +362,9 @@ function Node({
   return (
     <div className="flex flex-col gap-px">
       {menu ? <RowMenu actions={menu}>{row}</RowMenu> : row}
-      <AnimatePresence initial={false}>
-        {open && (
-          <motion.div
-            data-sidebar-children
-            initial={{ height: 0, opacity: 0 }}
-            animate={{ height: "auto", opacity: 1 }}
-            exit={{ height: 0, opacity: 0 }}
-            transition={{ duration: 0.22, ease }}
-            className="overflow-hidden"
-          >
-            {children}
-          </motion.div>
-        )}
-      </AnimatePresence>
+      <Collapse open={open} data-sidebar-children>
+        {children}
+      </Collapse>
     </div>
   )
 }
@@ -512,44 +504,94 @@ function ProjectNode({
   )
 }
 
-const groups = [
-  [DocKind.FLOW, "流程", WorkflowIcon],
-  [DocKind.MODULE, "模块", FileTextIcon],
-] as const
-
-/** Docs 是展开的项目下按流程与模块分组的文档, 取自状态概况, 不为每个项目另取文档列表; 文档图标与项目名称对齐. */
+/**
+ * Docs 是展开的项目下的文档, 取自状态概况, 不为每个项目另取文档列表; 文档图标与项目名称对齐.
+ * 文档按分组排列, 点击分组的标题收起或展开; 没有任何分组时按流程与模块排列.
+ */
 function Docs({ project, docs }: { project: string; docs: DocSummary[] }) {
   const { route, go } = useNav()
+  const { open, setOpen } = useSidebar()
+  const [target, setTarget] = useState<GroupTarget>()
   const here = "project" in route && route.project === project
+  const grouped = groupDocs(docs)
+  const named = grouped.some((g) => g.name)
+  const lists = named
+    ? grouped
+    : [
+        { name: "流程", docs: docs.filter((d) => d.kind === DocKind.FLOW) },
+        { name: "模块", docs: docs.filter((d) => d.kind === DocKind.MODULE) },
+      ].filter((g) => g.docs.length > 0)
   return (
     <div className="flex flex-col gap-px pb-1.5 pl-[25px]">
-      {groups.map(([kind, label, Icon]) => {
-        const list = docs.filter((d) => d.kind === kind)
-        if (list.length === 0) return null
+      {lists.map((g) => {
+        const key = `:${project}/${named ? "group" : "kind"}/${g.name}`
+        const shown = isOpen(open, key)
+        const head = (
+          <button
+            type="button"
+            data-sidebar-item
+            data-expanded={shown}
+            aria-expanded={shown}
+            onClick={() => setOpen(key, !shown)}
+            onKeyDown={(e) => {
+              if (e.key === "ArrowRight" && !shown) setOpen(key, true)
+              else if (e.key === "ArrowLeft" && shown) setOpen(key, false)
+              else return
+              e.preventDefault()
+            }}
+            className="group/head mt-1 flex h-6 w-full cursor-default items-center gap-1 rounded-md px-2 text-left text-[12px] font-semibold text-muted-foreground outline-none focus-visible:ring-[3px] focus-visible:ring-ring/40"
+          >
+            <span className="min-w-0 truncate">{g.name || "未分组"}</span>
+            <ChevronRightIcon
+              className={cn("size-3 shrink-0 text-tertiary transition-[opacity,transform] duration-200 group-hover/head:opacity-100", shown && "rotate-90 opacity-0")}
+              strokeWidth={2.6}
+            />
+            {!shown && g.docs.some((d) => reviewCount(d) > 0) && (
+              <span className="mr-1 ml-auto flex">
+                <Dot />
+              </span>
+            )}
+          </button>
+        )
         return (
-          <div key={kind} className="flex flex-col gap-px">
-            <div className="px-2 pt-2 pb-0.5 text-[12px] font-semibold text-muted-foreground">{label}</div>
-            {list.map((d) => {
-              const to: Route = { view: "doc", project, kind: kindName(d.kind), id: d.id }
-              return (
-                <RowMenu key={d.id} actions={[...linkActions(to, go), { label: "复制引用", separated: true, onSelect: () => copy(`@${d.id}`, "已复制引用") }]}>
-                  <div className="group/node">
-                    <Item
-                      icon={Icon}
-                      label={d.title || d.id}
-                      title={d.id}
-                      size="sm"
-                      to={to}
-                      active={here && route.view === "doc" && route.id === d.id && route.kind === to.kind}
-                      trailing={reviewCount(d) > 0 && <Dot />}
-                    />
-                  </div>
-                </RowMenu>
-              )
-            })}
+          <div key={key} className="flex flex-col gap-px">
+            {named && g.name ? <RowMenu actions={[{ label: "重命名分组…", onSelect: () => setTarget({ rename: g.name }) }]}>{head}</RowMenu> : head}
+            <Collapse open={shown} data-sidebar-children>
+              <div className="flex flex-col gap-px">
+                {g.docs.map((d) => {
+                  const to: Route = { view: "doc", project, kind: kindName(d.kind), id: d.id }
+                  return (
+                    <RowMenu
+                      key={d.id}
+                      actions={[
+                        ...linkActions(to, go),
+                        { label: "移到分组…", separated: true, onSelect: () => setTarget({ doc: d }) },
+                        { label: "复制引用", onSelect: () => copy(`@${d.id}`, "已复制引用") },
+                      ]}
+                    >
+                      <div className="group/node">
+                        <Item
+                          icon={d.kind === DocKind.FLOW ? WorkflowIcon : FileTextIcon}
+                          label={d.title || d.id}
+                          title={d.id}
+                          size="sm"
+                          to={to}
+                          active={here && route.view === "doc" && route.id === d.id && route.kind === to.kind}
+                          trailing={reviewCount(d) > 0 && <Dot />}
+                        />
+                      </div>
+                    </RowMenu>
+                  )
+                })}
+              </div>
+            </Collapse>
           </div>
         )
       })}
+      {/* 侧栏列出全部项目, 浮层写入的是这些文档所属的项目. */}
+      <ProjectContext value={project}>
+        <GroupDialog target={target} docs={docs} onClose={() => setTarget(undefined)} />
+      </ProjectContext>
     </div>
   )
 }

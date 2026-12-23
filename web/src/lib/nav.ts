@@ -6,13 +6,14 @@ import { kindName, kindNames, splitTarget, type KindName } from "@/lib/rpc"
 
 /**
  * Route 是当前视图, 保存在 location.hash 中: #/ 是全部项目的待办, #/settings 是设置,
- * 项目内的视图以 #/p/<project> 开头: 其后为空时是项目总览 (文档之间的关系与正在工作的会话),
+ * 项目内的视图以 #/p/<project> 开头: 其后为空时是项目总览 (文档之间的关系与正在工作的会话), /map 是占满主区的文档地图,
  * /changes 是 Agent 的改动, /notes 是意见队列, /check 是校验结果, 其余是 /doc/<kind>/<id>[/<sec>] 或 /request/<id>.
  */
 export type Route = (
   | { view: "home" }
   | { view: "settings" }
   | { view: "project"; project: string }
+  | { view: "map"; project: string }
   | { view: "changes"; project: string }
   | { view: "notes"; project: string }
   | { view: "check"; project: string }
@@ -25,13 +26,19 @@ export type Route = (
 
 export type DocRoute = Extract<Route, { view: "doc" }>
 
+/** Tab 是项目的标签页: 总览、地图、改动、意见与校验. */
+export type Tab = "project" | "map" | "changes" | "notes" | "check"
+export type TabRoute = Extract<Route, { view: Tab }>
+
+export const isTab = (r: Route): r is TabRoute => "project" in r && r.view !== "doc" && r.view !== "request"
+
 function parseHash(): Route {
   const [head, project, view, a, b, c] = location.hash.replace(/^#\/?/, "").split("/").map(decodeURIComponent)
   if (head === "settings") return { view: head }
   if (head !== "p" || !project) return { view: "home" }
   if (view === "doc" && Object.hasOwn(kindNames, a) && b) return { view, project, kind: a as KindName, id: b, sec: c || undefined }
   if (view === "request" && a) return { view, project, id: a }
-  if (view === "changes" || view === "notes" || view === "check") return { view, project }
+  if (view === "map" || view === "changes" || view === "notes" || view === "check") return { view, project }
   return { view: "project", project }
 }
 

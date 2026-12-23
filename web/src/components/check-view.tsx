@@ -3,7 +3,6 @@ import { CheckCircle2Icon, TriangleAlertIcon } from "lucide-react"
 import { cn } from "cn"
 
 import { Group } from "@/components/kit"
-import { ProjectTabs } from "@/components/project-tabs"
 import { Skeleton } from "@/components/ui/skeleton"
 import { Severity, type Diagnostic } from "@/gen/pair/v1/pair_pb"
 import { useNav } from "@/lib/nav"
@@ -18,7 +17,6 @@ export function CheckView() {
   for (const d of q.data ?? []) groups.set(d.path, [...(groups.get(d.path) ?? []), d])
   return (
     <div className="flex flex-col">
-      <ProjectTabs tab="check" />
       {q.isPending ? (
         <Skeleton className="mt-6 h-32 rounded-2xl" />
       ) : (

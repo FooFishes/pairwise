@@ -33,7 +33,7 @@ export function NewDoc({ open, onOpenChange }: { open: boolean; onOpenChange: (o
   )
 }
 
-const field =
+export const field =
   "h-9 w-full rounded-lg bg-fill px-3 text-[14px] outline-none transition-shadow placeholder:text-tertiary focus-visible:ring-[3px] focus-visible:ring-ring/30"
 
 function Form({ onDone }: { onDone: () => void }) {

@@ -206,8 +206,11 @@ function useAction<V, R>(fn: (v: V) => Promise<R>, invalidate: QueryKey[], toast
   })
 }
 
-/** Step 是工作台对一篇文档的一次写入, base 是写入后的基准哈希, previous 是写入前的. */
-type Step = { project: string; docId: string; base: string; previous: string; name: string }
+/** Write 是对一篇文档的一次写入, base 是写入后的基准哈希, previous 是写入前的. */
+type Write = { docId: string; base: string; previous: string }
+
+/** Step 是工作台的一次操作, 重命名分组时写入多篇文档. */
+type Step = { project: string; writes: Write[]; name: string }
 
 // 本标签页中可以撤销的写入, 新的在后.
 const steps: Step[] = []
@@ -215,7 +218,7 @@ const steps: Step[] = []
 async function undo(qc: QueryClient, step: Step) {
   steps.splice(steps.indexOf(step) >>> 0, 1)
   try {
-    await client.undo(step)
+    for (const { docId, base, previous } of step.writes) await client.undo({ project: step.project, docId, base, previous })
     // 与原提示同一个 id, 显式去掉其中的「撤销」.
     toast(`已撤销${step.name}`, { id: "undo", action: undefined })
   } catch (err) {
@@ -237,7 +240,7 @@ export function useUndo(): () => boolean {
 
 /** useWrite 包装对文档的写操作: 记下这次写入供 ⌘Z 撤销. notice 为真时提示并给出「撤销」. */
 function useWrite<V>(
-  fn: (v: V) => Promise<{ docId: string; base: string; previous: string }>,
+  fn: (v: V) => Promise<Write | Write[]>,
   describe: (v: V) => { name: string; notice?: boolean },
   toastErrors = true,
 ) {
@@ -245,10 +248,10 @@ function useWrite<V>(
   const project = useProject()
   return useAction(
     async (v: V) => {
-      const { docId, base, previous } = await fn(v)
-      if (!previous || previous === base) return
+      const writes = [await fn(v)].flat().filter((w) => w.previous && w.previous !== w.base)
+      if (writes.length === 0) return
       const { name, notice } = describe(v)
-      const step = { project, docId, base, previous, name }
+      const step = { project, writes, name }
       steps.push(step)
       if (notice) toast(`已${name}`, { id: "undo", action: { label: "撤销", onClick: () => void undo(qc, step) } })
     },
@@ -262,6 +265,19 @@ export function useConfirm() {
   return useWrite(
     (target: string) => client.confirm({ project, target }),
     (target) => ({ name: target.includes("#") ? "确认" : "确认全部区块", notice: true }),
+  )
+}
+
+/** useSetGroup 设置一篇或多篇文档的分组, group 为空时移出分组. */
+export function useSetGroup() {
+  const project = useProject()
+  return useWrite(
+    async (v: { ids: string[]; group: string; renamed?: boolean }) => {
+      const writes: Write[] = []
+      for (const docId of v.ids) writes.push(await client.setGroup({ project, docId, group: v.group }))
+      return writes
+    },
+    (v) => ({ name: v.renamed ? "重命名分组" : v.group ? `移到「${v.group}」` : "移出分组", notice: true }),
   )
 }
 

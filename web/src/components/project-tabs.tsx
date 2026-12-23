@@ -6,14 +6,12 @@ import { MenuButton } from "@/components/menu"
 import { NewDoc } from "@/components/new-doc"
 import { Button } from "@/components/ui/button"
 import { NoteState } from "@/gen/pair/v1/pair_pb"
-import { useNav } from "@/lib/nav"
+import { useNav, type Tab } from "@/lib/nav"
 import { downloadMarkdown } from "@/lib/export"
 import { useNotes, useProject, useProjects, useStatus } from "@/lib/queries"
 import { copy } from "@/lib/ui"
 
-type Tab = "project" | "changes" | "notes" | "check"
-
-/** ProjectTabs 是项目内总览、改动、意见与校验四个视图共用的页头: 项目名、分支与切换视图的分段控件. */
+/** ProjectTabs 是项目内总览、地图、改动、意见与校验五个视图共用的页头: 项目名、分支与切换视图的分段控件. */
 export function ProjectTabs({ tab }: { tab: Tab }) {
   const { go } = useNav()
   const project = useProject()
@@ -28,14 +26,15 @@ export function ProjectTabs({ tab }: { tab: Tab }) {
       <LargeTitle title={name ?? "项目"} subtitle={status?.branch} />
       <div className="flex items-center gap-2">
         <Segmented
-        value={tab}
-        onChange={(v) => go({ view: v, project })}
-        items={[
-          { value: "project", label: "总览" },
-          { value: "changes", label: "改动" },
-          { value: "notes", label: "意见", count: queued > 0 ? queued : undefined },
-          { value: "check", label: "校验", count: problems > 0 ? problems : undefined },
-        ]}
+          value={tab}
+          onChange={(v) => go({ view: v, project })}
+          items={[
+            { value: "project", label: "总览" },
+            { value: "map", label: "地图" },
+            { value: "changes", label: "改动" },
+            { value: "notes", label: "意见", count: queued > 0 ? queued : undefined },
+            { value: "check", label: "校验", count: problems > 0 ? problems : undefined },
+          ]}
         />
         <MenuButton
           actions={[

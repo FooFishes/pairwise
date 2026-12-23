@@ -1,4 +1,4 @@
-import { lazy, Suspense, useMemo, useState, type ReactNode } from "react"
+import { lazy, Suspense, useEffect, useMemo, useState, type ReactNode } from "react"
 import { AnimatePresence, motion } from "motion/react"
 import { diffWords } from "diff"
 import { CheckIcon, GitCompareArrowsIcon, PencilIcon } from "lucide-react"
@@ -6,7 +6,7 @@ import { cn } from "cn"
 
 import { NoteButton, NoteList } from "@/components/note"
 import { Outline } from "@/components/outline"
-import { Capsule, Title } from "@/components/kit"
+import { Capsule, Count, Title } from "@/components/kit"
 import { Button } from "@/components/ui/button"
 import { Skeleton } from "@/components/ui/skeleton"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
@@ -39,6 +39,13 @@ export function SectionView({
   const confirm = useConfirm()
   const [editing, setEditing] = useState(false)
   const [showDiff, setShowDiff] = useState(false)
+  // 确认的一刻显示对勾, 描边由橙转绿, 随后一起淡出; 撤销确认时立即收起.
+  const [open, setOpen] = useState(isPending(s))
+  const [done, setDone] = useState(false)
+  if (open !== isPending(s)) {
+    setOpen(!open)
+    setDone(open)
+  }
   const target = `${doc.id}#${s.id}`
   const pending = isPending(s)
   const points = s.status === SectionStatus.CONFIRMED ? pendingPoints(s.points) : 0
@@ -54,6 +61,7 @@ export function SectionView({
       className={cn(
         "relative scroll-mt-20 rounded-2xl bg-card p-4 shadow-card transition-shadow duration-300 ring-inset",
         s.status === SectionStatus.PENDING && !editing && "ring-1 ring-pending/35",
+        done && "ring-1 ring-confirmed/45",
       )}
     >
       {eyebrow}
@@ -62,16 +70,36 @@ export function SectionView({
         <h2 className="min-w-0 truncate text-[17px] leading-6 font-semibold tracking-[-0.01em]">
           <Title text={s.title} />
         </h2>
-        <AnimatePresence initial={false}>
+        <AnimatePresence mode="popLayout" initial={false}>
           {pending && !editing && (
-            <motion.span {...fade} className="flex">
-              <Capsule tone="pending">{points > 0 ? `${points} 条待核对` : "待核对"}</Capsule>
+            <motion.span key="pending" {...fade} className="flex">
+              <Capsule tone="pending">
+                {points > 0 ? (
+                  <>
+                    <Count value={points} />
+                    &nbsp;条待核对
+                  </>
+                ) : (
+                  "待核对"
+                )}
+              </Capsule>
             </motion.span>
           )}
+          {done && !editing && <Confirmed key="done" onDone={() => setDone(false)} />}
         </AnimatePresence>
         {!editing && (
-          // 最右侧是图标时按图标笔画对齐卡片内边距, 是「确认」胶囊时按胶囊外缘对齐.
-          <div className={cn("-my-1 ml-auto flex shrink-0 items-center gap-0.5", !pending && "-mr-2")}>
+          // 「确认」排在最左: 确认后它消失, 其余图标不移位, 连续点击不会误触. 最右侧按图标笔画对齐卡片内边距.
+          <div className="-my-1 -mr-2 ml-auto flex shrink-0 items-center gap-0.5">
+            <AnimatePresence initial={false}>
+              {pending && (
+                <motion.div {...fade} className="mr-1.5 flex">
+                  <Button variant="tinted" size="sm" className="h-6 rounded-full pr-3 pl-2.5" disabled={confirm.isPending} onClick={() => confirm.mutate(target)}>
+                    <CheckIcon strokeWidth={2.6} />
+                    确认
+                  </Button>
+                </motion.div>
+              )}
+            </AnimatePresence>
             {diffable && (
               <Tooltip>
                 <TooltipTrigger asChild>
@@ -98,12 +126,6 @@ export function SectionView({
               </TooltipTrigger>
               <TooltipContent>编辑</TooltipContent>
             </Tooltip>
-            {pending && (
-              <Button variant="tinted" size="sm" className="ml-1.5 h-6 rounded-full pr-3 pl-2.5" disabled={confirm.isPending} onClick={() => confirm.mutate(target)}>
-                <CheckIcon strokeWidth={2.6} />
-                确认
-              </Button>
-            )}
           </div>
         )}
       </header>
@@ -134,6 +156,30 @@ export function SectionView({
       </AnimatePresence>
       <NoteList notes={notes.rest} className="pt-3" />
     </motion.section>
+  )
+}
+
+/** Confirmed 是确认的一刻标题旁描出的对勾, 停留片刻后由 onDone 收起. */
+function Confirmed({ onDone }: { onDone: () => void }) {
+  useEffect(() => {
+    const t = setTimeout(onDone, 1400)
+    return () => clearTimeout(t)
+    // 只在出现时计时一次.
+  }, []) // eslint-disable-line react-hooks/exhaustive-deps
+  return (
+    <motion.span
+      role="status"
+      aria-label="已确认"
+      initial={{ opacity: 0, scale: 0.6 }}
+      animate={{ opacity: 1, scale: 1 }}
+      exit={{ opacity: 0 }}
+      transition={{ type: "spring", bounce: 0.35, duration: 0.4 }}
+      className="flex size-5 shrink-0 items-center justify-center rounded-full bg-confirmed text-white"
+    >
+      <svg viewBox="0 0 12 12" className="size-3 fill-none stroke-current" strokeWidth={1.9} strokeLinecap="round" strokeLinejoin="round">
+        <motion.path d="M2.6 6.4 5 8.7 9.4 3.6" initial={{ pathLength: 0 }} animate={{ pathLength: 1 }} transition={{ delay: 0.12, duration: 0.24, ease: "easeOut" }} />
+      </svg>
+    </motion.span>
   )
 }
 

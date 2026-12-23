@@ -2,21 +2,22 @@ import { useMemo, useState } from "react"
 import { FileTextIcon, WorkflowIcon } from "lucide-react"
 import { cn } from "cn"
 
-import { Capsule, Group } from "@/components/kit"
+import { Capsule, Count, Group } from "@/components/kit"
 import { NewDoc } from "@/components/new-doc"
-import { ProjectTabs } from "@/components/project-tabs"
+import { SectionStrip } from "@/components/section-strip"
 import { Button } from "@/components/ui/button"
 import { Skeleton } from "@/components/ui/skeleton"
 import { DocKind, type DocSummary, type SessionActivity } from "@/gen/pair/v1/pair_pb"
+import { docRefs, groupDocs, sectionState, stateFill, stateNames, type SectionState } from "@/lib/graph"
 import { useNav } from "@/lib/nav"
 import { useDocs, useProject, useSessions } from "@/lib/queries"
 import { kindName } from "@/lib/rpc"
 import { duration, useNow } from "@/lib/time"
 import { copy, reviewCount } from "@/lib/ui"
 
-const none: SessionActivity[] = []
+const none: never[] = []
 
-/** OverviewView 是项目总览: 正在工作的会话, 以及各篇文档与它们之间的引用关系. */
+/** OverviewView 是项目总览: 正在工作的会话、核对进度与按分组列出的文档. */
 export function OverviewView() {
   const docs = useDocs()
   const { data: sessions = none } = useSessions()
@@ -24,7 +25,6 @@ export function OverviewView() {
   const busy = useMemo(() => new Set(sessions.flatMap((s) => s.docs)), [sessions])
   return (
     <div className="flex flex-col">
-      <ProjectTabs tab="project" />
       {sessions.length > 0 && (
         <Group header="正在工作的会话" className="mt-6">
           {sessions.map((s, i) => (
@@ -37,7 +37,10 @@ export function OverviewView() {
       ) : docs.data?.length === 0 ? (
         <Empty />
       ) : (
-        <DocMap docs={docs.data ?? []} busy={busy} />
+        <>
+          <Progress docs={docs.data ?? []} />
+          <DocList docs={docs.data ?? []} busy={busy} />
+        </>
       )}
     </div>
   )
@@ -113,125 +116,99 @@ function SessionRow({ activity: a, docs }: { activity: SessionActivity; docs: Do
   )
 }
 
-/**
- * DocMap 列出各篇文档及其引用关系: 流程在前, 模块在后; 每篇文档列出它引用的文档与引用它的文档.
- * 悬停一篇文档时, 与它有关的文档保持显示, 其余变淡.
- */
-function DocMap({ docs, busy }: { docs: DocSummary[]; busy: Set<string> }) {
-  const [hover, setHover] = useState<string | null>(null)
-  const by = useMemo(() => {
-    const m = new Map<string, string[]>()
-    for (const d of docs) for (const r of d.refs) m.set(r, [...(m.get(r) ?? []), d.id])
-    return m
-  }, [docs])
-  const related = (id: string) =>
-    hover === null || id === hover || docs.find((d) => d.id === hover)?.refs.includes(id) || (by.get(hover) ?? []).includes(id)
-  const groups = [
-    [DocKind.FLOW, "流程"],
-    [DocKind.MODULE, "模块"],
-  ] as const
+/** Progress 是项目的核对进度: 已确认的区块占全部区块的比例, 以及各状态的区块数. */
+function Progress({ docs }: { docs: DocSummary[] }) {
+  const sections = docs.flatMap((d) => d.sections)
+  if (sections.length === 0) return null
+  const count = (state: SectionState) => sections.filter((s) => sectionState(s) === state).length
+  const parts = (["confirmed", "partial", "pending"] as const).map((state) => ({ state, n: count(state) })).filter((p) => p.n > 0)
   return (
-    <div className="mt-6 flex flex-col gap-6" onMouseLeave={() => setHover(null)}>
-      {groups.map(([kind, label]) => {
-        const list = docs.filter((d) => d.kind === kind)
-        if (list.length === 0) return null
-        return (
-          <Group key={kind} header={label}>
-            {list.map((d) => (
-              <DocRow
-                key={d.id}
-                doc={d}
-                docs={docs}
-                refs={d.refs}
-                by={by.get(d.id) ?? []}
-                busy={busy.has(d.id)}
-                dim={!related(d.id)}
-                onHover={() => setHover(d.id)}
-              />
-            ))}
-          </Group>
-        )
-      })}
+    <div className="mt-6 flex flex-col gap-2.5 px-4">
+      <div className="flex items-baseline gap-2">
+        <span className="text-[28px] leading-none font-bold tracking-[-0.022em]"><Count value={count("confirmed")} /></span>
+        <span className="text-[13px] text-muted-foreground">
+          / {sections.length} 个区块已确认，{docs.length} 篇文档
+        </span>
+      </div>
+      <div className="flex h-2 overflow-hidden rounded-full">
+        {parts.map(({ state, n }) => (
+          <span key={state} style={{ flexGrow: n }} className={cn("transition-[flex-grow] duration-500 ease-[cubic-bezier(0.3,0,0.1,1)]", stateFill[state])} />
+        ))}
+      </div>
+      <div className="flex flex-wrap gap-x-4 gap-y-1 text-[12px] text-muted-foreground">
+        {parts.map(({ state, n }) => (
+          <span key={state} className="flex items-center gap-1.5">
+            <span className={cn("size-2 rounded-full", stateFill[state])} />
+            {stateNames[state]} <Count value={n} />
+          </span>
+        ))}
+      </div>
     </div>
   )
 }
 
-function DocRow({
-  doc: d,
-  docs,
-  refs,
-  by,
-  busy,
-  dim,
-  onHover,
-}: {
-  doc: DocSummary
-  docs: DocSummary[]
-  refs: string[]
-  by: string[]
-  busy: boolean
-  dim: boolean
-  onHover: () => void
-}) {
+/** DocList 按分组列出文档; 没有任何分组时按流程与模块列出. */
+function DocList({ docs, busy }: { docs: DocSummary[]; busy: Set<string> }) {
+  const refs = useMemo(() => docRefs(docs), [docs])
+  const groups = groupDocs(docs)
+  const lists = groups.some((g) => g.name)
+    ? groups.map((g) => ({ label: g.name || "未分组", docs: g.docs }))
+    : [
+        { label: "流程", docs: docs.filter((d) => d.kind === DocKind.FLOW) },
+        { label: "模块", docs: docs.filter((d) => d.kind === DocKind.MODULE) },
+      ]
+  return (
+    <div className="mt-6 flex flex-col gap-6">
+      {lists.map(
+        (g) =>
+          g.docs.length > 0 && (
+            <Group key={g.label} header={g.label}>
+              {g.docs.map((d) => (
+                <DocRow
+                  key={d.id}
+                  doc={d}
+                  busy={busy.has(d.id)}
+                  out={new Set(refs.filter((r) => r.from === d.id).map((r) => r.to)).size}
+                  into={new Set(refs.filter((r) => r.to === d.id).map((r) => r.from)).size}
+                />
+              ))}
+            </Group>
+          ),
+      )}
+    </div>
+  )
+}
+
+/** DocRow 是一篇文档: 标题、引用与被引用的文档数、逐个区块的核对进度. */
+function DocRow({ doc: d, busy, out, into }: { doc: DocSummary; busy: boolean; out: number; into: number }) {
   const { go } = useNav()
   const project = useProject()
-  const open = (id: string) => {
-    const x = docs.find((y) => y.id === id)
-    if (x) go({ view: "doc", project, kind: kindName(x.kind), id })
-  }
-  const name = (id: string) => docs.find((x) => x.id === id)?.title || id
+  const open = (sec?: string) => go({ view: "doc", project, kind: kindName(d.kind), id: d.id, sec })
   const Icon = d.kind === DocKind.FLOW ? WorkflowIcon : FileTextIcon
   const review = reviewCount(d)
   return (
     <div
       role="link"
       tabIndex={0}
-      onMouseEnter={onHover}
-      onFocus={onHover}
-      onClick={() => open(d.id)}
+      onClick={() => open()}
       onKeyDown={(e) => {
-        if (e.key === "Enter") open(d.id)
+        if (e.key === "Enter") open()
       }}
-      className={cn(
-        "flex cursor-default flex-col gap-1 px-4 py-2.5 shadow-[inset_0_-0.5px_0_var(--border)] outline-none transition-[opacity,background-color] duration-150 last:shadow-none hover:bg-fill focus-visible:bg-fill",
-        dim && "opacity-35",
-      )}
+      className="flex min-h-12 cursor-default flex-wrap items-center gap-x-3 gap-y-2 px-4 py-2.5 shadow-[inset_0_-0.5px_0_var(--border)] outline-none transition-colors duration-150 last:shadow-none hover:bg-fill focus-visible:bg-fill"
     >
-      <div className="flex min-w-0 items-center gap-2">
+      <span className="flex min-w-48 flex-1 items-center gap-2">
         <Icon className="size-4 shrink-0 text-primary" />
         <span className="min-w-0 truncate text-[15px]">{d.title || d.id}</span>
-        <span className="min-w-0 truncate text-[12px] text-muted-foreground">{d.id}</span>
         {busy && <span aria-label="有会话正在改这篇文档" title="有会话正在改这篇文档" className="size-2 shrink-0 rounded-full bg-confirmed" />}
-        <span className="ml-auto" />
-        {review > 0 && <Capsule tone="pending">{review} 处待核对</Capsule>}
-      </div>
-      {(refs.length > 0 || by.length > 0) && (
-        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 pl-6 text-[12px] text-muted-foreground">
-          {refs.length > 0 && <Refs label="引用" ids={refs} name={name} open={open} />}
-          {by.length > 0 && <Refs label="被引用" ids={by} name={name} open={open} />}
-        </div>
-      )}
+      </span>
+      <span className="flex shrink-0 gap-2.5 text-[12px] text-muted-foreground tabular-nums">
+        <span title={`引用 ${out} 篇文档`}>→ {out}</span>
+        <span title={`被 ${into} 篇文档引用`}>← {into}</span>
+      </span>
+      <SectionStrip sections={d.sections} onOpen={open} className="w-40 shrink-0" />
+      <span className="flex w-24 shrink-0 justify-end">
+        {review > 0 ? <Capsule tone="pending">{review} 处待核对</Capsule> : d.sectionCount > 0 && <Capsule tone="confirmed">已确认</Capsule>}
+      </span>
     </div>
-  )
-}
-
-function Refs({ label, ids, name, open }: { label: string; ids: string[]; name: (id: string) => string; open: (id: string) => void }) {
-  return (
-    <span className="flex flex-wrap items-center gap-1">
-      {label}
-      {ids.map((id) => (
-        <button
-          key={id}
-          type="button"
-          className="rounded-full bg-fill px-2 py-px text-foreground/80 transition-colors hover:bg-muted hover:text-foreground"
-          onClick={(e) => {
-            e.stopPropagation()
-            open(id)
-          }}
-        >
-          {name(id)}
-        </button>
-      ))}
-    </span>
   )
 }
