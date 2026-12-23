@@ -146,13 +146,13 @@ export function SketchFrame({ block }: { block: Block }) {
   }
 
   return (
-    <div className="group/figure overflow-hidden rounded-xl bg-fill">
+    <div className="group/figure relative rounded-xl bg-fill">
       <NotePopover
         at={note}
         label={note && (note.num ? `草图「${title}」中的 (${note.num})` : `草图「${title}」`)}
         onClose={() => setNote(null)}
       >
-        <div className="flex min-h-10 flex-wrap items-center gap-x-3 gap-y-1 pt-1 pr-1.5 pl-3 text-[13px]">
+        <div className="flex min-h-10 flex-wrap items-center gap-x-3 pt-1 pr-1.5 pl-3 text-[13px]">
           <span className="min-w-0 truncate font-semibold">{title}</span>
           {states.length > 1 && !failed && (
             <div role="tablist" aria-label="状态" className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-0.5">
@@ -183,11 +183,12 @@ export function SketchFrame({ block }: { block: Block }) {
               })}
             </div>
           )}
-          {/* 工具悬停在图上时出现, 成组靠右. */}
+          {/* 工具悬停在图上时浮在右上角的边缘, 不占标题栏的位置; 触屏没有悬停, 直接排在标题栏里. */}
           <div
             className={cn(
-              "ml-auto flex items-center gap-0.5 opacity-0 transition-opacity group-focus-within/figure:opacity-100 group-hover/figure:opacity-100 [@media(hover:none)]:opacity-100",
-              tool && "opacity-100",
+              "absolute -top-3.5 right-2.5 z-10 flex translate-y-1 items-center gap-0.5 rounded-[9px] bg-popover p-0.5 opacity-0 shadow-raised transition-[opacity,translate] duration-150 group-focus-within/figure:translate-y-0 group-focus-within/figure:opacity-100 group-hover/figure:translate-y-0 group-hover/figure:opacity-100",
+              "[@media(hover:none)]:static [@media(hover:none)]:ml-auto [@media(hover:none)]:translate-y-0 [@media(hover:none)]:bg-transparent [@media(hover:none)]:opacity-100 [@media(hover:none)]:shadow-none",
+              tool && "translate-y-0 opacity-100",
             )}
           >
             {!failed && (
@@ -231,7 +232,7 @@ export function SketchFrame({ block }: { block: Block }) {
             title={title}
             sandbox="allow-scripts"
             srcDoc={srcDoc}
-            className={cn("block w-full border-0", size.ease && "transition-[height] duration-200 ease-out")}
+            className={cn("block w-full rounded-b-xl border-0", size.ease && "transition-[height] duration-200 ease-out")}
             // 高度为 0 的 iframe 会被浏览器暂停渲染, 收到高度之前先给 1px.
             style={{ height: size.height || 1 }}
             onMouseLeave={() => link?.from === "sketch" && link.set(null, "sketch")}

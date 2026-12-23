@@ -246,8 +246,10 @@ function Node({
   }
   return (
     <div
+      data-node
       className={cn(
-        "group/node relative",
+        // 拖动把手只在悬停的这一条上出现, 不连带它的上级与下级.
+        "relative [&:hover:not(:has([data-node]:hover))>[data-grip]]:opacity-100",
         p.pending && "before:absolute before:inset-y-0 before:-left-2.5 before:w-0.5 before:rounded-full before:bg-pending",
         drag?.from === index && "opacity-40",
         className,
@@ -270,8 +272,9 @@ function Node({
       {canMove && (
         <span
           draggable
+          data-grip
           aria-label="拖动以调整顺序"
-          className="absolute top-0.5 -left-[22px] flex h-5 w-4 cursor-grab items-center justify-center text-tertiary opacity-0 transition-opacity group-hover/node:opacity-100 hover:text-muted-foreground active:cursor-grabbing [@media(hover:none)]:hidden"
+          className="absolute top-0.5 -left-[22px] flex h-5 w-4 cursor-grab items-center justify-center text-tertiary opacity-0 transition-opacity hover:text-muted-foreground active:cursor-grabbing [@media(hover:none)]:hidden"
           onDragStart={(e) => {
             e.stopPropagation()
             e.dataTransfer.effectAllowed = "move"

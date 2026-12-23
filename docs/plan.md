@@ -98,6 +98,7 @@ testdata/script/     testscript 端到端用例
 ### 4.2 文档模型
 
 - **文档 ID**：`modules/` 与 `flows/` 中的文档 ID 全局唯一，且必须与文件名一致。`.pair/` 下其他目录与文件不加载、不校验。
+- **分组**：Frontmatter 可以有 `group: 名称`，一篇文档最多属于一个分组，分组只决定工作台与 `pair list` 如何归类，不影响确认状态与引用。分组没有单独的登记，名称相同即为同一组，没有文档的分组随之消失。
 - **前言区**：首个 `##` 之前的内容（如 `# 标题` 与导语）作为不受管的前言区参与合并，但不进入 `sections` 表，也不计算确认状态。
 - **骨架文档**：模块文档可仅包含 Frontmatter 与前言区、不含任何 `##` 区块，`check` 不报错，便于轻迁移阶段先建立骨架。
 - **引用**：正文中的 `@doc` 指整篇文档，`@doc#sec` 指区块或带类型的块，`@doc#sec/sub` 指区块里的小节或 `compare`、`scenarios` 块中的方案与场景；代码与 HTML 注释中的不算引用，`@` 前一个字符是字母或数字时（如邮箱）也不算。三种写法均由 `check` 校验可解析，工作台渲染为可跳转的链接。
@@ -247,7 +248,7 @@ MCP 工具（服务名 `pair`，宿主按自身规则加前缀；作用于 `pair
 `PairService` 是单个项目内的接口，每个请求消息都带 `project` 字段（下文省略），包含以下 RPC：
 
 - **工作区与文档**：`Status`、`ListDocs`、`GetDoc`、`Show`、`Lookup`、`Search`、`Check`、`SectionDiff`（返回确认原文与当前原文，供工作台按需切换字词差异）、`Export`（`ids` 为空时导出全部文档，返回每篇文档的 Markdown）。`GetDoc` 给出文档引用的每张草图：文件路径、源码、是否有未解决的合并冲突与是否含冲突标记；草图引用块带上对应的草图文件路径。`Search` 在前言区与各区块中查找全部关键词都出现的一行，匹配开发者看到的文字（去掉编号、花括号、反引号与加粗），不区分大小写；每个区块只给出第一处，标题匹配时不再查正文，最多返回 50 个区块。
-- **写入**：`Update`（Agent）、`Delete`（Agent 删除文档；`workbench` 为真时是工作台删除，不记入改动）、`Edit`（工作台）、`EditPoint`（工作台条目操作）、`EditSketch`（工作台改写草图文字）、`Confirm`、`Undo`（撤销工作台的一次写入，见 4.4 节）。
+- **写入**：`Update`（Agent）、`Delete`（Agent 删除文档；`workbench` 为真时是工作台删除，不记入改动）、`Edit`（工作台）、`EditPoint`（工作台条目操作）、`EditSketch`（工作台改写草图文字）、`SetGroup`（工作台移动文档的分组，只写 Frontmatter）、`Confirm`、`Undo`（撤销工作台的一次写入，见 4.4 节）。
 - **意见队列**：`AddNote`、`EditNote`、`DeleteNote`、`ListNotes`、`DeliverNotes`，见 4.13 节。
 - **活动**：`ListChanges`（Agent 最近的改动）、`ListSessions`（正在工作的会话），见 4.13 节。
 - **阻塞交互**：`Ask`、`Review`、`Wait`、`Respond`（工作台回应）、`ListRequests`。
@@ -257,7 +258,7 @@ MCP 工具（服务名 `pair`，宿主按自身规则加前缀；作用于 `pair
 
 - `DocKind` 仅含 `MODULE`、`FLOW`；`SectionStatus` 仅含 `CONFIRMED`、`PENDING`；`DocSummary.refs` 为这篇文档引用的其他文档 ID；`DocSummary` 计数包括 `section_count`、`pending_count`、`point_count`（已确认区块内的待核对条目数，待核对区块中的条目随区块核对，不单独计数）、`workaround_count`。`Section.points` 为条目树：`Point {hash, pending, marker, block, children}`，`marker` 为列表项的标记（无序为 `•`，有序为 `1.` 形式，非列表项为空），`block` 为条目自身的内容块。
 - `UpdateRequest {target, content, base, kind, baseline, sketches, overview, session}` → `UpdateResponse {doc_id, path, base, created, changed, diff}`。
-- `EditRequest {target, content, base, kind}` → `EditResponse {doc_id, base, previous}`，`previous` 是写入前的基准哈希，新建文档时为空；`kind` 为 `module | flow`，非空时目标文档不存在则以 `content` 新建，供工作台新建文档；`EditPointRequest {target, point, op, index, old_value, value, text, to}` → `EditPointResponse {doc_id, base, previous}`，`op` 为 `ACCEPT | REMOVE | SET_VALUE | SET_TEXT | MOVE`；`EditSketchRequest {target, index, old_text, text}` → `EditSketchResponse {doc_id, base, previous}`；`ConfirmRequest {target}` → `ConfirmResponse {doc_id, sections, base, previous}`；`UndoRequest {doc_id, base, previous}` → `UndoResponse {doc_id, base}`。
+- `EditRequest {target, content, base, kind}` → `EditResponse {doc_id, base, previous}`，`previous` 是写入前的基准哈希，新建文档时为空；`kind` 为 `module | flow`，非空时目标文档不存在则以 `content` 新建，供工作台新建文档；`EditPointRequest {target, point, op, index, old_value, value, text, to}` → `EditPointResponse {doc_id, base, previous}`，`op` 为 `ACCEPT | REMOVE | SET_VALUE | SET_TEXT | MOVE`；`EditSketchRequest {target, index, old_text, text}` → `EditSketchResponse {doc_id, base, previous}`；`SetGroupRequest {doc_id, group}` → `SetGroupResponse {doc_id, base, previous}`，`group` 为空时移出分组；`ConfirmRequest {target}` → `ConfirmResponse {doc_id, sections, base, previous}`；`UndoRequest {doc_id, base, previous}` → `UndoResponse {doc_id, base}`。
 - `SearchRequest {query}` → `SearchResponse {hits}`，`SearchHit {doc_id, kind, doc_title, section_id, section_title, text}`：落在前言区时 `section_id` 为空，只匹配到区块标题时 `text` 为空。
 - `StatusResponse {root, branch, docs, pending_count, point_count, waiting, error_count, warning_count, ui_url, last_seq}`，其中 `waiting` 为等待中的请求数，`ui_url` 是项目在工作台中的地址（不含令牌），`last_seq` 为项目当前最新的事件序号。
 - `SessionRef {id, client, cwd}`。
@@ -328,7 +329,7 @@ MCP 工具（服务名 `pair`，宿主按自身规则加前缀；作用于 `pair
 - **侧栏**：macOS 源列表式的全部项目导航，与内容各自滚动，不随视图切换重建。
   - 底部固定「设置」。自上而下依次是「待办」（打开待办页，带全部项目中等待的请求数，展开后逐条列出等待中的请求，有多个项目时注明所属项目）与「项目」分组。「项目」分组的标题可点击收起，标题右侧的「+」添加项目；没有项目时分组内是「添加项目…」。加载项目列表期间显示占位行。
   - 每个项目一行：名称、等待回应的请求数与行尾的展开箭头，点击进入项目总览，悬停显示路径；同名项目在名称后带上所在目录。无法打开的项目图标标红，悬停显示原因，不可展开。
-  - 展开的项目列出按「流程」与「模块」分组的文档，文档图标与项目名称对齐，包含待核对内容的文档带提示点；项目收起时由项目行显示提示点。文档取自项目的状态概况；项目内的总览、改动与意见由内容区的分段控件切换，侧栏不重复。
+  - 展开的项目按分组列出文档，没有任何分组时按「流程」与「模块」列出；分组名称可以点击收起，右键菜单提供「重命名分组…」；文档图标与项目名称对齐，包含待核对内容的文档带提示点；项目收起时由项目行显示提示点。文档取自项目的状态概况；项目内的总览、改动与意见由内容区的分段控件切换，侧栏不重复。
   - 项目第一次成为当前项目时展开，此后保持用户的选择；离开项目不收起，切换项目时侧栏里的行不移位。
   - 当前视图对应的行以强调色底标出，只换底色与图标颜色，不改字重；所在文档或请求的行可见时标出该行，否则标出项目行。选中的行自动滚入可见范围。
   - 每行都是链接，⌘ 点击在新标签页打开。行有右键菜单：打开、在新标签页中打开；项目另有展开或收起、复制路径与移除项目，文档另有复制引用（`@<文档 ID>`）。项目行悬停时行尾显示「…」按钮，打开同一菜单；键盘上 Shift+F10 打开所在行的菜单。移除项目需在菜单中再选一次「确认移除」，移除当前项目后回到待办页。菜单打开期间所属的行保持高亮。
@@ -358,19 +359,20 @@ MCP 工具（服务名 `pair`，宿主按自身规则加前缀；作用于 `pair
 - **文档菜单**：文档视图分段控件右侧的「…」菜单提供「编辑源码」「复制为 Markdown」「下载为 Markdown」「复制引用」与「删除文档」。「删除文档」需在菜单中再选一次「确认删除」，与 `pair delete` 的拒绝条件相同，删除后回到项目页。没有区块的文档显示「暂无区块」与「编辑源码」。
 - **编辑源码**：整篇文档的源码替换区块列表，「保存并确认」调用 `Edit`，改动的区块标记为已确认；冲突处理与就地编辑相同。
 - **就地编辑**：区块进入编辑态后显示 Markdown 源码编辑器，「保存并确认」调用 `Edit`（携带进入编辑时读取的 `base`，确认规则见 4.4 节）；发生冲突时在编辑器内提示，保留当前编辑并提供「复制当前内容」与「载入最新版本」。
-- **项目页**：`#/p/<project>` 是进入项目的入口，也是 `pair serve` 与 `ui_url` 给出的地址。项目页的大标题下是「总览」「改动」「意见」「校验」四个分段，「意见」带未送出的意见数，「校验」带错误与警告数；分段右侧的「…」菜单提供「新建文档…」「下载全部文档为 Markdown」与「复制路径」。
+- **项目页**：`#/p/<project>` 是进入项目的入口，也是 `pair serve` 与 `ui_url` 给出的地址。项目页的大标题下是「总览」「地图」「改动」「意见」「校验」五个分段，切换分段时页头不重建，「意见」带未送出的意见数，「校验」带错误与警告数；分段右侧的「…」菜单提供「新建文档…」「下载全部文档为 Markdown」与「复制路径」。
   - **校验**：与 `pair check` 相同的错误与警告，按文件分组，文件标题可进入对应文档，每行显示行号、说明与修复方式；没有问题时显示「没有发现问题」。
   - **新建文档**：浮层中选择「模块」或「流程」，填写标题与 ID，以只有 Frontmatter 与标题的骨架新建后进入该文档。
-  - **总览**：「正在工作的会话」逐个列出会话的宿主、会话 ID、最近一次活动的时间、改动过的文档与等待中的请求；没有会话时不显示这一组。其下按「流程」与「模块」列出文档：标题、ID、待核对数、「引用」与「被引用」的文档；有会话正在改动的文档带绿点。悬停在一篇文档上时，与它没有引用关系的文档变淡。项目没有文档时显示「复制给 Agent 的提示」与「新建文档…」。
+  - **总览**：「正在工作的会话」逐个列出会话的宿主、会话 ID、最近一次活动的时间、改动过的文档与等待中的请求；没有会话时不显示这一组。其下是核对进度（已确认的区块占全部区块的比例）与按分组列出的文档：标题、引用与被引用的文档数、逐个区块的核对进度与待核对数；有会话正在改动的文档带绿点。项目没有文档时显示「复制给 Agent 的提示」与「新建文档…」。
+  - **地图**：用 ELK 分层布局画出全部文档，分组是底板，引用是连线，互相引用只画一条。「文档」与「区块」切换明细；悬停突出相关的文档并标出引用处数，点击列出区块与引用，双击打开，拖到另一个分组即改变分组。横排或竖排在首次打开时按画布选定，文档变化后不改变。
   - **改动**：按天分组、按时间倒序列出 Agent 最近的改动，每行是时间、文档、新建标记、改动的区块与会话；展开后逐个区块、前言区与草图显示改动前后的按行差异。
   - **意见**：「未送出」与「已送达」两组。每条意见显示位置（可跳转）、写意见时的原文引用与意见；未送出的意见点击可改写，悬停时可删除。「复制」把全部未送出的意见整理成的文字写入剪贴板，随后把这些意见标为「已送达」。
   - 顶栏在文档与请求视图中显示当前项目未送出的意见数，点击进入「意见」页。
 - **写意见**：在规则、区块与草图元素上写意见时，弹出的输入框上方显示意见的位置；⌘↩ 加入队列。加入后意见显示在原处。
-- **路由**：`#/`（待办）、`#/settings`（设置）与项目内的 `#/p/<project>`（总览）、`#/p/<project>/changes`、`#/p/<project>/notes`、`#/p/<project>/check`、`#/p/<project>/doc/<kind>/<id>[/<sec>]`、`#/p/<project>/request/<id>`。项目未登记或无法打开时说明原因并提供返回待办页的入口。
+- **路由**：`#/`（待办）、`#/settings`（设置）与项目内的 `#/p/<project>`（总览）、`#/p/<project>/map`、`#/p/<project>/changes`、`#/p/<project>/notes`、`#/p/<project>/check`、`#/p/<project>/doc/<kind>/<id>[/<sec>]`、`#/p/<project>/request/<id>`。项目未登记或无法打开时说明原因并提供返回待办页的入口。
 - **草图**：草图在 `sandbox="allow-scripts"` 的 iframe 里运行，文档由工作台用 `srcdoc` 组装：内容安全策略、预设样式、草图原文与预设运行时。草图与外框只通过带 `pair: "sketch"` 的 `postMessage` 通信，消息与预设接口见 `preset/sketch.js` 开头的说明。工作台页面的响应头带 `Content-Security-Policy: frame-src 'none'`，草图把自己的 iframe 导航到别处时被拦截。
-  - 外框的标题栏依次是草图标题、当前状态、「动手试 / 并排看」与「重置」；草图没有声明状态时只有标题与「重置」。「重置」重新创建 iframe，草图从初始状态开始运行。
-  - 「并排看」时，草图把每个状态各画一份并停止计时；各状态放不下时改为上下排列。
-  - 规则开头的 `(3)` 去掉文字，改画成圆形数字。开发者悬停在规则上时，草图里同号的元素描出强调色；开发者悬停在草图元素上时，同号的规则高亮。同号的元素不在当前状态时，标题栏提示「(3) 不在当前状态。」并提供「并排看」。
+  - 外框的标题栏依次是草图标题、各状态的标签与「并排」；只有一个状态或没有声明状态时没有标签。「写意见」「编辑文字」与「重置」悬停时浮在草图右上角，触屏设备上排在标题栏里。「重置」重新创建 iframe，草图从初始状态开始运行。
+  - 「并排」时，草图把每个状态各画一份并停止计时；各状态放不下时改为上下排列。
+  - 规则开头的 `(3)` 去掉文字，改画成圆形数字。开发者悬停在规则上时，草图里同号的元素描出强调色；开发者悬停在草图元素上时，同号的规则高亮。同号的元素不在当前状态时，草图临时切换到有它的状态，移开后恢复。内容宽度不小于 700px 时，带编号的规则排在草图右侧，草图在滚动时停在视口内，悬停的规则以引线指向元素的高度；更窄时规则接在草图下方。
   - 草图的脚本出错，或草图离开了自己的页面时，外框显示「草图出错」与错误信息，区块的其他部分照常显示；「重置」重新运行草图。
   - 草图文件中有冲突标记时，外框显示「草图有冲突」，不运行草图；草图文件有未解决的合并冲突而没有冲突标记时，外框照常运行工作树中 HEAD 的版本，并在标题栏下方说明。草图文件不存在时，外框显示「草图文件不存在」。
   - 区块里的每个 `###` 小节各自显示自己的草图，编号联动只在一个单元内生效。

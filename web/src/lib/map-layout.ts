@@ -9,7 +9,10 @@ export type Box = Point & { width: number; height: number }
 /** Link 是两篇文档之间的全部引用: forward 是 a 引用 b 的处数, backward 是 b 引用 a 的处数. */
 export type Link = { id: string; a: string; b: string; forward: number; backward: number; points: Point[] }
 
+export type Direction = "RIGHT" | "DOWN"
+
 export type MapLayout = {
+  direction: Direction
   width: number
   height: number
   cards: Map<string, Box>
@@ -43,15 +46,21 @@ function pairUp(refs: Ref[]): Omit<Link, "points">[] {
 
 /**
  * layoutMap 用 ELK 的分层布局排布文档: 分组是容器, 连线正交走线并绕开卡片. detail 为真时卡片列出区块.
- * 自左向右与自上而下各排一次, 取在 canvas 中显示得更大的一种.
+ * 没有指定 direction 时, 自左向右与自上而下各排一次, 取在 canvas 中显示得更大的一种.
  */
-export async function layoutMap(docs: DocSummary[], detail: boolean, canvas: { width: number; height: number }): Promise<MapLayout> {
-  const both = await Promise.all((["RIGHT", "DOWN"] as const).map((direction) => arrange(docs, detail, direction)))
+export async function layoutMap(
+  docs: DocSummary[],
+  detail: boolean,
+  canvas: { width: number; height: number },
+  direction?: Direction,
+): Promise<MapLayout> {
+  if (direction) return arrange(docs, detail, direction)
+  const both = await Promise.all((["RIGHT", "DOWN"] as const).map((d) => arrange(docs, detail, d)))
   const scale = (l: MapLayout) => Math.min(canvas.width / l.width, canvas.height / l.height)
   return scale(both[1]) > scale(both[0]) ? both[1] : both[0]
 }
 
-async function arrange(docs: DocSummary[], detail: boolean, direction: "RIGHT" | "DOWN"): Promise<MapLayout> {
+async function arrange(docs: DocSummary[], detail: boolean, direction: Direction): Promise<MapLayout> {
   const { default: ELK } = await import("elkjs/lib/elk.bundled.js")
   const refs = docRefs(docs)
   const links = pairUp(refs)
@@ -96,6 +105,7 @@ async function arrange(docs: DocSummary[], detail: boolean, direction: "RIGHT" |
   }
   const routes = new Map(root.edges?.map((e) => [e.id, (e as ElkExtendedEdge).sections?.[0]]))
   return {
+    direction,
     width: root.width!,
     height: root.height!,
     cards,

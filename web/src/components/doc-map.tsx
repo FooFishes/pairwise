@@ -24,6 +24,8 @@ type Detail = "docs" | "sections"
 type Focus = { doc: string; sec?: string }
 
 const PAD = 32
+// 宽画布下详情面板连同边距占去的宽度.
+const PANEL = 332
 
 /**
  * DocMap 是文档地图: 每篇文档一张卡片, 分组是容器, 连线是文档之间的引用. 可以缩放与平移;
@@ -35,6 +37,7 @@ export function DocMap({ docs, busy, className }: { docs: DocSummary[]; busy: Se
   const setGroup = useSetGroup()
   const [detail, setDetail] = useState<Detail>("docs")
   const [layout, setLayout] = useState<MapLayout & { detail: Detail }>()
+  const drawn = useRef<MapLayout & { detail: Detail }>(undefined)
   const [hover, setHover] = useState<Focus>()
   const [selected, setSelected] = useState<string>()
   const [scale, setScale] = useState(1)
@@ -52,7 +55,13 @@ export function DocMap({ docs, busy, className }: { docs: DocSummary[]; busy: Se
   useEffect(() => {
     let alive = true
     const { clientWidth: width, clientHeight: height } = canvas.current!
-    void layoutMap(docs, detail === "sections", { width, height }).then((l) => alive && setLayout({ ...l, detail }))
+    // 文档变化后保持原来的方向, 移动一篇文档不会让整张图改变走向; 切换明细时重新选择.
+    const direction = drawn.current?.detail === detail ? drawn.current.direction : undefined
+    void layoutMap(docs, detail === "sections", { width, height }, direction).then((l) => {
+      if (!alive) return
+      drawn.current = { ...l, detail }
+      setLayout(drawn.current)
+    })
     return () => {
       alive = false
     }
@@ -115,6 +124,19 @@ export function DocMap({ docs, busy, className }: { docs: DocSummary[]; busy: Se
     ro.observe(canvas.current!)
     return () => ro.disconnect()
   }, [fit])
+
+  // 选中的卡片会被详情面板盖住时, 把它平移到面板左侧.
+  const pick = (id: string) => {
+    setSelected(id)
+    const c = canvas.current!
+    const b = layout?.cards.get(id)
+    if (!b || c.clientWidth < 720) return
+    const t = transform.current
+    const hidden = t.applyX(b.x + b.width) - (c.clientWidth - PANEL - PAD)
+    if (hidden <= 0) return
+    moved.current = true
+    behavior.current!.translateBy(select(c).transition().duration(280) as never, -hidden / t.k, 0)
+  }
 
   const open = (id: string, sec?: string) => go({ view: "doc", project, kind: kindName(byId.get(id)!.kind), id, sec })
 
@@ -208,7 +230,7 @@ export function DocMap({ docs, busy, className }: { docs: DocSummary[]; busy: Se
                   onPointerDown={(e) => startDrag(e, d.id)}
                   onHover={(sec) => setHover({ doc: d.id, sec })}
                   onLeave={() => setHover(undefined)}
-                  onSelect={() => setSelected((v) => (v === d.id ? undefined : d.id))}
+                  onSelect={() => (selected === d.id ? setSelected(undefined) : pick(d.id))}
                   onOpen={(sec) => open(d.id, sec)}
                 />
               )
@@ -240,7 +262,7 @@ export function DocMap({ docs, busy, className }: { docs: DocSummary[]; busy: Se
         </Button>
       </div>
       <AnimatePresence>
-        {shown && <Inspector key="inspector" doc={shown} docs={byId} refs={refs} onOpen={open} onSelect={setSelected} onClose={() => setSelected(undefined)} />}
+        {shown && <Inspector key="inspector" doc={shown} docs={byId} refs={refs} onOpen={open} onSelect={pick} onClose={() => setSelected(undefined)} />}
       </AnimatePresence>
     </div>
   )
