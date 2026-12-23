@@ -20,6 +20,7 @@ func summary(e *repo.Entry) *pairv1.DocSummary {
 		return s
 	}
 	s.Title = d.Title
+	s.Group = d.Front.Group
 	s.SectionCount = int32(len(d.Sections))
 	s.WorkaroundCount = workarounds(d.PreambleBlocks)
 	for _, sec := range d.Sections {
@@ -29,6 +30,7 @@ func summary(e *repo.Entry) *pairv1.DocSummary {
 		} else {
 			s.PointCount += int32(len(d.Pending(sec)))
 		}
+		s.Sections = append(s.Sections, sectionSummary(d, sec))
 		s.WorkaroundCount += workarounds(sec.Blocks)
 	}
 	for _, r := range d.Refs {
@@ -73,6 +75,7 @@ func toDoc(ix *repo.Index, e *repo.Entry) (*pairv1.Doc, error) {
 		})
 	}
 	out.Scope = d.Front.Scope
+	out.Group = d.Front.Group
 	out.PreambleMarkdown = string(d.Text(d.Preamble))
 	out.PreambleBlocks = toBlocks(d, d.PreambleBlocks)
 	out.Raw = string(d.Raw)
@@ -87,6 +90,19 @@ func toDoc(ix *repo.Index, e *repo.Entry) (*pairv1.Doc, error) {
 		}
 	}
 	return out, nil
+}
+
+func sectionSummary(d *doc.Document, s *doc.Section) *pairv1.SectionSummary {
+	out := &pairv1.SectionSummary{Id: s.ID, Title: s.Title, Status: pairv1.SectionStatus(d.Status(s))}
+	if d.Status(s) == doc.StatusConfirmed {
+		out.PointCount = int32(len(d.Pending(s)))
+	}
+	for _, r := range s.Refs {
+		if t := r.Target.String(); !slices.Contains(out.Refs, t) {
+			out.Refs = append(out.Refs, t)
+		}
+	}
+	return out
 }
 
 func toSection(d *doc.Document, s *doc.Section) *pairv1.Section {

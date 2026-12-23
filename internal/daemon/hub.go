@@ -577,6 +577,10 @@ func (h *hub) DeliverNotes(ctx context.Context, req *pairv1.DeliverNotesRequest)
 	return route(h, ctx, req, Service.DeliverNotes)
 }
 
+func (h *hub) SetGroup(ctx context.Context, req *pairv1.SetGroupRequest) (*pairv1.SetGroupResponse, error) {
+	return route(h, ctx, req, Service.SetGroup)
+}
+
 func (h *hub) EditSketch(ctx context.Context, req *pairv1.EditSketchRequest) (*pairv1.EditSketchResponse, error) {
 	return route(h, ctx, req, Service.EditSketch)
 }

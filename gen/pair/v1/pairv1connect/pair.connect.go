@@ -74,6 +74,8 @@ const (
 	PairServiceEditPointProcedure = "/pair.v1.PairService/EditPoint"
 	// PairServiceConfirmProcedure is the procedure name of the PairService's Confirm RPC.
 	PairServiceConfirmProcedure = "/pair.v1.PairService/Confirm"
+	// PairServiceSetGroupProcedure is the procedure name of the PairService's SetGroup RPC.
+	PairServiceSetGroupProcedure = "/pair.v1.PairService/SetGroup"
 	// PairServiceUndoProcedure is the procedure name of the PairService's Undo RPC.
 	PairServiceUndoProcedure = "/pair.v1.PairService/Undo"
 	// PairServiceAskProcedure is the procedure name of the PairService's Ask RPC.
@@ -552,6 +554,13 @@ var (
 			Procedure:  PairServiceConfirmProcedure,
 		}
 	})
+	pairServiceSetGroupSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_pair_v1_pair_proto.Services().ByName("PairService").Methods().ByName("SetGroup"),
+			Procedure:  PairServiceSetGroupProcedure,
+		}
+	})
 	pairServiceUndoSpec = sync.OnceValue(func() connect.Spec {
 		return connect.Spec{
 			StreamType: connect.StreamTypeUnary,
@@ -680,6 +689,8 @@ type PairServiceClient interface {
 	Edit(context.Context, *v1.EditRequest) (*v1.EditResponse, error)
 	EditPoint(context.Context, *v1.EditPointRequest) (*v1.EditPointResponse, error)
 	Confirm(context.Context, *v1.ConfirmRequest) (*v1.ConfirmResponse, error)
+	// SetGroup 设置文档所属的分组, 只改 Frontmatter, 不影响区块的状态.
+	SetGroup(context.Context, *v1.SetGroupRequest) (*v1.SetGroupResponse, error)
 	// Undo 撤销工作台的一次写入: 把文档与草图恢复到写入前的快照. 写入之后文档又有改动时拒绝.
 	Undo(context.Context, *v1.UndoRequest) (*v1.UndoResponse, error)
 	// 阻塞交互
@@ -732,6 +743,8 @@ type PairServiceHandler interface {
 	Edit(context.Context, *v1.EditRequest) (*v1.EditResponse, error)
 	EditPoint(context.Context, *v1.EditPointRequest) (*v1.EditPointResponse, error)
 	Confirm(context.Context, *v1.ConfirmRequest) (*v1.ConfirmResponse, error)
+	// SetGroup 设置文档所属的分组, 只改 Frontmatter, 不影响区块的状态.
+	SetGroup(context.Context, *v1.SetGroupRequest) (*v1.SetGroupResponse, error)
 	// Undo 撤销工作台的一次写入: 把文档与草图恢复到写入前的快照. 写入之后文档又有改动时拒绝.
 	Undo(context.Context, *v1.UndoRequest) (*v1.UndoResponse, error)
 	// 阻塞交互
@@ -775,6 +788,7 @@ func RegisterPairServiceHandler(server *connect.Server, svc PairServiceHandler) 
 		connect.Method{Spec: pairServiceEditSpec(), Handler: adapter.edit},
 		connect.Method{Spec: pairServiceEditPointSpec(), Handler: adapter.editPoint},
 		connect.Method{Spec: pairServiceConfirmSpec(), Handler: adapter.confirm},
+		connect.Method{Spec: pairServiceSetGroupSpec(), Handler: adapter.setGroup},
 		connect.Method{Spec: pairServiceUndoSpec(), Handler: adapter.undo},
 		connect.Method{Spec: pairServiceAskSpec(), Handler: adapter.ask},
 		connect.Method{Spec: pairServiceReviewSpec(), Handler: adapter.review},
@@ -850,6 +864,10 @@ func (UnimplementedPairServiceHandler) EditPoint(context.Context, *v1.EditPointR
 
 func (UnimplementedPairServiceHandler) Confirm(context.Context, *v1.ConfirmRequest) (*v1.ConfirmResponse, error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, "pair.v1.PairService.Confirm is not implemented")
+}
+
+func (UnimplementedPairServiceHandler) SetGroup(context.Context, *v1.SetGroupRequest) (*v1.SetGroupResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "pair.v1.PairService.SetGroup is not implemented")
 }
 
 func (UnimplementedPairServiceHandler) Undo(context.Context, *v1.UndoRequest) (*v1.UndoResponse, error) {
@@ -1023,6 +1041,14 @@ func (c *pairServiceClient) EditPoint(ctx context.Context, req *v1.EditPointRequ
 func (c *pairServiceClient) Confirm(ctx context.Context, req *v1.ConfirmRequest) (*v1.ConfirmResponse, error) {
 	var res v1.ConfirmResponse
 	if err := c.client.CallUnary(ctx, pairServiceConfirmSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *pairServiceClient) SetGroup(ctx context.Context, req *v1.SetGroupRequest) (*v1.SetGroupResponse, error) {
+	var res v1.SetGroupResponse
+	if err := c.client.CallUnary(ctx, pairServiceSetGroupSpec(), req, &res); err != nil {
 		return nil, err
 	}
 	return &res, nil
@@ -1312,6 +1338,18 @@ func (h pairServiceHandler) confirm(ctx context.Context, _ connect.Spec, stream 
 		return err
 	}
 	res, err := h.svc.Confirm(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h pairServiceHandler) setGroup(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.SetGroupRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.SetGroup(ctx, &req)
 	if err != nil {
 		return err
 	}

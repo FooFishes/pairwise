@@ -69,8 +69,10 @@ func (m *SectionMeta) Empty() bool {
 // Node 保留解析出的 YAML 映射节点, 写回时只在 Node 上就地修改受管的键,
 // 以保留其余键的顺序与注释.
 type Front struct {
-	ID       string
-	Scope    []string
+	ID    string
+	Scope []string
+	// Group 是文档所属的分组, 没有分组时为空.
+	Group    string
 	Sections map[string]*SectionMeta
 	// SectionOrder 是 sections 表的键序.
 	SectionOrder []string
@@ -335,12 +337,13 @@ func ParseFront(text []byte) (*Front, error) {
 	var v struct {
 		ID       string                  `yaml:"id"`
 		Scope    []string                `yaml:"scope"`
+		Group    string                  `yaml:"group"`
 		Sections map[string]*SectionMeta `yaml:"sections"`
 	}
 	if err := f.Node.Decode(&v); err != nil {
 		return nil, fmt.Errorf("文档 Frontmatter 字段类型无效：%w", err)
 	}
-	f.ID, f.Scope, f.Sections = v.ID, v.Scope, v.Sections
+	f.ID, f.Scope, f.Group, f.Sections = v.ID, v.Scope, strings.TrimSpace(v.Group), v.Sections
 	if i := mapIndex(f.Node, "sections"); i >= 0 {
 		secs := f.Node.Content[i+1]
 		for j := 0; j+1 < len(secs.Content); j += 2 {
@@ -387,6 +390,24 @@ func (f *Front) SetMeta(id string, m *SectionMeta) {
 		j = len(secs.Content) - 2
 	}
 	setMetaNode(asMapping(secs.Content[j+1]), m)
+}
+
+// SetGroup 设置文档所属的分组并同步到 Node, name 为空时移除 group 键. 新增的键紧跟在 id 之后.
+func (f *Front) SetGroup(name string) {
+	f.Group = name
+	i := mapIndex(f.Node, "group")
+	switch {
+	case name == "" && i >= 0:
+		f.Node.Content = slices.Delete(f.Node.Content, i, i+2)
+	case name != "" && i >= 0:
+		f.Node.Content[i+1] = plain(name)
+	case name != "":
+		at := 0
+		if id := mapIndex(f.Node, "id"); id >= 0 {
+			at = id + 2
+		}
+		f.Node.Content = slices.Insert(f.Node.Content, at, plain("group"), plain(name))
+	}
 }
 
 // Encode 把 Node 整段编码为含首尾 --- 分隔线的 Frontmatter 文本, 缩进为两个空格, 别名展开为副本.

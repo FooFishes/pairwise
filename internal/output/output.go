@@ -130,6 +130,9 @@ func List(res *pairv1.ListDocsResponse, kind pairv1.DocKind) string {
 			if d.Title != "" {
 				s += " " + d.Title
 			}
+			if d.Group != "" {
+				s += " [" + d.Group + "]"
+			}
 			s += "（" + d.Path + "）"
 			if c := counts(count{"区块", d.SectionCount}, count{"待核对", d.PendingCount}, count{"待核对条目", d.PointCount},
 				count{"过渡项", d.WorkaroundCount}); c != "" {

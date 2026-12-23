@@ -46,6 +46,8 @@ service PairService {
   rpc Edit(EditRequest) returns (EditResponse);
   rpc EditPoint(EditPointRequest) returns (EditPointResponse);
   rpc Confirm(ConfirmRequest) returns (ConfirmResponse);
+  // SetGroup 设置文档所属的分组, 只改 Frontmatter, 不影响区块的状态.
+  rpc SetGroup(SetGroupRequest) returns (SetGroupResponse);
   // Undo 撤销工作台的一次写入: 把文档与草图恢复到写入前的快照. 写入之后文档又有改动时拒绝.
   rpc Undo(UndoRequest) returns (UndoResponse);
 
@@ -250,6 +252,21 @@ message DocSummary {
   int32 workaround_count = 8;
   // 文档正文引用的其他文档 ID, 去重后按出现顺序排列.
   repeated string refs = 9;
+  // 文档所属的分组, 没有分组时为空.
+  string group = 10;
+  // 各区块的概况, 按文档中的顺序排列.
+  repeated SectionSummary sections = 11;
+}
+
+// SectionSummary 是区块的概况, 供总览与文档地图使用.
+message SectionSummary {
+  string id = 1;
+  string title = 2;
+  SectionStatus status = 3;
+  // 已确认区块内的待核对条目数.
+  int32 point_count = 4;
+  // 正文中的 doc 与 doc#sec 引用, 去重后按出现顺序排列.
+  repeated string refs = 5;
 }
 
 message Doc {
@@ -269,6 +286,8 @@ message Doc {
   string raw = 12;
   // 文档引用的草图, 不含源码.
   repeated Sketch sketches = 13;
+  // 文档所属的分组, 没有分组时为空.
+  string group = 14;
 }
 
 // DocBase 是某个文档的整文件 base 哈希.
@@ -733,6 +752,20 @@ message ConfirmResponse {
   string base = 3;
   // 写入前的 base, 用于 Undo.
   string previous = 4;
+}
+
+message SetGroupRequest {
+  string project = 15;
+  string doc_id = 1;
+  // 分组名称, 为空时移出分组.
+  string group = 2;
+}
+
+message SetGroupResponse {
+  string doc_id = 1;
+  string base = 2;
+  // 写入前的 base, 用于 Undo.
+  string previous = 3;
 }
 
 message UndoRequest {

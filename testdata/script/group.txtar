@@ -1,0 +1,60 @@
+# 分组: 工作台设置、改名与移出分组只改 Frontmatter 的 group 键, 其余字节与区块的状态不变, 可以撤销.
+# Agent 在完整文档中写 group 同样有效, pair list 标出分组.
+
+exec git init -q -b main
+pair init
+pair update pay --file in/pay.md --baseline
+pair serve
+grab PORT 'http://127\.0\.0\.1:([0-9]+)/' stdout
+grab PROJECT '#/p/([0-9a-f]{12})' stdout
+env RPC=http://127.0.0.1:$PORT/pair.v1.PairService
+env H='Content-Type: application/json'
+cp .pair/modules/pay.md before.md
+
+http -H $H POST $RPC/SetGroup '{"project":"'$PROJECT'","docId":"pay","group":" 交易 "}'
+stdout '^status 200$'
+grab BASE '"base":"([0-9a-f]{12})"' stdout
+grab PREVIOUS '"previous":"([0-9a-f]{12})"' stdout
+grep '^id: pay$' .pair/modules/pay.md
+grep '^group: 交易$' .pair/modules/pay.md
+grep '^# 保留这条注释$' .pair/modules/pay.md
+pair list
+stdout '^- pay 支付 \[交易\]（.pair/modules/pay.md）：区块 1$'
+http -H $H POST $RPC/ListDocs '{"project":"'$PROJECT'"}'
+stdout '"group":"交易"'
+stdout '"sections":\[\{"id":"order", ?"title":"下单", ?"status":"SECTION_STATUS_CONFIRMED", ?"refs":\["pay#order"\]\}\]'
+
+# 撤销后与设置之前逐字节一致.
+http -H $H POST $RPC/Undo '{"project":"'$PROJECT'","docId":"pay","base":"'$BASE'","previous":"'$PREVIOUS'"}'
+stdout '^status 200$'
+cmp .pair/modules/pay.md before.md
+
+# 移出分组后 group 键消失, 与设置之前逐字节一致.
+http -H $H POST $RPC/SetGroup '{"project":"'$PROJECT'","docId":"pay","group":"交易"}'
+http -H $H POST $RPC/SetGroup '{"project":"'$PROJECT'","docId":"pay","group":""}'
+stdout '^status 200$'
+cmp .pair/modules/pay.md before.md
+
+! http -H $H POST $RPC/SetGroup '{"project":"'$PROJECT'","docId":"pay","group":"a\nb"}'
+stdout '^status 400$'
+! http -H $H POST $RPC/SetGroup '{"project":"'$PROJECT'","docId":"none","group":"a"}'
+stdout '^status 404$'
+
+-- .gitignore --
+.tmp/
+before.md
+-- in/pay.md --
+---
+id: pay
+# 保留这条注释
+scope:
+  - "src/pay/**"
+---
+
+# 支付
+
+## 下单 {#order}
+
+开发者查看下单的规则。
+
+- 用户提交订单时，页面显示订单号，见 @pay#order。

@@ -1374,7 +1374,11 @@ type DocSummary struct {
 	PointCount      int32 `protobuf:"varint,7,opt,name=point_count,json=pointCount,proto3" json:"point_count,omitempty"`
 	WorkaroundCount int32 `protobuf:"varint,8,opt,name=workaround_count,json=workaroundCount,proto3" json:"workaround_count,omitempty"`
 	// 文档正文引用的其他文档 ID, 去重后按出现顺序排列.
-	Refs          []string `protobuf:"bytes,9,rep,name=refs,proto3" json:"refs,omitempty"`
+	Refs []string `protobuf:"bytes,9,rep,name=refs,proto3" json:"refs,omitempty"`
+	// 文档所属的分组, 没有分组时为空.
+	Group string `protobuf:"bytes,10,opt,name=group,proto3" json:"group,omitempty"`
+	// 各区块的概况, 按文档中的顺序排列.
+	Sections      []*SectionSummary `protobuf:"bytes,11,rep,name=sections,proto3" json:"sections,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1472,6 +1476,99 @@ func (x *DocSummary) GetRefs() []string {
 	return nil
 }
 
+func (x *DocSummary) GetGroup() string {
+	if x != nil {
+		return x.Group
+	}
+	return ""
+}
+
+func (x *DocSummary) GetSections() []*SectionSummary {
+	if x != nil {
+		return x.Sections
+	}
+	return nil
+}
+
+// SectionSummary 是区块的概况, 供总览与文档地图使用.
+type SectionSummary struct {
+	state  protoimpl.MessageState `protogen:"open.v1"`
+	Id     string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	Title  string                 `protobuf:"bytes,2,opt,name=title,proto3" json:"title,omitempty"`
+	Status SectionStatus          `protobuf:"varint,3,opt,name=status,proto3,enum=pair.v1.SectionStatus" json:"status,omitempty"`
+	// 已确认区块内的待核对条目数.
+	PointCount int32 `protobuf:"varint,4,opt,name=point_count,json=pointCount,proto3" json:"point_count,omitempty"`
+	// 正文中的 doc 与 doc#sec 引用, 去重后按出现顺序排列.
+	Refs          []string `protobuf:"bytes,5,rep,name=refs,proto3" json:"refs,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SectionSummary) Reset() {
+	*x = SectionSummary{}
+	mi := &file_pair_v1_pair_proto_msgTypes[9]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SectionSummary) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SectionSummary) ProtoMessage() {}
+
+func (x *SectionSummary) ProtoReflect() protoreflect.Message {
+	mi := &file_pair_v1_pair_proto_msgTypes[9]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SectionSummary.ProtoReflect.Descriptor instead.
+func (*SectionSummary) Descriptor() ([]byte, []int) {
+	return file_pair_v1_pair_proto_rawDescGZIP(), []int{9}
+}
+
+func (x *SectionSummary) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
+func (x *SectionSummary) GetTitle() string {
+	if x != nil {
+		return x.Title
+	}
+	return ""
+}
+
+func (x *SectionSummary) GetStatus() SectionStatus {
+	if x != nil {
+		return x.Status
+	}
+	return SectionStatus_SECTION_STATUS_UNSPECIFIED
+}
+
+func (x *SectionSummary) GetPointCount() int32 {
+	if x != nil {
+		return x.PointCount
+	}
+	return 0
+}
+
+func (x *SectionSummary) GetRefs() []string {
+	if x != nil {
+		return x.Refs
+	}
+	return nil
+}
+
 type Doc struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	Id    string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
@@ -1489,14 +1586,16 @@ type Doc struct {
 	Diagnostics []*Diagnostic `protobuf:"bytes,11,rep,name=diagnostics,proto3" json:"diagnostics,omitempty"`
 	Raw         string        `protobuf:"bytes,12,opt,name=raw,proto3" json:"raw,omitempty"`
 	// 文档引用的草图, 不含源码.
-	Sketches      []*Sketch `protobuf:"bytes,13,rep,name=sketches,proto3" json:"sketches,omitempty"`
+	Sketches []*Sketch `protobuf:"bytes,13,rep,name=sketches,proto3" json:"sketches,omitempty"`
+	// 文档所属的分组, 没有分组时为空.
+	Group         string `protobuf:"bytes,14,opt,name=group,proto3" json:"group,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
 func (x *Doc) Reset() {
 	*x = Doc{}
-	mi := &file_pair_v1_pair_proto_msgTypes[9]
+	mi := &file_pair_v1_pair_proto_msgTypes[10]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1508,7 +1607,7 @@ func (x *Doc) String() string {
 func (*Doc) ProtoMessage() {}
 
 func (x *Doc) ProtoReflect() protoreflect.Message {
-	mi := &file_pair_v1_pair_proto_msgTypes[9]
+	mi := &file_pair_v1_pair_proto_msgTypes[10]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1521,7 +1620,7 @@ func (x *Doc) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Doc.ProtoReflect.Descriptor instead.
 func (*Doc) Descriptor() ([]byte, []int) {
-	return file_pair_v1_pair_proto_rawDescGZIP(), []int{9}
+	return file_pair_v1_pair_proto_rawDescGZIP(), []int{10}
 }
 
 func (x *Doc) GetId() string {
@@ -1615,6 +1714,13 @@ func (x *Doc) GetSketches() []*Sketch {
 	return nil
 }
 
+func (x *Doc) GetGroup() string {
+	if x != nil {
+		return x.Group
+	}
+	return ""
+}
+
 // DocBase 是某个文档的整文件 base 哈希.
 type DocBase struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
@@ -1626,7 +1732,7 @@ type DocBase struct {
 
 func (x *DocBase) Reset() {
 	*x = DocBase{}
-	mi := &file_pair_v1_pair_proto_msgTypes[10]
+	mi := &file_pair_v1_pair_proto_msgTypes[11]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1638,7 +1744,7 @@ func (x *DocBase) String() string {
 func (*DocBase) ProtoMessage() {}
 
 func (x *DocBase) ProtoReflect() protoreflect.Message {
-	mi := &file_pair_v1_pair_proto_msgTypes[10]
+	mi := &file_pair_v1_pair_proto_msgTypes[11]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1651,7 +1757,7 @@ func (x *DocBase) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DocBase.ProtoReflect.Descriptor instead.
 func (*DocBase) Descriptor() ([]byte, []int) {
-	return file_pair_v1_pair_proto_rawDescGZIP(), []int{10}
+	return file_pair_v1_pair_proto_rawDescGZIP(), []int{11}
 }
 
 func (x *DocBase) GetDocId() string {
@@ -1681,7 +1787,7 @@ type SessionRef struct {
 
 func (x *SessionRef) Reset() {
 	*x = SessionRef{}
-	mi := &file_pair_v1_pair_proto_msgTypes[11]
+	mi := &file_pair_v1_pair_proto_msgTypes[12]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1693,7 +1799,7 @@ func (x *SessionRef) String() string {
 func (*SessionRef) ProtoMessage() {}
 
 func (x *SessionRef) ProtoReflect() protoreflect.Message {
-	mi := &file_pair_v1_pair_proto_msgTypes[11]
+	mi := &file_pair_v1_pair_proto_msgTypes[12]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1706,7 +1812,7 @@ func (x *SessionRef) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SessionRef.ProtoReflect.Descriptor instead.
 func (*SessionRef) Descriptor() ([]byte, []int) {
-	return file_pair_v1_pair_proto_rawDescGZIP(), []int{11}
+	return file_pair_v1_pair_proto_rawDescGZIP(), []int{12}
 }
 
 func (x *SessionRef) GetId() string {
@@ -1748,7 +1854,7 @@ type AskCard struct {
 
 func (x *AskCard) Reset() {
 	*x = AskCard{}
-	mi := &file_pair_v1_pair_proto_msgTypes[12]
+	mi := &file_pair_v1_pair_proto_msgTypes[13]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1760,7 +1866,7 @@ func (x *AskCard) String() string {
 func (*AskCard) ProtoMessage() {}
 
 func (x *AskCard) ProtoReflect() protoreflect.Message {
-	mi := &file_pair_v1_pair_proto_msgTypes[12]
+	mi := &file_pair_v1_pair_proto_msgTypes[13]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1773,7 +1879,7 @@ func (x *AskCard) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AskCard.ProtoReflect.Descriptor instead.
 func (*AskCard) Descriptor() ([]byte, []int) {
-	return file_pair_v1_pair_proto_rawDescGZIP(), []int{12}
+	return file_pair_v1_pair_proto_rawDescGZIP(), []int{13}
 }
 
 func (x *AskCard) GetBody() string {
@@ -1834,7 +1940,7 @@ type ReviewSection struct {
 
 func (x *ReviewSection) Reset() {
 	*x = ReviewSection{}
-	mi := &file_pair_v1_pair_proto_msgTypes[13]
+	mi := &file_pair_v1_pair_proto_msgTypes[14]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1846,7 +1952,7 @@ func (x *ReviewSection) String() string {
 func (*ReviewSection) ProtoMessage() {}
 
 func (x *ReviewSection) ProtoReflect() protoreflect.Message {
-	mi := &file_pair_v1_pair_proto_msgTypes[13]
+	mi := &file_pair_v1_pair_proto_msgTypes[14]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1859,7 +1965,7 @@ func (x *ReviewSection) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ReviewSection.ProtoReflect.Descriptor instead.
 func (*ReviewSection) Descriptor() ([]byte, []int) {
-	return file_pair_v1_pair_proto_rawDescGZIP(), []int{13}
+	return file_pair_v1_pair_proto_rawDescGZIP(), []int{14}
 }
 
 func (x *ReviewSection) GetTarget() string {
@@ -1901,7 +2007,7 @@ type ReviewSpec struct {
 
 func (x *ReviewSpec) Reset() {
 	*x = ReviewSpec{}
-	mi := &file_pair_v1_pair_proto_msgTypes[14]
+	mi := &file_pair_v1_pair_proto_msgTypes[15]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1913,7 +2019,7 @@ func (x *ReviewSpec) String() string {
 func (*ReviewSpec) ProtoMessage() {}
 
 func (x *ReviewSpec) ProtoReflect() protoreflect.Message {
-	mi := &file_pair_v1_pair_proto_msgTypes[14]
+	mi := &file_pair_v1_pair_proto_msgTypes[15]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1926,7 +2032,7 @@ func (x *ReviewSpec) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ReviewSpec.ProtoReflect.Descriptor instead.
 func (*ReviewSpec) Descriptor() ([]byte, []int) {
-	return file_pair_v1_pair_proto_rawDescGZIP(), []int{14}
+	return file_pair_v1_pair_proto_rawDescGZIP(), []int{15}
 }
 
 func (x *ReviewSpec) GetMessage() string {
@@ -1965,7 +2071,7 @@ type ReviewOutcome struct {
 
 func (x *ReviewOutcome) Reset() {
 	*x = ReviewOutcome{}
-	mi := &file_pair_v1_pair_proto_msgTypes[15]
+	mi := &file_pair_v1_pair_proto_msgTypes[16]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1977,7 +2083,7 @@ func (x *ReviewOutcome) String() string {
 func (*ReviewOutcome) ProtoMessage() {}
 
 func (x *ReviewOutcome) ProtoReflect() protoreflect.Message {
-	mi := &file_pair_v1_pair_proto_msgTypes[15]
+	mi := &file_pair_v1_pair_proto_msgTypes[16]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1990,7 +2096,7 @@ func (x *ReviewOutcome) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ReviewOutcome.ProtoReflect.Descriptor instead.
 func (*ReviewOutcome) Descriptor() ([]byte, []int) {
-	return file_pair_v1_pair_proto_rawDescGZIP(), []int{15}
+	return file_pair_v1_pair_proto_rawDescGZIP(), []int{16}
 }
 
 func (x *ReviewOutcome) GetTarget() string {
@@ -2035,7 +2141,7 @@ type Answer struct {
 
 func (x *Answer) Reset() {
 	*x = Answer{}
-	mi := &file_pair_v1_pair_proto_msgTypes[16]
+	mi := &file_pair_v1_pair_proto_msgTypes[17]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2047,7 +2153,7 @@ func (x *Answer) String() string {
 func (*Answer) ProtoMessage() {}
 
 func (x *Answer) ProtoReflect() protoreflect.Message {
-	mi := &file_pair_v1_pair_proto_msgTypes[16]
+	mi := &file_pair_v1_pair_proto_msgTypes[17]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2060,7 +2166,7 @@ func (x *Answer) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Answer.ProtoReflect.Descriptor instead.
 func (*Answer) Descriptor() ([]byte, []int) {
-	return file_pair_v1_pair_proto_rawDescGZIP(), []int{16}
+	return file_pair_v1_pair_proto_rawDescGZIP(), []int{17}
 }
 
 func (x *Answer) GetPicks() []*Pick {
@@ -2123,7 +2229,7 @@ type Pick struct {
 
 func (x *Pick) Reset() {
 	*x = Pick{}
-	mi := &file_pair_v1_pair_proto_msgTypes[17]
+	mi := &file_pair_v1_pair_proto_msgTypes[18]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2135,7 +2241,7 @@ func (x *Pick) String() string {
 func (*Pick) ProtoMessage() {}
 
 func (x *Pick) ProtoReflect() protoreflect.Message {
-	mi := &file_pair_v1_pair_proto_msgTypes[17]
+	mi := &file_pair_v1_pair_proto_msgTypes[18]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2148,7 +2254,7 @@ func (x *Pick) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Pick.ProtoReflect.Descriptor instead.
 func (*Pick) Descriptor() ([]byte, []int) {
-	return file_pair_v1_pair_proto_rawDescGZIP(), []int{17}
+	return file_pair_v1_pair_proto_rawDescGZIP(), []int{18}
 }
 
 func (x *Pick) GetId() string {
@@ -2187,7 +2293,7 @@ type Interaction struct {
 
 func (x *Interaction) Reset() {
 	*x = Interaction{}
-	mi := &file_pair_v1_pair_proto_msgTypes[18]
+	mi := &file_pair_v1_pair_proto_msgTypes[19]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2199,7 +2305,7 @@ func (x *Interaction) String() string {
 func (*Interaction) ProtoMessage() {}
 
 func (x *Interaction) ProtoReflect() protoreflect.Message {
-	mi := &file_pair_v1_pair_proto_msgTypes[18]
+	mi := &file_pair_v1_pair_proto_msgTypes[19]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2212,7 +2318,7 @@ func (x *Interaction) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Interaction.ProtoReflect.Descriptor instead.
 func (*Interaction) Descriptor() ([]byte, []int) {
-	return file_pair_v1_pair_proto_rawDescGZIP(), []int{18}
+	return file_pair_v1_pair_proto_rawDescGZIP(), []int{19}
 }
 
 func (x *Interaction) GetId() string {
@@ -2304,7 +2410,7 @@ type SectionHash struct {
 
 func (x *SectionHash) Reset() {
 	*x = SectionHash{}
-	mi := &file_pair_v1_pair_proto_msgTypes[19]
+	mi := &file_pair_v1_pair_proto_msgTypes[20]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2316,7 +2422,7 @@ func (x *SectionHash) String() string {
 func (*SectionHash) ProtoMessage() {}
 
 func (x *SectionHash) ProtoReflect() protoreflect.Message {
-	mi := &file_pair_v1_pair_proto_msgTypes[19]
+	mi := &file_pair_v1_pair_proto_msgTypes[20]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2329,7 +2435,7 @@ func (x *SectionHash) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SectionHash.ProtoReflect.Descriptor instead.
 func (*SectionHash) Descriptor() ([]byte, []int) {
-	return file_pair_v1_pair_proto_rawDescGZIP(), []int{19}
+	return file_pair_v1_pair_proto_rawDescGZIP(), []int{20}
 }
 
 func (x *SectionHash) GetTarget() string {
@@ -2354,7 +2460,7 @@ type PingRequest struct {
 
 func (x *PingRequest) Reset() {
 	*x = PingRequest{}
-	mi := &file_pair_v1_pair_proto_msgTypes[20]
+	mi := &file_pair_v1_pair_proto_msgTypes[21]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2366,7 +2472,7 @@ func (x *PingRequest) String() string {
 func (*PingRequest) ProtoMessage() {}
 
 func (x *PingRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_pair_v1_pair_proto_msgTypes[20]
+	mi := &file_pair_v1_pair_proto_msgTypes[21]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2379,7 +2485,7 @@ func (x *PingRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PingRequest.ProtoReflect.Descriptor instead.
 func (*PingRequest) Descriptor() ([]byte, []int) {
-	return file_pair_v1_pair_proto_rawDescGZIP(), []int{20}
+	return file_pair_v1_pair_proto_rawDescGZIP(), []int{21}
 }
 
 type PingResponse struct {
@@ -2396,7 +2502,7 @@ type PingResponse struct {
 
 func (x *PingResponse) Reset() {
 	*x = PingResponse{}
-	mi := &file_pair_v1_pair_proto_msgTypes[21]
+	mi := &file_pair_v1_pair_proto_msgTypes[22]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2408,7 +2514,7 @@ func (x *PingResponse) String() string {
 func (*PingResponse) ProtoMessage() {}
 
 func (x *PingResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_pair_v1_pair_proto_msgTypes[21]
+	mi := &file_pair_v1_pair_proto_msgTypes[22]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2421,7 +2527,7 @@ func (x *PingResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PingResponse.ProtoReflect.Descriptor instead.
 func (*PingResponse) Descriptor() ([]byte, []int) {
-	return file_pair_v1_pair_proto_rawDescGZIP(), []int{21}
+	return file_pair_v1_pair_proto_rawDescGZIP(), []int{22}
 }
 
 func (x *PingResponse) GetVersion() string {
@@ -2467,7 +2573,7 @@ type ShutdownRequest struct {
 
 func (x *ShutdownRequest) Reset() {
 	*x = ShutdownRequest{}
-	mi := &file_pair_v1_pair_proto_msgTypes[22]
+	mi := &file_pair_v1_pair_proto_msgTypes[23]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2479,7 +2585,7 @@ func (x *ShutdownRequest) String() string {
 func (*ShutdownRequest) ProtoMessage() {}
 
 func (x *ShutdownRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_pair_v1_pair_proto_msgTypes[22]
+	mi := &file_pair_v1_pair_proto_msgTypes[23]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2492,7 +2598,7 @@ func (x *ShutdownRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ShutdownRequest.ProtoReflect.Descriptor instead.
 func (*ShutdownRequest) Descriptor() ([]byte, []int) {
-	return file_pair_v1_pair_proto_rawDescGZIP(), []int{22}
+	return file_pair_v1_pair_proto_rawDescGZIP(), []int{23}
 }
 
 type ShutdownResponse struct {
@@ -2503,7 +2609,7 @@ type ShutdownResponse struct {
 
 func (x *ShutdownResponse) Reset() {
 	*x = ShutdownResponse{}
-	mi := &file_pair_v1_pair_proto_msgTypes[23]
+	mi := &file_pair_v1_pair_proto_msgTypes[24]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2515,7 +2621,7 @@ func (x *ShutdownResponse) String() string {
 func (*ShutdownResponse) ProtoMessage() {}
 
 func (x *ShutdownResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_pair_v1_pair_proto_msgTypes[23]
+	mi := &file_pair_v1_pair_proto_msgTypes[24]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2528,7 +2634,7 @@ func (x *ShutdownResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ShutdownResponse.ProtoReflect.Descriptor instead.
 func (*ShutdownResponse) Descriptor() ([]byte, []int) {
-	return file_pair_v1_pair_proto_rawDescGZIP(), []int{23}
+	return file_pair_v1_pair_proto_rawDescGZIP(), []int{24}
 }
 
 type GetSettingsRequest struct {
@@ -2539,7 +2645,7 @@ type GetSettingsRequest struct {
 
 func (x *GetSettingsRequest) Reset() {
 	*x = GetSettingsRequest{}
-	mi := &file_pair_v1_pair_proto_msgTypes[24]
+	mi := &file_pair_v1_pair_proto_msgTypes[25]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2551,7 +2657,7 @@ func (x *GetSettingsRequest) String() string {
 func (*GetSettingsRequest) ProtoMessage() {}
 
 func (x *GetSettingsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_pair_v1_pair_proto_msgTypes[24]
+	mi := &file_pair_v1_pair_proto_msgTypes[25]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2564,7 +2670,7 @@ func (x *GetSettingsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetSettingsRequest.ProtoReflect.Descriptor instead.
 func (*GetSettingsRequest) Descriptor() ([]byte, []int) {
-	return file_pair_v1_pair_proto_rawDescGZIP(), []int{24}
+	return file_pair_v1_pair_proto_rawDescGZIP(), []int{25}
 }
 
 type UpdateSettingsRequest struct {
@@ -2578,7 +2684,7 @@ type UpdateSettingsRequest struct {
 
 func (x *UpdateSettingsRequest) Reset() {
 	*x = UpdateSettingsRequest{}
-	mi := &file_pair_v1_pair_proto_msgTypes[25]
+	mi := &file_pair_v1_pair_proto_msgTypes[26]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2590,7 +2696,7 @@ func (x *UpdateSettingsRequest) String() string {
 func (*UpdateSettingsRequest) ProtoMessage() {}
 
 func (x *UpdateSettingsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_pair_v1_pair_proto_msgTypes[25]
+	mi := &file_pair_v1_pair_proto_msgTypes[26]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2603,7 +2709,7 @@ func (x *UpdateSettingsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UpdateSettingsRequest.ProtoReflect.Descriptor instead.
 func (*UpdateSettingsRequest) Descriptor() ([]byte, []int) {
-	return file_pair_v1_pair_proto_rawDescGZIP(), []int{25}
+	return file_pair_v1_pair_proto_rawDescGZIP(), []int{26}
 }
 
 func (x *UpdateSettingsRequest) GetHost() string {
@@ -2635,7 +2741,7 @@ type Settings struct {
 
 func (x *Settings) Reset() {
 	*x = Settings{}
-	mi := &file_pair_v1_pair_proto_msgTypes[26]
+	mi := &file_pair_v1_pair_proto_msgTypes[27]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2647,7 +2753,7 @@ func (x *Settings) String() string {
 func (*Settings) ProtoMessage() {}
 
 func (x *Settings) ProtoReflect() protoreflect.Message {
-	mi := &file_pair_v1_pair_proto_msgTypes[26]
+	mi := &file_pair_v1_pair_proto_msgTypes[27]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2660,7 +2766,7 @@ func (x *Settings) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Settings.ProtoReflect.Descriptor instead.
 func (*Settings) Descriptor() ([]byte, []int) {
-	return file_pair_v1_pair_proto_rawDescGZIP(), []int{26}
+	return file_pair_v1_pair_proto_rawDescGZIP(), []int{27}
 }
 
 func (x *Settings) GetHost() string {
@@ -2700,7 +2806,7 @@ type GetSettingsResponse struct {
 
 func (x *GetSettingsResponse) Reset() {
 	*x = GetSettingsResponse{}
-	mi := &file_pair_v1_pair_proto_msgTypes[27]
+	mi := &file_pair_v1_pair_proto_msgTypes[28]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2712,7 +2818,7 @@ func (x *GetSettingsResponse) String() string {
 func (*GetSettingsResponse) ProtoMessage() {}
 
 func (x *GetSettingsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_pair_v1_pair_proto_msgTypes[27]
+	mi := &file_pair_v1_pair_proto_msgTypes[28]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2725,7 +2831,7 @@ func (x *GetSettingsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetSettingsResponse.ProtoReflect.Descriptor instead.
 func (*GetSettingsResponse) Descriptor() ([]byte, []int) {
-	return file_pair_v1_pair_proto_rawDescGZIP(), []int{27}
+	return file_pair_v1_pair_proto_rawDescGZIP(), []int{28}
 }
 
 func (x *GetSettingsResponse) GetSettings() *Settings {
@@ -2746,7 +2852,7 @@ type UpdateSettingsResponse struct {
 
 func (x *UpdateSettingsResponse) Reset() {
 	*x = UpdateSettingsResponse{}
-	mi := &file_pair_v1_pair_proto_msgTypes[28]
+	mi := &file_pair_v1_pair_proto_msgTypes[29]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2758,7 +2864,7 @@ func (x *UpdateSettingsResponse) String() string {
 func (*UpdateSettingsResponse) ProtoMessage() {}
 
 func (x *UpdateSettingsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_pair_v1_pair_proto_msgTypes[28]
+	mi := &file_pair_v1_pair_proto_msgTypes[29]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2771,7 +2877,7 @@ func (x *UpdateSettingsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UpdateSettingsResponse.ProtoReflect.Descriptor instead.
 func (*UpdateSettingsResponse) Descriptor() ([]byte, []int) {
-	return file_pair_v1_pair_proto_rawDescGZIP(), []int{28}
+	return file_pair_v1_pair_proto_rawDescGZIP(), []int{29}
 }
 
 func (x *UpdateSettingsResponse) GetSettings() *Settings {
@@ -2796,7 +2902,7 @@ type IssueLoginRequest struct {
 
 func (x *IssueLoginRequest) Reset() {
 	*x = IssueLoginRequest{}
-	mi := &file_pair_v1_pair_proto_msgTypes[29]
+	mi := &file_pair_v1_pair_proto_msgTypes[30]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2808,7 +2914,7 @@ func (x *IssueLoginRequest) String() string {
 func (*IssueLoginRequest) ProtoMessage() {}
 
 func (x *IssueLoginRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_pair_v1_pair_proto_msgTypes[29]
+	mi := &file_pair_v1_pair_proto_msgTypes[30]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2821,7 +2927,7 @@ func (x *IssueLoginRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use IssueLoginRequest.ProtoReflect.Descriptor instead.
 func (*IssueLoginRequest) Descriptor() ([]byte, []int) {
-	return file_pair_v1_pair_proto_rawDescGZIP(), []int{29}
+	return file_pair_v1_pair_proto_rawDescGZIP(), []int{30}
 }
 
 type IssueLoginResponse struct {
@@ -2833,7 +2939,7 @@ type IssueLoginResponse struct {
 
 func (x *IssueLoginResponse) Reset() {
 	*x = IssueLoginResponse{}
-	mi := &file_pair_v1_pair_proto_msgTypes[30]
+	mi := &file_pair_v1_pair_proto_msgTypes[31]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2845,7 +2951,7 @@ func (x *IssueLoginResponse) String() string {
 func (*IssueLoginResponse) ProtoMessage() {}
 
 func (x *IssueLoginResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_pair_v1_pair_proto_msgTypes[30]
+	mi := &file_pair_v1_pair_proto_msgTypes[31]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2858,7 +2964,7 @@ func (x *IssueLoginResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use IssueLoginResponse.ProtoReflect.Descriptor instead.
 func (*IssueLoginResponse) Descriptor() ([]byte, []int) {
-	return file_pair_v1_pair_proto_rawDescGZIP(), []int{30}
+	return file_pair_v1_pair_proto_rawDescGZIP(), []int{31}
 }
 
 func (x *IssueLoginResponse) GetToken() string {
@@ -2880,7 +2986,7 @@ type OpenProjectRequest struct {
 
 func (x *OpenProjectRequest) Reset() {
 	*x = OpenProjectRequest{}
-	mi := &file_pair_v1_pair_proto_msgTypes[31]
+	mi := &file_pair_v1_pair_proto_msgTypes[32]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2892,7 +2998,7 @@ func (x *OpenProjectRequest) String() string {
 func (*OpenProjectRequest) ProtoMessage() {}
 
 func (x *OpenProjectRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_pair_v1_pair_proto_msgTypes[31]
+	mi := &file_pair_v1_pair_proto_msgTypes[32]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2905,7 +3011,7 @@ func (x *OpenProjectRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use OpenProjectRequest.ProtoReflect.Descriptor instead.
 func (*OpenProjectRequest) Descriptor() ([]byte, []int) {
-	return file_pair_v1_pair_proto_rawDescGZIP(), []int{31}
+	return file_pair_v1_pair_proto_rawDescGZIP(), []int{32}
 }
 
 func (x *OpenProjectRequest) GetDir() string {
@@ -2931,7 +3037,7 @@ type OpenProjectResponse struct {
 
 func (x *OpenProjectResponse) Reset() {
 	*x = OpenProjectResponse{}
-	mi := &file_pair_v1_pair_proto_msgTypes[32]
+	mi := &file_pair_v1_pair_proto_msgTypes[33]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2943,7 +3049,7 @@ func (x *OpenProjectResponse) String() string {
 func (*OpenProjectResponse) ProtoMessage() {}
 
 func (x *OpenProjectResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_pair_v1_pair_proto_msgTypes[32]
+	mi := &file_pair_v1_pair_proto_msgTypes[33]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2956,7 +3062,7 @@ func (x *OpenProjectResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use OpenProjectResponse.ProtoReflect.Descriptor instead.
 func (*OpenProjectResponse) Descriptor() ([]byte, []int) {
-	return file_pair_v1_pair_proto_rawDescGZIP(), []int{32}
+	return file_pair_v1_pair_proto_rawDescGZIP(), []int{33}
 }
 
 func (x *OpenProjectResponse) GetProject() *Project {
@@ -2974,7 +3080,7 @@ type ListProjectsRequest struct {
 
 func (x *ListProjectsRequest) Reset() {
 	*x = ListProjectsRequest{}
-	mi := &file_pair_v1_pair_proto_msgTypes[33]
+	mi := &file_pair_v1_pair_proto_msgTypes[34]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2986,7 +3092,7 @@ func (x *ListProjectsRequest) String() string {
 func (*ListProjectsRequest) ProtoMessage() {}
 
 func (x *ListProjectsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_pair_v1_pair_proto_msgTypes[33]
+	mi := &file_pair_v1_pair_proto_msgTypes[34]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2999,7 +3105,7 @@ func (x *ListProjectsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListProjectsRequest.ProtoReflect.Descriptor instead.
 func (*ListProjectsRequest) Descriptor() ([]byte, []int) {
-	return file_pair_v1_pair_proto_rawDescGZIP(), []int{33}
+	return file_pair_v1_pair_proto_rawDescGZIP(), []int{34}
 }
 
 type ListProjectsResponse struct {
@@ -3011,7 +3117,7 @@ type ListProjectsResponse struct {
 
 func (x *ListProjectsResponse) Reset() {
 	*x = ListProjectsResponse{}
-	mi := &file_pair_v1_pair_proto_msgTypes[34]
+	mi := &file_pair_v1_pair_proto_msgTypes[35]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3023,7 +3129,7 @@ func (x *ListProjectsResponse) String() string {
 func (*ListProjectsResponse) ProtoMessage() {}
 
 func (x *ListProjectsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_pair_v1_pair_proto_msgTypes[34]
+	mi := &file_pair_v1_pair_proto_msgTypes[35]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3036,7 +3142,7 @@ func (x *ListProjectsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListProjectsResponse.ProtoReflect.Descriptor instead.
 func (*ListProjectsResponse) Descriptor() ([]byte, []int) {
-	return file_pair_v1_pair_proto_rawDescGZIP(), []int{34}
+	return file_pair_v1_pair_proto_rawDescGZIP(), []int{35}
 }
 
 func (x *ListProjectsResponse) GetProjects() []*Project {
@@ -3055,7 +3161,7 @@ type RemoveProjectRequest struct {
 
 func (x *RemoveProjectRequest) Reset() {
 	*x = RemoveProjectRequest{}
-	mi := &file_pair_v1_pair_proto_msgTypes[35]
+	mi := &file_pair_v1_pair_proto_msgTypes[36]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3067,7 +3173,7 @@ func (x *RemoveProjectRequest) String() string {
 func (*RemoveProjectRequest) ProtoMessage() {}
 
 func (x *RemoveProjectRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_pair_v1_pair_proto_msgTypes[35]
+	mi := &file_pair_v1_pair_proto_msgTypes[36]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3080,7 +3186,7 @@ func (x *RemoveProjectRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RemoveProjectRequest.ProtoReflect.Descriptor instead.
 func (*RemoveProjectRequest) Descriptor() ([]byte, []int) {
-	return file_pair_v1_pair_proto_rawDescGZIP(), []int{35}
+	return file_pair_v1_pair_proto_rawDescGZIP(), []int{36}
 }
 
 func (x *RemoveProjectRequest) GetId() string {
@@ -3098,7 +3204,7 @@ type RemoveProjectResponse struct {
 
 func (x *RemoveProjectResponse) Reset() {
 	*x = RemoveProjectResponse{}
-	mi := &file_pair_v1_pair_proto_msgTypes[36]
+	mi := &file_pair_v1_pair_proto_msgTypes[37]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3110,7 +3216,7 @@ func (x *RemoveProjectResponse) String() string {
 func (*RemoveProjectResponse) ProtoMessage() {}
 
 func (x *RemoveProjectResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_pair_v1_pair_proto_msgTypes[36]
+	mi := &file_pair_v1_pair_proto_msgTypes[37]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3123,7 +3229,7 @@ func (x *RemoveProjectResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RemoveProjectResponse.ProtoReflect.Descriptor instead.
 func (*RemoveProjectResponse) Descriptor() ([]byte, []int) {
-	return file_pair_v1_pair_proto_rawDescGZIP(), []int{36}
+	return file_pair_v1_pair_proto_rawDescGZIP(), []int{37}
 }
 
 type ListDirsRequest struct {
@@ -3136,7 +3242,7 @@ type ListDirsRequest struct {
 
 func (x *ListDirsRequest) Reset() {
 	*x = ListDirsRequest{}
-	mi := &file_pair_v1_pair_proto_msgTypes[37]
+	mi := &file_pair_v1_pair_proto_msgTypes[38]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3148,7 +3254,7 @@ func (x *ListDirsRequest) String() string {
 func (*ListDirsRequest) ProtoMessage() {}
 
 func (x *ListDirsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_pair_v1_pair_proto_msgTypes[37]
+	mi := &file_pair_v1_pair_proto_msgTypes[38]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3161,7 +3267,7 @@ func (x *ListDirsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListDirsRequest.ProtoReflect.Descriptor instead.
 func (*ListDirsRequest) Descriptor() ([]byte, []int) {
-	return file_pair_v1_pair_proto_rawDescGZIP(), []int{37}
+	return file_pair_v1_pair_proto_rawDescGZIP(), []int{38}
 }
 
 func (x *ListDirsRequest) GetPrefix() string {
@@ -3180,7 +3286,7 @@ type ListDirsResponse struct {
 
 func (x *ListDirsResponse) Reset() {
 	*x = ListDirsResponse{}
-	mi := &file_pair_v1_pair_proto_msgTypes[38]
+	mi := &file_pair_v1_pair_proto_msgTypes[39]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3192,7 +3298,7 @@ func (x *ListDirsResponse) String() string {
 func (*ListDirsResponse) ProtoMessage() {}
 
 func (x *ListDirsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_pair_v1_pair_proto_msgTypes[38]
+	mi := &file_pair_v1_pair_proto_msgTypes[39]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3205,7 +3311,7 @@ func (x *ListDirsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListDirsResponse.ProtoReflect.Descriptor instead.
 func (*ListDirsResponse) Descriptor() ([]byte, []int) {
-	return file_pair_v1_pair_proto_rawDescGZIP(), []int{38}
+	return file_pair_v1_pair_proto_rawDescGZIP(), []int{39}
 }
 
 func (x *ListDirsResponse) GetDirs() []*Dir {
@@ -3224,7 +3330,7 @@ type StatusRequest struct {
 
 func (x *StatusRequest) Reset() {
 	*x = StatusRequest{}
-	mi := &file_pair_v1_pair_proto_msgTypes[39]
+	mi := &file_pair_v1_pair_proto_msgTypes[40]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3236,7 +3342,7 @@ func (x *StatusRequest) String() string {
 func (*StatusRequest) ProtoMessage() {}
 
 func (x *StatusRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_pair_v1_pair_proto_msgTypes[39]
+	mi := &file_pair_v1_pair_proto_msgTypes[40]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3249,7 +3355,7 @@ func (x *StatusRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use StatusRequest.ProtoReflect.Descriptor instead.
 func (*StatusRequest) Descriptor() ([]byte, []int) {
-	return file_pair_v1_pair_proto_rawDescGZIP(), []int{39}
+	return file_pair_v1_pair_proto_rawDescGZIP(), []int{40}
 }
 
 func (x *StatusRequest) GetProject() string {
@@ -3279,7 +3385,7 @@ type StatusResponse struct {
 
 func (x *StatusResponse) Reset() {
 	*x = StatusResponse{}
-	mi := &file_pair_v1_pair_proto_msgTypes[40]
+	mi := &file_pair_v1_pair_proto_msgTypes[41]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3291,7 +3397,7 @@ func (x *StatusResponse) String() string {
 func (*StatusResponse) ProtoMessage() {}
 
 func (x *StatusResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_pair_v1_pair_proto_msgTypes[40]
+	mi := &file_pair_v1_pair_proto_msgTypes[41]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3304,7 +3410,7 @@ func (x *StatusResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use StatusResponse.ProtoReflect.Descriptor instead.
 func (*StatusResponse) Descriptor() ([]byte, []int) {
-	return file_pair_v1_pair_proto_rawDescGZIP(), []int{40}
+	return file_pair_v1_pair_proto_rawDescGZIP(), []int{41}
 }
 
 func (x *StatusResponse) GetRoot() string {
@@ -3387,7 +3493,7 @@ type ListDocsRequest struct {
 
 func (x *ListDocsRequest) Reset() {
 	*x = ListDocsRequest{}
-	mi := &file_pair_v1_pair_proto_msgTypes[41]
+	mi := &file_pair_v1_pair_proto_msgTypes[42]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3399,7 +3505,7 @@ func (x *ListDocsRequest) String() string {
 func (*ListDocsRequest) ProtoMessage() {}
 
 func (x *ListDocsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_pair_v1_pair_proto_msgTypes[41]
+	mi := &file_pair_v1_pair_proto_msgTypes[42]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3412,7 +3518,7 @@ func (x *ListDocsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListDocsRequest.ProtoReflect.Descriptor instead.
 func (*ListDocsRequest) Descriptor() ([]byte, []int) {
-	return file_pair_v1_pair_proto_rawDescGZIP(), []int{41}
+	return file_pair_v1_pair_proto_rawDescGZIP(), []int{42}
 }
 
 func (x *ListDocsRequest) GetProject() string {
@@ -3438,7 +3544,7 @@ type ListDocsResponse struct {
 
 func (x *ListDocsResponse) Reset() {
 	*x = ListDocsResponse{}
-	mi := &file_pair_v1_pair_proto_msgTypes[42]
+	mi := &file_pair_v1_pair_proto_msgTypes[43]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3450,7 +3556,7 @@ func (x *ListDocsResponse) String() string {
 func (*ListDocsResponse) ProtoMessage() {}
 
 func (x *ListDocsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_pair_v1_pair_proto_msgTypes[42]
+	mi := &file_pair_v1_pair_proto_msgTypes[43]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3463,7 +3569,7 @@ func (x *ListDocsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListDocsResponse.ProtoReflect.Descriptor instead.
 func (*ListDocsResponse) Descriptor() ([]byte, []int) {
-	return file_pair_v1_pair_proto_rawDescGZIP(), []int{42}
+	return file_pair_v1_pair_proto_rawDescGZIP(), []int{43}
 }
 
 func (x *ListDocsResponse) GetDocs() []*DocSummary {
@@ -3484,7 +3590,7 @@ type GetDocRequest struct {
 
 func (x *GetDocRequest) Reset() {
 	*x = GetDocRequest{}
-	mi := &file_pair_v1_pair_proto_msgTypes[43]
+	mi := &file_pair_v1_pair_proto_msgTypes[44]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3496,7 +3602,7 @@ func (x *GetDocRequest) String() string {
 func (*GetDocRequest) ProtoMessage() {}
 
 func (x *GetDocRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_pair_v1_pair_proto_msgTypes[43]
+	mi := &file_pair_v1_pair_proto_msgTypes[44]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3509,7 +3615,7 @@ func (x *GetDocRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetDocRequest.ProtoReflect.Descriptor instead.
 func (*GetDocRequest) Descriptor() ([]byte, []int) {
-	return file_pair_v1_pair_proto_rawDescGZIP(), []int{43}
+	return file_pair_v1_pair_proto_rawDescGZIP(), []int{44}
 }
 
 func (x *GetDocRequest) GetProject() string {
@@ -3542,7 +3648,7 @@ type GetDocResponse struct {
 
 func (x *GetDocResponse) Reset() {
 	*x = GetDocResponse{}
-	mi := &file_pair_v1_pair_proto_msgTypes[44]
+	mi := &file_pair_v1_pair_proto_msgTypes[45]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3554,7 +3660,7 @@ func (x *GetDocResponse) String() string {
 func (*GetDocResponse) ProtoMessage() {}
 
 func (x *GetDocResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_pair_v1_pair_proto_msgTypes[44]
+	mi := &file_pair_v1_pair_proto_msgTypes[45]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3567,7 +3673,7 @@ func (x *GetDocResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetDocResponse.ProtoReflect.Descriptor instead.
 func (*GetDocResponse) Descriptor() ([]byte, []int) {
-	return file_pair_v1_pair_proto_rawDescGZIP(), []int{44}
+	return file_pair_v1_pair_proto_rawDescGZIP(), []int{45}
 }
 
 func (x *GetDocResponse) GetDoc() *Doc {
@@ -3592,7 +3698,7 @@ type ShowRequest struct {
 
 func (x *ShowRequest) Reset() {
 	*x = ShowRequest{}
-	mi := &file_pair_v1_pair_proto_msgTypes[45]
+	mi := &file_pair_v1_pair_proto_msgTypes[46]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3604,7 +3710,7 @@ func (x *ShowRequest) String() string {
 func (*ShowRequest) ProtoMessage() {}
 
 func (x *ShowRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_pair_v1_pair_proto_msgTypes[45]
+	mi := &file_pair_v1_pair_proto_msgTypes[46]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3617,7 +3723,7 @@ func (x *ShowRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ShowRequest.ProtoReflect.Descriptor instead.
 func (*ShowRequest) Descriptor() ([]byte, []int) {
-	return file_pair_v1_pair_proto_rawDescGZIP(), []int{45}
+	return file_pair_v1_pair_proto_rawDescGZIP(), []int{46}
 }
 
 func (x *ShowRequest) GetProject() string {
@@ -3663,7 +3769,7 @@ type ShowResponse struct {
 
 func (x *ShowResponse) Reset() {
 	*x = ShowResponse{}
-	mi := &file_pair_v1_pair_proto_msgTypes[46]
+	mi := &file_pair_v1_pair_proto_msgTypes[47]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3675,7 +3781,7 @@ func (x *ShowResponse) String() string {
 func (*ShowResponse) ProtoMessage() {}
 
 func (x *ShowResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_pair_v1_pair_proto_msgTypes[46]
+	mi := &file_pair_v1_pair_proto_msgTypes[47]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3688,7 +3794,7 @@ func (x *ShowResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ShowResponse.ProtoReflect.Descriptor instead.
 func (*ShowResponse) Descriptor() ([]byte, []int) {
-	return file_pair_v1_pair_proto_rawDescGZIP(), []int{46}
+	return file_pair_v1_pair_proto_rawDescGZIP(), []int{47}
 }
 
 func (x *ShowResponse) GetDoc() *Doc {
@@ -3736,7 +3842,7 @@ type LookupRequest struct {
 
 func (x *LookupRequest) Reset() {
 	*x = LookupRequest{}
-	mi := &file_pair_v1_pair_proto_msgTypes[47]
+	mi := &file_pair_v1_pair_proto_msgTypes[48]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3748,7 +3854,7 @@ func (x *LookupRequest) String() string {
 func (*LookupRequest) ProtoMessage() {}
 
 func (x *LookupRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_pair_v1_pair_proto_msgTypes[47]
+	mi := &file_pair_v1_pair_proto_msgTypes[48]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3761,7 +3867,7 @@ func (x *LookupRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use LookupRequest.ProtoReflect.Descriptor instead.
 func (*LookupRequest) Descriptor() ([]byte, []int) {
-	return file_pair_v1_pair_proto_rawDescGZIP(), []int{47}
+	return file_pair_v1_pair_proto_rawDescGZIP(), []int{48}
 }
 
 func (x *LookupRequest) GetProject() string {
@@ -3789,7 +3895,7 @@ type LookupResult struct {
 
 func (x *LookupResult) Reset() {
 	*x = LookupResult{}
-	mi := &file_pair_v1_pair_proto_msgTypes[48]
+	mi := &file_pair_v1_pair_proto_msgTypes[49]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3801,7 +3907,7 @@ func (x *LookupResult) String() string {
 func (*LookupResult) ProtoMessage() {}
 
 func (x *LookupResult) ProtoReflect() protoreflect.Message {
-	mi := &file_pair_v1_pair_proto_msgTypes[48]
+	mi := &file_pair_v1_pair_proto_msgTypes[49]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3814,7 +3920,7 @@ func (x *LookupResult) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use LookupResult.ProtoReflect.Descriptor instead.
 func (*LookupResult) Descriptor() ([]byte, []int) {
-	return file_pair_v1_pair_proto_rawDescGZIP(), []int{48}
+	return file_pair_v1_pair_proto_rawDescGZIP(), []int{49}
 }
 
 func (x *LookupResult) GetPath() string {
@@ -3847,7 +3953,7 @@ type LookupResponse struct {
 
 func (x *LookupResponse) Reset() {
 	*x = LookupResponse{}
-	mi := &file_pair_v1_pair_proto_msgTypes[49]
+	mi := &file_pair_v1_pair_proto_msgTypes[50]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3859,7 +3965,7 @@ func (x *LookupResponse) String() string {
 func (*LookupResponse) ProtoMessage() {}
 
 func (x *LookupResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_pair_v1_pair_proto_msgTypes[49]
+	mi := &file_pair_v1_pair_proto_msgTypes[50]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3872,7 +3978,7 @@ func (x *LookupResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use LookupResponse.ProtoReflect.Descriptor instead.
 func (*LookupResponse) Descriptor() ([]byte, []int) {
-	return file_pair_v1_pair_proto_rawDescGZIP(), []int{49}
+	return file_pair_v1_pair_proto_rawDescGZIP(), []int{50}
 }
 
 func (x *LookupResponse) GetResults() []*LookupResult {
@@ -3893,7 +3999,7 @@ type SearchRequest struct {
 
 func (x *SearchRequest) Reset() {
 	*x = SearchRequest{}
-	mi := &file_pair_v1_pair_proto_msgTypes[50]
+	mi := &file_pair_v1_pair_proto_msgTypes[51]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3905,7 +4011,7 @@ func (x *SearchRequest) String() string {
 func (*SearchRequest) ProtoMessage() {}
 
 func (x *SearchRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_pair_v1_pair_proto_msgTypes[50]
+	mi := &file_pair_v1_pair_proto_msgTypes[51]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3918,7 +4024,7 @@ func (x *SearchRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SearchRequest.ProtoReflect.Descriptor instead.
 func (*SearchRequest) Descriptor() ([]byte, []int) {
-	return file_pair_v1_pair_proto_rawDescGZIP(), []int{50}
+	return file_pair_v1_pair_proto_rawDescGZIP(), []int{51}
 }
 
 func (x *SearchRequest) GetProject() string {
@@ -3952,7 +4058,7 @@ type SearchHit struct {
 
 func (x *SearchHit) Reset() {
 	*x = SearchHit{}
-	mi := &file_pair_v1_pair_proto_msgTypes[51]
+	mi := &file_pair_v1_pair_proto_msgTypes[52]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3964,7 +4070,7 @@ func (x *SearchHit) String() string {
 func (*SearchHit) ProtoMessage() {}
 
 func (x *SearchHit) ProtoReflect() protoreflect.Message {
-	mi := &file_pair_v1_pair_proto_msgTypes[51]
+	mi := &file_pair_v1_pair_proto_msgTypes[52]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3977,7 +4083,7 @@ func (x *SearchHit) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SearchHit.ProtoReflect.Descriptor instead.
 func (*SearchHit) Descriptor() ([]byte, []int) {
-	return file_pair_v1_pair_proto_rawDescGZIP(), []int{51}
+	return file_pair_v1_pair_proto_rawDescGZIP(), []int{52}
 }
 
 func (x *SearchHit) GetDocId() string {
@@ -4031,7 +4137,7 @@ type SearchResponse struct {
 
 func (x *SearchResponse) Reset() {
 	*x = SearchResponse{}
-	mi := &file_pair_v1_pair_proto_msgTypes[52]
+	mi := &file_pair_v1_pair_proto_msgTypes[53]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4043,7 +4149,7 @@ func (x *SearchResponse) String() string {
 func (*SearchResponse) ProtoMessage() {}
 
 func (x *SearchResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_pair_v1_pair_proto_msgTypes[52]
+	mi := &file_pair_v1_pair_proto_msgTypes[53]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4056,7 +4162,7 @@ func (x *SearchResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SearchResponse.ProtoReflect.Descriptor instead.
 func (*SearchResponse) Descriptor() ([]byte, []int) {
-	return file_pair_v1_pair_proto_rawDescGZIP(), []int{52}
+	return file_pair_v1_pair_proto_rawDescGZIP(), []int{53}
 }
 
 func (x *SearchResponse) GetHits() []*SearchHit {
@@ -4076,7 +4182,7 @@ type CheckRequest struct {
 
 func (x *CheckRequest) Reset() {
 	*x = CheckRequest{}
-	mi := &file_pair_v1_pair_proto_msgTypes[53]
+	mi := &file_pair_v1_pair_proto_msgTypes[54]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4088,7 +4194,7 @@ func (x *CheckRequest) String() string {
 func (*CheckRequest) ProtoMessage() {}
 
 func (x *CheckRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_pair_v1_pair_proto_msgTypes[53]
+	mi := &file_pair_v1_pair_proto_msgTypes[54]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4101,7 +4207,7 @@ func (x *CheckRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CheckRequest.ProtoReflect.Descriptor instead.
 func (*CheckRequest) Descriptor() ([]byte, []int) {
-	return file_pair_v1_pair_proto_rawDescGZIP(), []int{53}
+	return file_pair_v1_pair_proto_rawDescGZIP(), []int{54}
 }
 
 func (x *CheckRequest) GetProject() string {
@@ -4127,7 +4233,7 @@ type CheckResponse struct {
 
 func (x *CheckResponse) Reset() {
 	*x = CheckResponse{}
-	mi := &file_pair_v1_pair_proto_msgTypes[54]
+	mi := &file_pair_v1_pair_proto_msgTypes[55]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4139,7 +4245,7 @@ func (x *CheckResponse) String() string {
 func (*CheckResponse) ProtoMessage() {}
 
 func (x *CheckResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_pair_v1_pair_proto_msgTypes[54]
+	mi := &file_pair_v1_pair_proto_msgTypes[55]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4152,7 +4258,7 @@ func (x *CheckResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CheckResponse.ProtoReflect.Descriptor instead.
 func (*CheckResponse) Descriptor() ([]byte, []int) {
-	return file_pair_v1_pair_proto_rawDescGZIP(), []int{54}
+	return file_pair_v1_pair_proto_rawDescGZIP(), []int{55}
 }
 
 func (x *CheckResponse) GetDiagnostics() []*Diagnostic {
@@ -4173,7 +4279,7 @@ type ExportRequest struct {
 
 func (x *ExportRequest) Reset() {
 	*x = ExportRequest{}
-	mi := &file_pair_v1_pair_proto_msgTypes[55]
+	mi := &file_pair_v1_pair_proto_msgTypes[56]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4185,7 +4291,7 @@ func (x *ExportRequest) String() string {
 func (*ExportRequest) ProtoMessage() {}
 
 func (x *ExportRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_pair_v1_pair_proto_msgTypes[55]
+	mi := &file_pair_v1_pair_proto_msgTypes[56]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4198,7 +4304,7 @@ func (x *ExportRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ExportRequest.ProtoReflect.Descriptor instead.
 func (*ExportRequest) Descriptor() ([]byte, []int) {
-	return file_pair_v1_pair_proto_rawDescGZIP(), []int{55}
+	return file_pair_v1_pair_proto_rawDescGZIP(), []int{56}
 }
 
 func (x *ExportRequest) GetProject() string {
@@ -4226,7 +4332,7 @@ type ExportedDoc struct {
 
 func (x *ExportedDoc) Reset() {
 	*x = ExportedDoc{}
-	mi := &file_pair_v1_pair_proto_msgTypes[56]
+	mi := &file_pair_v1_pair_proto_msgTypes[57]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4238,7 +4344,7 @@ func (x *ExportedDoc) String() string {
 func (*ExportedDoc) ProtoMessage() {}
 
 func (x *ExportedDoc) ProtoReflect() protoreflect.Message {
-	mi := &file_pair_v1_pair_proto_msgTypes[56]
+	mi := &file_pair_v1_pair_proto_msgTypes[57]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4251,7 +4357,7 @@ func (x *ExportedDoc) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ExportedDoc.ProtoReflect.Descriptor instead.
 func (*ExportedDoc) Descriptor() ([]byte, []int) {
-	return file_pair_v1_pair_proto_rawDescGZIP(), []int{56}
+	return file_pair_v1_pair_proto_rawDescGZIP(), []int{57}
 }
 
 func (x *ExportedDoc) GetId() string {
@@ -4277,7 +4383,7 @@ type ExportResponse struct {
 
 func (x *ExportResponse) Reset() {
 	*x = ExportResponse{}
-	mi := &file_pair_v1_pair_proto_msgTypes[57]
+	mi := &file_pair_v1_pair_proto_msgTypes[58]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4289,7 +4395,7 @@ func (x *ExportResponse) String() string {
 func (*ExportResponse) ProtoMessage() {}
 
 func (x *ExportResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_pair_v1_pair_proto_msgTypes[57]
+	mi := &file_pair_v1_pair_proto_msgTypes[58]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4302,7 +4408,7 @@ func (x *ExportResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ExportResponse.ProtoReflect.Descriptor instead.
 func (*ExportResponse) Descriptor() ([]byte, []int) {
-	return file_pair_v1_pair_proto_rawDescGZIP(), []int{57}
+	return file_pair_v1_pair_proto_rawDescGZIP(), []int{58}
 }
 
 func (x *ExportResponse) GetDocs() []*ExportedDoc {
@@ -4323,7 +4429,7 @@ type SectionDiffRequest struct {
 
 func (x *SectionDiffRequest) Reset() {
 	*x = SectionDiffRequest{}
-	mi := &file_pair_v1_pair_proto_msgTypes[58]
+	mi := &file_pair_v1_pair_proto_msgTypes[59]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4335,7 +4441,7 @@ func (x *SectionDiffRequest) String() string {
 func (*SectionDiffRequest) ProtoMessage() {}
 
 func (x *SectionDiffRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_pair_v1_pair_proto_msgTypes[58]
+	mi := &file_pair_v1_pair_proto_msgTypes[59]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4348,7 +4454,7 @@ func (x *SectionDiffRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SectionDiffRequest.ProtoReflect.Descriptor instead.
 func (*SectionDiffRequest) Descriptor() ([]byte, []int) {
-	return file_pair_v1_pair_proto_rawDescGZIP(), []int{58}
+	return file_pair_v1_pair_proto_rawDescGZIP(), []int{59}
 }
 
 func (x *SectionDiffRequest) GetProject() string {
@@ -4377,7 +4483,7 @@ type SectionDiffResponse struct {
 
 func (x *SectionDiffResponse) Reset() {
 	*x = SectionDiffResponse{}
-	mi := &file_pair_v1_pair_proto_msgTypes[59]
+	mi := &file_pair_v1_pair_proto_msgTypes[60]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4389,7 +4495,7 @@ func (x *SectionDiffResponse) String() string {
 func (*SectionDiffResponse) ProtoMessage() {}
 
 func (x *SectionDiffResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_pair_v1_pair_proto_msgTypes[59]
+	mi := &file_pair_v1_pair_proto_msgTypes[60]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4402,7 +4508,7 @@ func (x *SectionDiffResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SectionDiffResponse.ProtoReflect.Descriptor instead.
 func (*SectionDiffResponse) Descriptor() ([]byte, []int) {
-	return file_pair_v1_pair_proto_rawDescGZIP(), []int{59}
+	return file_pair_v1_pair_proto_rawDescGZIP(), []int{60}
 }
 
 func (x *SectionDiffResponse) GetAvailable() bool {
@@ -4456,7 +4562,7 @@ type UpdateRequest struct {
 
 func (x *UpdateRequest) Reset() {
 	*x = UpdateRequest{}
-	mi := &file_pair_v1_pair_proto_msgTypes[60]
+	mi := &file_pair_v1_pair_proto_msgTypes[61]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4468,7 +4574,7 @@ func (x *UpdateRequest) String() string {
 func (*UpdateRequest) ProtoMessage() {}
 
 func (x *UpdateRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_pair_v1_pair_proto_msgTypes[60]
+	mi := &file_pair_v1_pair_proto_msgTypes[61]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4481,7 +4587,7 @@ func (x *UpdateRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UpdateRequest.ProtoReflect.Descriptor instead.
 func (*UpdateRequest) Descriptor() ([]byte, []int) {
-	return file_pair_v1_pair_proto_rawDescGZIP(), []int{60}
+	return file_pair_v1_pair_proto_rawDescGZIP(), []int{61}
 }
 
 func (x *UpdateRequest) GetProject() string {
@@ -4561,7 +4667,7 @@ type UpdateResponse struct {
 
 func (x *UpdateResponse) Reset() {
 	*x = UpdateResponse{}
-	mi := &file_pair_v1_pair_proto_msgTypes[61]
+	mi := &file_pair_v1_pair_proto_msgTypes[62]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4573,7 +4679,7 @@ func (x *UpdateResponse) String() string {
 func (*UpdateResponse) ProtoMessage() {}
 
 func (x *UpdateResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_pair_v1_pair_proto_msgTypes[61]
+	mi := &file_pair_v1_pair_proto_msgTypes[62]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4586,7 +4692,7 @@ func (x *UpdateResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UpdateResponse.ProtoReflect.Descriptor instead.
 func (*UpdateResponse) Descriptor() ([]byte, []int) {
-	return file_pair_v1_pair_proto_rawDescGZIP(), []int{61}
+	return file_pair_v1_pair_proto_rawDescGZIP(), []int{62}
 }
 
 func (x *UpdateResponse) GetDocId() string {
@@ -4645,7 +4751,7 @@ type DeleteRequest struct {
 
 func (x *DeleteRequest) Reset() {
 	*x = DeleteRequest{}
-	mi := &file_pair_v1_pair_proto_msgTypes[62]
+	mi := &file_pair_v1_pair_proto_msgTypes[63]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4657,7 +4763,7 @@ func (x *DeleteRequest) String() string {
 func (*DeleteRequest) ProtoMessage() {}
 
 func (x *DeleteRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_pair_v1_pair_proto_msgTypes[62]
+	mi := &file_pair_v1_pair_proto_msgTypes[63]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4670,7 +4776,7 @@ func (x *DeleteRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeleteRequest.ProtoReflect.Descriptor instead.
 func (*DeleteRequest) Descriptor() ([]byte, []int) {
-	return file_pair_v1_pair_proto_rawDescGZIP(), []int{62}
+	return file_pair_v1_pair_proto_rawDescGZIP(), []int{63}
 }
 
 func (x *DeleteRequest) GetProject() string {
@@ -4712,7 +4818,7 @@ type DeleteTarget struct {
 
 func (x *DeleteTarget) Reset() {
 	*x = DeleteTarget{}
-	mi := &file_pair_v1_pair_proto_msgTypes[63]
+	mi := &file_pair_v1_pair_proto_msgTypes[64]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4724,7 +4830,7 @@ func (x *DeleteTarget) String() string {
 func (*DeleteTarget) ProtoMessage() {}
 
 func (x *DeleteTarget) ProtoReflect() protoreflect.Message {
-	mi := &file_pair_v1_pair_proto_msgTypes[63]
+	mi := &file_pair_v1_pair_proto_msgTypes[64]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4737,7 +4843,7 @@ func (x *DeleteTarget) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeleteTarget.ProtoReflect.Descriptor instead.
 func (*DeleteTarget) Descriptor() ([]byte, []int) {
-	return file_pair_v1_pair_proto_rawDescGZIP(), []int{63}
+	return file_pair_v1_pair_proto_rawDescGZIP(), []int{64}
 }
 
 func (x *DeleteTarget) GetId() string {
@@ -4763,7 +4869,7 @@ type DeleteResponse struct {
 
 func (x *DeleteResponse) Reset() {
 	*x = DeleteResponse{}
-	mi := &file_pair_v1_pair_proto_msgTypes[64]
+	mi := &file_pair_v1_pair_proto_msgTypes[65]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4775,7 +4881,7 @@ func (x *DeleteResponse) String() string {
 func (*DeleteResponse) ProtoMessage() {}
 
 func (x *DeleteResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_pair_v1_pair_proto_msgTypes[64]
+	mi := &file_pair_v1_pair_proto_msgTypes[65]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4788,7 +4894,7 @@ func (x *DeleteResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeleteResponse.ProtoReflect.Descriptor instead.
 func (*DeleteResponse) Descriptor() ([]byte, []int) {
-	return file_pair_v1_pair_proto_rawDescGZIP(), []int{64}
+	return file_pair_v1_pair_proto_rawDescGZIP(), []int{65}
 }
 
 func (x *DeleteResponse) GetDocs() []*DeletedDoc {
@@ -4813,7 +4919,7 @@ type DeletedDoc struct {
 
 func (x *DeletedDoc) Reset() {
 	*x = DeletedDoc{}
-	mi := &file_pair_v1_pair_proto_msgTypes[65]
+	mi := &file_pair_v1_pair_proto_msgTypes[66]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4825,7 +4931,7 @@ func (x *DeletedDoc) String() string {
 func (*DeletedDoc) ProtoMessage() {}
 
 func (x *DeletedDoc) ProtoReflect() protoreflect.Message {
-	mi := &file_pair_v1_pair_proto_msgTypes[65]
+	mi := &file_pair_v1_pair_proto_msgTypes[66]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4838,7 +4944,7 @@ func (x *DeletedDoc) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeletedDoc.ProtoReflect.Descriptor instead.
 func (*DeletedDoc) Descriptor() ([]byte, []int) {
-	return file_pair_v1_pair_proto_rawDescGZIP(), []int{65}
+	return file_pair_v1_pair_proto_rawDescGZIP(), []int{66}
 }
 
 func (x *DeletedDoc) GetId() string {
@@ -4884,7 +4990,7 @@ type EditRequest struct {
 
 func (x *EditRequest) Reset() {
 	*x = EditRequest{}
-	mi := &file_pair_v1_pair_proto_msgTypes[66]
+	mi := &file_pair_v1_pair_proto_msgTypes[67]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4896,7 +5002,7 @@ func (x *EditRequest) String() string {
 func (*EditRequest) ProtoMessage() {}
 
 func (x *EditRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_pair_v1_pair_proto_msgTypes[66]
+	mi := &file_pair_v1_pair_proto_msgTypes[67]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4909,7 +5015,7 @@ func (x *EditRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use EditRequest.ProtoReflect.Descriptor instead.
 func (*EditRequest) Descriptor() ([]byte, []int) {
-	return file_pair_v1_pair_proto_rawDescGZIP(), []int{66}
+	return file_pair_v1_pair_proto_rawDescGZIP(), []int{67}
 }
 
 func (x *EditRequest) GetProject() string {
@@ -4959,7 +5065,7 @@ type EditResponse struct {
 
 func (x *EditResponse) Reset() {
 	*x = EditResponse{}
-	mi := &file_pair_v1_pair_proto_msgTypes[67]
+	mi := &file_pair_v1_pair_proto_msgTypes[68]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4971,7 +5077,7 @@ func (x *EditResponse) String() string {
 func (*EditResponse) ProtoMessage() {}
 
 func (x *EditResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_pair_v1_pair_proto_msgTypes[67]
+	mi := &file_pair_v1_pair_proto_msgTypes[68]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4984,7 +5090,7 @@ func (x *EditResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use EditResponse.ProtoReflect.Descriptor instead.
 func (*EditResponse) Descriptor() ([]byte, []int) {
-	return file_pair_v1_pair_proto_rawDescGZIP(), []int{67}
+	return file_pair_v1_pair_proto_rawDescGZIP(), []int{68}
 }
 
 func (x *EditResponse) GetDocId() string {
@@ -5030,7 +5136,7 @@ type EditPointRequest struct {
 
 func (x *EditPointRequest) Reset() {
 	*x = EditPointRequest{}
-	mi := &file_pair_v1_pair_proto_msgTypes[68]
+	mi := &file_pair_v1_pair_proto_msgTypes[69]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5042,7 +5148,7 @@ func (x *EditPointRequest) String() string {
 func (*EditPointRequest) ProtoMessage() {}
 
 func (x *EditPointRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_pair_v1_pair_proto_msgTypes[68]
+	mi := &file_pair_v1_pair_proto_msgTypes[69]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5055,7 +5161,7 @@ func (x *EditPointRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use EditPointRequest.ProtoReflect.Descriptor instead.
 func (*EditPointRequest) Descriptor() ([]byte, []int) {
-	return file_pair_v1_pair_proto_rawDescGZIP(), []int{68}
+	return file_pair_v1_pair_proto_rawDescGZIP(), []int{69}
 }
 
 func (x *EditPointRequest) GetProject() string {
@@ -5133,7 +5239,7 @@ type EditPointResponse struct {
 
 func (x *EditPointResponse) Reset() {
 	*x = EditPointResponse{}
-	mi := &file_pair_v1_pair_proto_msgTypes[69]
+	mi := &file_pair_v1_pair_proto_msgTypes[70]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5145,7 +5251,7 @@ func (x *EditPointResponse) String() string {
 func (*EditPointResponse) ProtoMessage() {}
 
 func (x *EditPointResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_pair_v1_pair_proto_msgTypes[69]
+	mi := &file_pair_v1_pair_proto_msgTypes[70]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5158,7 +5264,7 @@ func (x *EditPointResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use EditPointResponse.ProtoReflect.Descriptor instead.
 func (*EditPointResponse) Descriptor() ([]byte, []int) {
-	return file_pair_v1_pair_proto_rawDescGZIP(), []int{69}
+	return file_pair_v1_pair_proto_rawDescGZIP(), []int{70}
 }
 
 func (x *EditPointResponse) GetDocId() string {
@@ -5193,7 +5299,7 @@ type ConfirmRequest struct {
 
 func (x *ConfirmRequest) Reset() {
 	*x = ConfirmRequest{}
-	mi := &file_pair_v1_pair_proto_msgTypes[70]
+	mi := &file_pair_v1_pair_proto_msgTypes[71]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5205,7 +5311,7 @@ func (x *ConfirmRequest) String() string {
 func (*ConfirmRequest) ProtoMessage() {}
 
 func (x *ConfirmRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_pair_v1_pair_proto_msgTypes[70]
+	mi := &file_pair_v1_pair_proto_msgTypes[71]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5218,7 +5324,7 @@ func (x *ConfirmRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ConfirmRequest.ProtoReflect.Descriptor instead.
 func (*ConfirmRequest) Descriptor() ([]byte, []int) {
-	return file_pair_v1_pair_proto_rawDescGZIP(), []int{70}
+	return file_pair_v1_pair_proto_rawDescGZIP(), []int{71}
 }
 
 func (x *ConfirmRequest) GetProject() string {
@@ -5248,7 +5354,7 @@ type ConfirmResponse struct {
 
 func (x *ConfirmResponse) Reset() {
 	*x = ConfirmResponse{}
-	mi := &file_pair_v1_pair_proto_msgTypes[71]
+	mi := &file_pair_v1_pair_proto_msgTypes[72]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5260,7 +5366,7 @@ func (x *ConfirmResponse) String() string {
 func (*ConfirmResponse) ProtoMessage() {}
 
 func (x *ConfirmResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_pair_v1_pair_proto_msgTypes[71]
+	mi := &file_pair_v1_pair_proto_msgTypes[72]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5273,7 +5379,7 @@ func (x *ConfirmResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ConfirmResponse.ProtoReflect.Descriptor instead.
 func (*ConfirmResponse) Descriptor() ([]byte, []int) {
-	return file_pair_v1_pair_proto_rawDescGZIP(), []int{71}
+	return file_pair_v1_pair_proto_rawDescGZIP(), []int{72}
 }
 
 func (x *ConfirmResponse) GetDocId() string {
@@ -5304,6 +5410,128 @@ func (x *ConfirmResponse) GetPrevious() string {
 	return ""
 }
 
+type SetGroupRequest struct {
+	state   protoimpl.MessageState `protogen:"open.v1"`
+	Project string                 `protobuf:"bytes,15,opt,name=project,proto3" json:"project,omitempty"`
+	DocId   string                 `protobuf:"bytes,1,opt,name=doc_id,json=docId,proto3" json:"doc_id,omitempty"`
+	// 分组名称, 为空时移出分组.
+	Group         string `protobuf:"bytes,2,opt,name=group,proto3" json:"group,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SetGroupRequest) Reset() {
+	*x = SetGroupRequest{}
+	mi := &file_pair_v1_pair_proto_msgTypes[73]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SetGroupRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SetGroupRequest) ProtoMessage() {}
+
+func (x *SetGroupRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_pair_v1_pair_proto_msgTypes[73]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SetGroupRequest.ProtoReflect.Descriptor instead.
+func (*SetGroupRequest) Descriptor() ([]byte, []int) {
+	return file_pair_v1_pair_proto_rawDescGZIP(), []int{73}
+}
+
+func (x *SetGroupRequest) GetProject() string {
+	if x != nil {
+		return x.Project
+	}
+	return ""
+}
+
+func (x *SetGroupRequest) GetDocId() string {
+	if x != nil {
+		return x.DocId
+	}
+	return ""
+}
+
+func (x *SetGroupRequest) GetGroup() string {
+	if x != nil {
+		return x.Group
+	}
+	return ""
+}
+
+type SetGroupResponse struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	DocId string                 `protobuf:"bytes,1,opt,name=doc_id,json=docId,proto3" json:"doc_id,omitempty"`
+	Base  string                 `protobuf:"bytes,2,opt,name=base,proto3" json:"base,omitempty"`
+	// 写入前的 base, 用于 Undo.
+	Previous      string `protobuf:"bytes,3,opt,name=previous,proto3" json:"previous,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SetGroupResponse) Reset() {
+	*x = SetGroupResponse{}
+	mi := &file_pair_v1_pair_proto_msgTypes[74]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SetGroupResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SetGroupResponse) ProtoMessage() {}
+
+func (x *SetGroupResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_pair_v1_pair_proto_msgTypes[74]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SetGroupResponse.ProtoReflect.Descriptor instead.
+func (*SetGroupResponse) Descriptor() ([]byte, []int) {
+	return file_pair_v1_pair_proto_rawDescGZIP(), []int{74}
+}
+
+func (x *SetGroupResponse) GetDocId() string {
+	if x != nil {
+		return x.DocId
+	}
+	return ""
+}
+
+func (x *SetGroupResponse) GetBase() string {
+	if x != nil {
+		return x.Base
+	}
+	return ""
+}
+
+func (x *SetGroupResponse) GetPrevious() string {
+	if x != nil {
+		return x.Previous
+	}
+	return ""
+}
+
 type UndoRequest struct {
 	state   protoimpl.MessageState `protogen:"open.v1"`
 	Project string                 `protobuf:"bytes,15,opt,name=project,proto3" json:"project,omitempty"`
@@ -5317,7 +5545,7 @@ type UndoRequest struct {
 
 func (x *UndoRequest) Reset() {
 	*x = UndoRequest{}
-	mi := &file_pair_v1_pair_proto_msgTypes[72]
+	mi := &file_pair_v1_pair_proto_msgTypes[75]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5329,7 +5557,7 @@ func (x *UndoRequest) String() string {
 func (*UndoRequest) ProtoMessage() {}
 
 func (x *UndoRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_pair_v1_pair_proto_msgTypes[72]
+	mi := &file_pair_v1_pair_proto_msgTypes[75]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5342,7 +5570,7 @@ func (x *UndoRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UndoRequest.ProtoReflect.Descriptor instead.
 func (*UndoRequest) Descriptor() ([]byte, []int) {
-	return file_pair_v1_pair_proto_rawDescGZIP(), []int{72}
+	return file_pair_v1_pair_proto_rawDescGZIP(), []int{75}
 }
 
 func (x *UndoRequest) GetProject() string {
@@ -5383,7 +5611,7 @@ type UndoResponse struct {
 
 func (x *UndoResponse) Reset() {
 	*x = UndoResponse{}
-	mi := &file_pair_v1_pair_proto_msgTypes[73]
+	mi := &file_pair_v1_pair_proto_msgTypes[76]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5395,7 +5623,7 @@ func (x *UndoResponse) String() string {
 func (*UndoResponse) ProtoMessage() {}
 
 func (x *UndoResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_pair_v1_pair_proto_msgTypes[73]
+	mi := &file_pair_v1_pair_proto_msgTypes[76]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5408,7 +5636,7 @@ func (x *UndoResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UndoResponse.ProtoReflect.Descriptor instead.
 func (*UndoResponse) Descriptor() ([]byte, []int) {
-	return file_pair_v1_pair_proto_rawDescGZIP(), []int{73}
+	return file_pair_v1_pair_proto_rawDescGZIP(), []int{76}
 }
 
 func (x *UndoResponse) GetDocId() string {
@@ -5440,7 +5668,7 @@ type AskRequest struct {
 
 func (x *AskRequest) Reset() {
 	*x = AskRequest{}
-	mi := &file_pair_v1_pair_proto_msgTypes[74]
+	mi := &file_pair_v1_pair_proto_msgTypes[77]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5452,7 +5680,7 @@ func (x *AskRequest) String() string {
 func (*AskRequest) ProtoMessage() {}
 
 func (x *AskRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_pair_v1_pair_proto_msgTypes[74]
+	mi := &file_pair_v1_pair_proto_msgTypes[77]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5465,7 +5693,7 @@ func (x *AskRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AskRequest.ProtoReflect.Descriptor instead.
 func (*AskRequest) Descriptor() ([]byte, []int) {
-	return file_pair_v1_pair_proto_rawDescGZIP(), []int{74}
+	return file_pair_v1_pair_proto_rawDescGZIP(), []int{77}
 }
 
 func (x *AskRequest) GetProject() string {
@@ -5526,7 +5754,7 @@ type AskResponse struct {
 
 func (x *AskResponse) Reset() {
 	*x = AskResponse{}
-	mi := &file_pair_v1_pair_proto_msgTypes[75]
+	mi := &file_pair_v1_pair_proto_msgTypes[78]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5538,7 +5766,7 @@ func (x *AskResponse) String() string {
 func (*AskResponse) ProtoMessage() {}
 
 func (x *AskResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_pair_v1_pair_proto_msgTypes[75]
+	mi := &file_pair_v1_pair_proto_msgTypes[78]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5551,7 +5779,7 @@ func (x *AskResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AskResponse.ProtoReflect.Descriptor instead.
 func (*AskResponse) Descriptor() ([]byte, []int) {
-	return file_pair_v1_pair_proto_rawDescGZIP(), []int{75}
+	return file_pair_v1_pair_proto_rawDescGZIP(), []int{78}
 }
 
 func (x *AskResponse) GetRequest() *Interaction {
@@ -5574,7 +5802,7 @@ type ReviewRequest struct {
 
 func (x *ReviewRequest) Reset() {
 	*x = ReviewRequest{}
-	mi := &file_pair_v1_pair_proto_msgTypes[76]
+	mi := &file_pair_v1_pair_proto_msgTypes[79]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5586,7 +5814,7 @@ func (x *ReviewRequest) String() string {
 func (*ReviewRequest) ProtoMessage() {}
 
 func (x *ReviewRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_pair_v1_pair_proto_msgTypes[76]
+	mi := &file_pair_v1_pair_proto_msgTypes[79]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5599,7 +5827,7 @@ func (x *ReviewRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ReviewRequest.ProtoReflect.Descriptor instead.
 func (*ReviewRequest) Descriptor() ([]byte, []int) {
-	return file_pair_v1_pair_proto_rawDescGZIP(), []int{76}
+	return file_pair_v1_pair_proto_rawDescGZIP(), []int{79}
 }
 
 func (x *ReviewRequest) GetProject() string {
@@ -5646,7 +5874,7 @@ type ReviewResponse struct {
 
 func (x *ReviewResponse) Reset() {
 	*x = ReviewResponse{}
-	mi := &file_pair_v1_pair_proto_msgTypes[77]
+	mi := &file_pair_v1_pair_proto_msgTypes[80]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5658,7 +5886,7 @@ func (x *ReviewResponse) String() string {
 func (*ReviewResponse) ProtoMessage() {}
 
 func (x *ReviewResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_pair_v1_pair_proto_msgTypes[77]
+	mi := &file_pair_v1_pair_proto_msgTypes[80]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5671,7 +5899,7 @@ func (x *ReviewResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ReviewResponse.ProtoReflect.Descriptor instead.
 func (*ReviewResponse) Descriptor() ([]byte, []int) {
-	return file_pair_v1_pair_proto_rawDescGZIP(), []int{77}
+	return file_pair_v1_pair_proto_rawDescGZIP(), []int{80}
 }
 
 func (x *ReviewResponse) GetRequest() *Interaction {
@@ -5695,7 +5923,7 @@ type WaitRequest struct {
 
 func (x *WaitRequest) Reset() {
 	*x = WaitRequest{}
-	mi := &file_pair_v1_pair_proto_msgTypes[78]
+	mi := &file_pair_v1_pair_proto_msgTypes[81]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5707,7 +5935,7 @@ func (x *WaitRequest) String() string {
 func (*WaitRequest) ProtoMessage() {}
 
 func (x *WaitRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_pair_v1_pair_proto_msgTypes[78]
+	mi := &file_pair_v1_pair_proto_msgTypes[81]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5720,7 +5948,7 @@ func (x *WaitRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use WaitRequest.ProtoReflect.Descriptor instead.
 func (*WaitRequest) Descriptor() ([]byte, []int) {
-	return file_pair_v1_pair_proto_rawDescGZIP(), []int{78}
+	return file_pair_v1_pair_proto_rawDescGZIP(), []int{81}
 }
 
 func (x *WaitRequest) GetProject() string {
@@ -5760,7 +5988,7 @@ type WaitResponse struct {
 
 func (x *WaitResponse) Reset() {
 	*x = WaitResponse{}
-	mi := &file_pair_v1_pair_proto_msgTypes[79]
+	mi := &file_pair_v1_pair_proto_msgTypes[82]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5772,7 +6000,7 @@ func (x *WaitResponse) String() string {
 func (*WaitResponse) ProtoMessage() {}
 
 func (x *WaitResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_pair_v1_pair_proto_msgTypes[79]
+	mi := &file_pair_v1_pair_proto_msgTypes[82]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5785,7 +6013,7 @@ func (x *WaitResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use WaitResponse.ProtoReflect.Descriptor instead.
 func (*WaitResponse) Descriptor() ([]byte, []int) {
-	return file_pair_v1_pair_proto_rawDescGZIP(), []int{79}
+	return file_pair_v1_pair_proto_rawDescGZIP(), []int{82}
 }
 
 func (x *WaitResponse) GetRequest() *Interaction {
@@ -5820,7 +6048,7 @@ type RespondRequest struct {
 
 func (x *RespondRequest) Reset() {
 	*x = RespondRequest{}
-	mi := &file_pair_v1_pair_proto_msgTypes[80]
+	mi := &file_pair_v1_pair_proto_msgTypes[83]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5832,7 +6060,7 @@ func (x *RespondRequest) String() string {
 func (*RespondRequest) ProtoMessage() {}
 
 func (x *RespondRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_pair_v1_pair_proto_msgTypes[80]
+	mi := &file_pair_v1_pair_proto_msgTypes[83]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5845,7 +6073,7 @@ func (x *RespondRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RespondRequest.ProtoReflect.Descriptor instead.
 func (*RespondRequest) Descriptor() ([]byte, []int) {
-	return file_pair_v1_pair_proto_rawDescGZIP(), []int{80}
+	return file_pair_v1_pair_proto_rawDescGZIP(), []int{83}
 }
 
 func (x *RespondRequest) GetProject() string {
@@ -5927,7 +6155,7 @@ type RespondResponse struct {
 
 func (x *RespondResponse) Reset() {
 	*x = RespondResponse{}
-	mi := &file_pair_v1_pair_proto_msgTypes[81]
+	mi := &file_pair_v1_pair_proto_msgTypes[84]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5939,7 +6167,7 @@ func (x *RespondResponse) String() string {
 func (*RespondResponse) ProtoMessage() {}
 
 func (x *RespondResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_pair_v1_pair_proto_msgTypes[81]
+	mi := &file_pair_v1_pair_proto_msgTypes[84]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5952,7 +6180,7 @@ func (x *RespondResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RespondResponse.ProtoReflect.Descriptor instead.
 func (*RespondResponse) Descriptor() ([]byte, []int) {
-	return file_pair_v1_pair_proto_rawDescGZIP(), []int{81}
+	return file_pair_v1_pair_proto_rawDescGZIP(), []int{84}
 }
 
 func (x *RespondResponse) GetRequest() *Interaction {
@@ -5973,7 +6201,7 @@ type ListRequestsRequest struct {
 
 func (x *ListRequestsRequest) Reset() {
 	*x = ListRequestsRequest{}
-	mi := &file_pair_v1_pair_proto_msgTypes[82]
+	mi := &file_pair_v1_pair_proto_msgTypes[85]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5985,7 +6213,7 @@ func (x *ListRequestsRequest) String() string {
 func (*ListRequestsRequest) ProtoMessage() {}
 
 func (x *ListRequestsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_pair_v1_pair_proto_msgTypes[82]
+	mi := &file_pair_v1_pair_proto_msgTypes[85]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5998,7 +6226,7 @@ func (x *ListRequestsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListRequestsRequest.ProtoReflect.Descriptor instead.
 func (*ListRequestsRequest) Descriptor() ([]byte, []int) {
-	return file_pair_v1_pair_proto_rawDescGZIP(), []int{82}
+	return file_pair_v1_pair_proto_rawDescGZIP(), []int{85}
 }
 
 func (x *ListRequestsRequest) GetProject() string {
@@ -6024,7 +6252,7 @@ type ListRequestsResponse struct {
 
 func (x *ListRequestsResponse) Reset() {
 	*x = ListRequestsResponse{}
-	mi := &file_pair_v1_pair_proto_msgTypes[83]
+	mi := &file_pair_v1_pair_proto_msgTypes[86]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6036,7 +6264,7 @@ func (x *ListRequestsResponse) String() string {
 func (*ListRequestsResponse) ProtoMessage() {}
 
 func (x *ListRequestsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_pair_v1_pair_proto_msgTypes[83]
+	mi := &file_pair_v1_pair_proto_msgTypes[86]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6049,7 +6277,7 @@ func (x *ListRequestsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListRequestsResponse.ProtoReflect.Descriptor instead.
 func (*ListRequestsResponse) Descriptor() ([]byte, []int) {
-	return file_pair_v1_pair_proto_rawDescGZIP(), []int{83}
+	return file_pair_v1_pair_proto_rawDescGZIP(), []int{86}
 }
 
 func (x *ListRequestsResponse) GetRequests() []*Interaction {
@@ -6072,7 +6300,7 @@ type HookRequest struct {
 
 func (x *HookRequest) Reset() {
 	*x = HookRequest{}
-	mi := &file_pair_v1_pair_proto_msgTypes[84]
+	mi := &file_pair_v1_pair_proto_msgTypes[87]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6084,7 +6312,7 @@ func (x *HookRequest) String() string {
 func (*HookRequest) ProtoMessage() {}
 
 func (x *HookRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_pair_v1_pair_proto_msgTypes[84]
+	mi := &file_pair_v1_pair_proto_msgTypes[87]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6097,7 +6325,7 @@ func (x *HookRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use HookRequest.ProtoReflect.Descriptor instead.
 func (*HookRequest) Descriptor() ([]byte, []int) {
-	return file_pair_v1_pair_proto_rawDescGZIP(), []int{84}
+	return file_pair_v1_pair_proto_rawDescGZIP(), []int{87}
 }
 
 func (x *HookRequest) GetProject() string {
@@ -6131,7 +6359,7 @@ type HookResponse struct {
 
 func (x *HookResponse) Reset() {
 	*x = HookResponse{}
-	mi := &file_pair_v1_pair_proto_msgTypes[85]
+	mi := &file_pair_v1_pair_proto_msgTypes[88]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6143,7 +6371,7 @@ func (x *HookResponse) String() string {
 func (*HookResponse) ProtoMessage() {}
 
 func (x *HookResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_pair_v1_pair_proto_msgTypes[85]
+	mi := &file_pair_v1_pair_proto_msgTypes[88]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6156,7 +6384,7 @@ func (x *HookResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use HookResponse.ProtoReflect.Descriptor instead.
 func (*HookResponse) Descriptor() ([]byte, []int) {
-	return file_pair_v1_pair_proto_rawDescGZIP(), []int{85}
+	return file_pair_v1_pair_proto_rawDescGZIP(), []int{88}
 }
 
 func (x *HookResponse) GetOutput() []byte {
@@ -6193,7 +6421,7 @@ type NotePlace struct {
 
 func (x *NotePlace) Reset() {
 	*x = NotePlace{}
-	mi := &file_pair_v1_pair_proto_msgTypes[86]
+	mi := &file_pair_v1_pair_proto_msgTypes[89]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6205,7 +6433,7 @@ func (x *NotePlace) String() string {
 func (*NotePlace) ProtoMessage() {}
 
 func (x *NotePlace) ProtoReflect() protoreflect.Message {
-	mi := &file_pair_v1_pair_proto_msgTypes[86]
+	mi := &file_pair_v1_pair_proto_msgTypes[89]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6218,7 +6446,7 @@ func (x *NotePlace) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use NotePlace.ProtoReflect.Descriptor instead.
 func (*NotePlace) Descriptor() ([]byte, []int) {
-	return file_pair_v1_pair_proto_rawDescGZIP(), []int{86}
+	return file_pair_v1_pair_proto_rawDescGZIP(), []int{89}
 }
 
 func (x *NotePlace) GetDoc() string {
@@ -6315,7 +6543,7 @@ type Note struct {
 
 func (x *Note) Reset() {
 	*x = Note{}
-	mi := &file_pair_v1_pair_proto_msgTypes[87]
+	mi := &file_pair_v1_pair_proto_msgTypes[90]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6327,7 +6555,7 @@ func (x *Note) String() string {
 func (*Note) ProtoMessage() {}
 
 func (x *Note) ProtoReflect() protoreflect.Message {
-	mi := &file_pair_v1_pair_proto_msgTypes[87]
+	mi := &file_pair_v1_pair_proto_msgTypes[90]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6340,7 +6568,7 @@ func (x *Note) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Note.ProtoReflect.Descriptor instead.
 func (*Note) Descriptor() ([]byte, []int) {
-	return file_pair_v1_pair_proto_rawDescGZIP(), []int{87}
+	return file_pair_v1_pair_proto_rawDescGZIP(), []int{90}
 }
 
 func (x *Note) GetId() string {
@@ -6417,7 +6645,7 @@ type AddNoteRequest struct {
 
 func (x *AddNoteRequest) Reset() {
 	*x = AddNoteRequest{}
-	mi := &file_pair_v1_pair_proto_msgTypes[88]
+	mi := &file_pair_v1_pair_proto_msgTypes[91]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6429,7 +6657,7 @@ func (x *AddNoteRequest) String() string {
 func (*AddNoteRequest) ProtoMessage() {}
 
 func (x *AddNoteRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_pair_v1_pair_proto_msgTypes[88]
+	mi := &file_pair_v1_pair_proto_msgTypes[91]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6442,7 +6670,7 @@ func (x *AddNoteRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AddNoteRequest.ProtoReflect.Descriptor instead.
 func (*AddNoteRequest) Descriptor() ([]byte, []int) {
-	return file_pair_v1_pair_proto_rawDescGZIP(), []int{88}
+	return file_pair_v1_pair_proto_rawDescGZIP(), []int{91}
 }
 
 func (x *AddNoteRequest) GetProject() string {
@@ -6496,7 +6724,7 @@ type AddNoteResponse struct {
 
 func (x *AddNoteResponse) Reset() {
 	*x = AddNoteResponse{}
-	mi := &file_pair_v1_pair_proto_msgTypes[89]
+	mi := &file_pair_v1_pair_proto_msgTypes[92]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6508,7 +6736,7 @@ func (x *AddNoteResponse) String() string {
 func (*AddNoteResponse) ProtoMessage() {}
 
 func (x *AddNoteResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_pair_v1_pair_proto_msgTypes[89]
+	mi := &file_pair_v1_pair_proto_msgTypes[92]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6521,7 +6749,7 @@ func (x *AddNoteResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AddNoteResponse.ProtoReflect.Descriptor instead.
 func (*AddNoteResponse) Descriptor() ([]byte, []int) {
-	return file_pair_v1_pair_proto_rawDescGZIP(), []int{89}
+	return file_pair_v1_pair_proto_rawDescGZIP(), []int{92}
 }
 
 func (x *AddNoteResponse) GetNote() *Note {
@@ -6542,7 +6770,7 @@ type EditNoteRequest struct {
 
 func (x *EditNoteRequest) Reset() {
 	*x = EditNoteRequest{}
-	mi := &file_pair_v1_pair_proto_msgTypes[90]
+	mi := &file_pair_v1_pair_proto_msgTypes[93]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6554,7 +6782,7 @@ func (x *EditNoteRequest) String() string {
 func (*EditNoteRequest) ProtoMessage() {}
 
 func (x *EditNoteRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_pair_v1_pair_proto_msgTypes[90]
+	mi := &file_pair_v1_pair_proto_msgTypes[93]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6567,7 +6795,7 @@ func (x *EditNoteRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use EditNoteRequest.ProtoReflect.Descriptor instead.
 func (*EditNoteRequest) Descriptor() ([]byte, []int) {
-	return file_pair_v1_pair_proto_rawDescGZIP(), []int{90}
+	return file_pair_v1_pair_proto_rawDescGZIP(), []int{93}
 }
 
 func (x *EditNoteRequest) GetProject() string {
@@ -6600,7 +6828,7 @@ type EditNoteResponse struct {
 
 func (x *EditNoteResponse) Reset() {
 	*x = EditNoteResponse{}
-	mi := &file_pair_v1_pair_proto_msgTypes[91]
+	mi := &file_pair_v1_pair_proto_msgTypes[94]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6612,7 +6840,7 @@ func (x *EditNoteResponse) String() string {
 func (*EditNoteResponse) ProtoMessage() {}
 
 func (x *EditNoteResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_pair_v1_pair_proto_msgTypes[91]
+	mi := &file_pair_v1_pair_proto_msgTypes[94]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6625,7 +6853,7 @@ func (x *EditNoteResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use EditNoteResponse.ProtoReflect.Descriptor instead.
 func (*EditNoteResponse) Descriptor() ([]byte, []int) {
-	return file_pair_v1_pair_proto_rawDescGZIP(), []int{91}
+	return file_pair_v1_pair_proto_rawDescGZIP(), []int{94}
 }
 
 func (x *EditNoteResponse) GetNote() *Note {
@@ -6645,7 +6873,7 @@ type DeleteNoteRequest struct {
 
 func (x *DeleteNoteRequest) Reset() {
 	*x = DeleteNoteRequest{}
-	mi := &file_pair_v1_pair_proto_msgTypes[92]
+	mi := &file_pair_v1_pair_proto_msgTypes[95]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6657,7 +6885,7 @@ func (x *DeleteNoteRequest) String() string {
 func (*DeleteNoteRequest) ProtoMessage() {}
 
 func (x *DeleteNoteRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_pair_v1_pair_proto_msgTypes[92]
+	mi := &file_pair_v1_pair_proto_msgTypes[95]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6670,7 +6898,7 @@ func (x *DeleteNoteRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeleteNoteRequest.ProtoReflect.Descriptor instead.
 func (*DeleteNoteRequest) Descriptor() ([]byte, []int) {
-	return file_pair_v1_pair_proto_rawDescGZIP(), []int{92}
+	return file_pair_v1_pair_proto_rawDescGZIP(), []int{95}
 }
 
 func (x *DeleteNoteRequest) GetProject() string {
@@ -6695,7 +6923,7 @@ type DeleteNoteResponse struct {
 
 func (x *DeleteNoteResponse) Reset() {
 	*x = DeleteNoteResponse{}
-	mi := &file_pair_v1_pair_proto_msgTypes[93]
+	mi := &file_pair_v1_pair_proto_msgTypes[96]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6707,7 +6935,7 @@ func (x *DeleteNoteResponse) String() string {
 func (*DeleteNoteResponse) ProtoMessage() {}
 
 func (x *DeleteNoteResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_pair_v1_pair_proto_msgTypes[93]
+	mi := &file_pair_v1_pair_proto_msgTypes[96]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6720,7 +6948,7 @@ func (x *DeleteNoteResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeleteNoteResponse.ProtoReflect.Descriptor instead.
 func (*DeleteNoteResponse) Descriptor() ([]byte, []int) {
-	return file_pair_v1_pair_proto_rawDescGZIP(), []int{93}
+	return file_pair_v1_pair_proto_rawDescGZIP(), []int{96}
 }
 
 type ListNotesRequest struct {
@@ -6732,7 +6960,7 @@ type ListNotesRequest struct {
 
 func (x *ListNotesRequest) Reset() {
 	*x = ListNotesRequest{}
-	mi := &file_pair_v1_pair_proto_msgTypes[94]
+	mi := &file_pair_v1_pair_proto_msgTypes[97]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6744,7 +6972,7 @@ func (x *ListNotesRequest) String() string {
 func (*ListNotesRequest) ProtoMessage() {}
 
 func (x *ListNotesRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_pair_v1_pair_proto_msgTypes[94]
+	mi := &file_pair_v1_pair_proto_msgTypes[97]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6757,7 +6985,7 @@ func (x *ListNotesRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListNotesRequest.ProtoReflect.Descriptor instead.
 func (*ListNotesRequest) Descriptor() ([]byte, []int) {
-	return file_pair_v1_pair_proto_rawDescGZIP(), []int{94}
+	return file_pair_v1_pair_proto_rawDescGZIP(), []int{97}
 }
 
 func (x *ListNotesRequest) GetProject() string {
@@ -6781,7 +7009,7 @@ type ListNotesResponse struct {
 
 func (x *ListNotesResponse) Reset() {
 	*x = ListNotesResponse{}
-	mi := &file_pair_v1_pair_proto_msgTypes[95]
+	mi := &file_pair_v1_pair_proto_msgTypes[98]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6793,7 +7021,7 @@ func (x *ListNotesResponse) String() string {
 func (*ListNotesResponse) ProtoMessage() {}
 
 func (x *ListNotesResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_pair_v1_pair_proto_msgTypes[95]
+	mi := &file_pair_v1_pair_proto_msgTypes[98]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6806,7 +7034,7 @@ func (x *ListNotesResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListNotesResponse.ProtoReflect.Descriptor instead.
 func (*ListNotesResponse) Descriptor() ([]byte, []int) {
-	return file_pair_v1_pair_proto_rawDescGZIP(), []int{95}
+	return file_pair_v1_pair_proto_rawDescGZIP(), []int{98}
 }
 
 func (x *ListNotesResponse) GetNotes() []*Note {
@@ -6841,7 +7069,7 @@ type DeliverNotesRequest struct {
 
 func (x *DeliverNotesRequest) Reset() {
 	*x = DeliverNotesRequest{}
-	mi := &file_pair_v1_pair_proto_msgTypes[96]
+	mi := &file_pair_v1_pair_proto_msgTypes[99]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6853,7 +7081,7 @@ func (x *DeliverNotesRequest) String() string {
 func (*DeliverNotesRequest) ProtoMessage() {}
 
 func (x *DeliverNotesRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_pair_v1_pair_proto_msgTypes[96]
+	mi := &file_pair_v1_pair_proto_msgTypes[99]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6866,7 +7094,7 @@ func (x *DeliverNotesRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeliverNotesRequest.ProtoReflect.Descriptor instead.
 func (*DeliverNotesRequest) Descriptor() ([]byte, []int) {
-	return file_pair_v1_pair_proto_rawDescGZIP(), []int{96}
+	return file_pair_v1_pair_proto_rawDescGZIP(), []int{99}
 }
 
 func (x *DeliverNotesRequest) GetProject() string {
@@ -6899,7 +7127,7 @@ type DeliverNotesResponse struct {
 
 func (x *DeliverNotesResponse) Reset() {
 	*x = DeliverNotesResponse{}
-	mi := &file_pair_v1_pair_proto_msgTypes[97]
+	mi := &file_pair_v1_pair_proto_msgTypes[100]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6911,7 +7139,7 @@ func (x *DeliverNotesResponse) String() string {
 func (*DeliverNotesResponse) ProtoMessage() {}
 
 func (x *DeliverNotesResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_pair_v1_pair_proto_msgTypes[97]
+	mi := &file_pair_v1_pair_proto_msgTypes[100]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6924,7 +7152,7 @@ func (x *DeliverNotesResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeliverNotesResponse.ProtoReflect.Descriptor instead.
 func (*DeliverNotesResponse) Descriptor() ([]byte, []int) {
-	return file_pair_v1_pair_proto_rawDescGZIP(), []int{97}
+	return file_pair_v1_pair_proto_rawDescGZIP(), []int{100}
 }
 
 func (x *DeliverNotesResponse) GetNotes() []*Note {
@@ -6950,7 +7178,7 @@ type EditSketchRequest struct {
 
 func (x *EditSketchRequest) Reset() {
 	*x = EditSketchRequest{}
-	mi := &file_pair_v1_pair_proto_msgTypes[98]
+	mi := &file_pair_v1_pair_proto_msgTypes[101]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6962,7 +7190,7 @@ func (x *EditSketchRequest) String() string {
 func (*EditSketchRequest) ProtoMessage() {}
 
 func (x *EditSketchRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_pair_v1_pair_proto_msgTypes[98]
+	mi := &file_pair_v1_pair_proto_msgTypes[101]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6975,7 +7203,7 @@ func (x *EditSketchRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use EditSketchRequest.ProtoReflect.Descriptor instead.
 func (*EditSketchRequest) Descriptor() ([]byte, []int) {
-	return file_pair_v1_pair_proto_rawDescGZIP(), []int{98}
+	return file_pair_v1_pair_proto_rawDescGZIP(), []int{101}
 }
 
 func (x *EditSketchRequest) GetProject() string {
@@ -7025,7 +7253,7 @@ type EditSketchResponse struct {
 
 func (x *EditSketchResponse) Reset() {
 	*x = EditSketchResponse{}
-	mi := &file_pair_v1_pair_proto_msgTypes[99]
+	mi := &file_pair_v1_pair_proto_msgTypes[102]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -7037,7 +7265,7 @@ func (x *EditSketchResponse) String() string {
 func (*EditSketchResponse) ProtoMessage() {}
 
 func (x *EditSketchResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_pair_v1_pair_proto_msgTypes[99]
+	mi := &file_pair_v1_pair_proto_msgTypes[102]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -7050,7 +7278,7 @@ func (x *EditSketchResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use EditSketchResponse.ProtoReflect.Descriptor instead.
 func (*EditSketchResponse) Descriptor() ([]byte, []int) {
-	return file_pair_v1_pair_proto_rawDescGZIP(), []int{99}
+	return file_pair_v1_pair_proto_rawDescGZIP(), []int{102}
 }
 
 func (x *EditSketchResponse) GetDocId() string {
@@ -7090,7 +7318,7 @@ type ChangePart struct {
 
 func (x *ChangePart) Reset() {
 	*x = ChangePart{}
-	mi := &file_pair_v1_pair_proto_msgTypes[100]
+	mi := &file_pair_v1_pair_proto_msgTypes[103]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -7102,7 +7330,7 @@ func (x *ChangePart) String() string {
 func (*ChangePart) ProtoMessage() {}
 
 func (x *ChangePart) ProtoReflect() protoreflect.Message {
-	mi := &file_pair_v1_pair_proto_msgTypes[100]
+	mi := &file_pair_v1_pair_proto_msgTypes[103]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -7115,7 +7343,7 @@ func (x *ChangePart) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ChangePart.ProtoReflect.Descriptor instead.
 func (*ChangePart) Descriptor() ([]byte, []int) {
-	return file_pair_v1_pair_proto_rawDescGZIP(), []int{100}
+	return file_pair_v1_pair_proto_rawDescGZIP(), []int{103}
 }
 
 func (x *ChangePart) GetKind() ChangePartKind {
@@ -7176,7 +7404,7 @@ type Change struct {
 
 func (x *Change) Reset() {
 	*x = Change{}
-	mi := &file_pair_v1_pair_proto_msgTypes[101]
+	mi := &file_pair_v1_pair_proto_msgTypes[104]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -7188,7 +7416,7 @@ func (x *Change) String() string {
 func (*Change) ProtoMessage() {}
 
 func (x *Change) ProtoReflect() protoreflect.Message {
-	mi := &file_pair_v1_pair_proto_msgTypes[101]
+	mi := &file_pair_v1_pair_proto_msgTypes[104]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -7201,7 +7429,7 @@ func (x *Change) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Change.ProtoReflect.Descriptor instead.
 func (*Change) Descriptor() ([]byte, []int) {
-	return file_pair_v1_pair_proto_rawDescGZIP(), []int{101}
+	return file_pair_v1_pair_proto_rawDescGZIP(), []int{104}
 }
 
 func (x *Change) GetId() string {
@@ -7285,7 +7513,7 @@ type ListChangesRequest struct {
 
 func (x *ListChangesRequest) Reset() {
 	*x = ListChangesRequest{}
-	mi := &file_pair_v1_pair_proto_msgTypes[102]
+	mi := &file_pair_v1_pair_proto_msgTypes[105]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -7297,7 +7525,7 @@ func (x *ListChangesRequest) String() string {
 func (*ListChangesRequest) ProtoMessage() {}
 
 func (x *ListChangesRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_pair_v1_pair_proto_msgTypes[102]
+	mi := &file_pair_v1_pair_proto_msgTypes[105]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -7310,7 +7538,7 @@ func (x *ListChangesRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListChangesRequest.ProtoReflect.Descriptor instead.
 func (*ListChangesRequest) Descriptor() ([]byte, []int) {
-	return file_pair_v1_pair_proto_rawDescGZIP(), []int{102}
+	return file_pair_v1_pair_proto_rawDescGZIP(), []int{105}
 }
 
 func (x *ListChangesRequest) GetProject() string {
@@ -7337,7 +7565,7 @@ type ListChangesResponse struct {
 
 func (x *ListChangesResponse) Reset() {
 	*x = ListChangesResponse{}
-	mi := &file_pair_v1_pair_proto_msgTypes[103]
+	mi := &file_pair_v1_pair_proto_msgTypes[106]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -7349,7 +7577,7 @@ func (x *ListChangesResponse) String() string {
 func (*ListChangesResponse) ProtoMessage() {}
 
 func (x *ListChangesResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_pair_v1_pair_proto_msgTypes[103]
+	mi := &file_pair_v1_pair_proto_msgTypes[106]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -7362,7 +7590,7 @@ func (x *ListChangesResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListChangesResponse.ProtoReflect.Descriptor instead.
 func (*ListChangesResponse) Descriptor() ([]byte, []int) {
-	return file_pair_v1_pair_proto_rawDescGZIP(), []int{103}
+	return file_pair_v1_pair_proto_rawDescGZIP(), []int{106}
 }
 
 func (x *ListChangesResponse) GetChanges() []*Change {
@@ -7388,7 +7616,7 @@ type SessionActivity struct {
 
 func (x *SessionActivity) Reset() {
 	*x = SessionActivity{}
-	mi := &file_pair_v1_pair_proto_msgTypes[104]
+	mi := &file_pair_v1_pair_proto_msgTypes[107]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -7400,7 +7628,7 @@ func (x *SessionActivity) String() string {
 func (*SessionActivity) ProtoMessage() {}
 
 func (x *SessionActivity) ProtoReflect() protoreflect.Message {
-	mi := &file_pair_v1_pair_proto_msgTypes[104]
+	mi := &file_pair_v1_pair_proto_msgTypes[107]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -7413,7 +7641,7 @@ func (x *SessionActivity) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SessionActivity.ProtoReflect.Descriptor instead.
 func (*SessionActivity) Descriptor() ([]byte, []int) {
-	return file_pair_v1_pair_proto_rawDescGZIP(), []int{104}
+	return file_pair_v1_pair_proto_rawDescGZIP(), []int{107}
 }
 
 func (x *SessionActivity) GetSession() *SessionRef {
@@ -7453,7 +7681,7 @@ type ListSessionsRequest struct {
 
 func (x *ListSessionsRequest) Reset() {
 	*x = ListSessionsRequest{}
-	mi := &file_pair_v1_pair_proto_msgTypes[105]
+	mi := &file_pair_v1_pair_proto_msgTypes[108]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -7465,7 +7693,7 @@ func (x *ListSessionsRequest) String() string {
 func (*ListSessionsRequest) ProtoMessage() {}
 
 func (x *ListSessionsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_pair_v1_pair_proto_msgTypes[105]
+	mi := &file_pair_v1_pair_proto_msgTypes[108]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -7478,7 +7706,7 @@ func (x *ListSessionsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListSessionsRequest.ProtoReflect.Descriptor instead.
 func (*ListSessionsRequest) Descriptor() ([]byte, []int) {
-	return file_pair_v1_pair_proto_rawDescGZIP(), []int{105}
+	return file_pair_v1_pair_proto_rawDescGZIP(), []int{108}
 }
 
 func (x *ListSessionsRequest) GetProject() string {
@@ -7498,7 +7726,7 @@ type ListSessionsResponse struct {
 
 func (x *ListSessionsResponse) Reset() {
 	*x = ListSessionsResponse{}
-	mi := &file_pair_v1_pair_proto_msgTypes[106]
+	mi := &file_pair_v1_pair_proto_msgTypes[109]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -7510,7 +7738,7 @@ func (x *ListSessionsResponse) String() string {
 func (*ListSessionsResponse) ProtoMessage() {}
 
 func (x *ListSessionsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_pair_v1_pair_proto_msgTypes[106]
+	mi := &file_pair_v1_pair_proto_msgTypes[109]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -7523,7 +7751,7 @@ func (x *ListSessionsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListSessionsResponse.ProtoReflect.Descriptor instead.
 func (*ListSessionsResponse) Descriptor() ([]byte, []int) {
-	return file_pair_v1_pair_proto_rawDescGZIP(), []int{106}
+	return file_pair_v1_pair_proto_rawDescGZIP(), []int{109}
 }
 
 func (x *ListSessionsResponse) GetSessions() []*SessionActivity {
@@ -7551,7 +7779,7 @@ type Event struct {
 
 func (x *Event) Reset() {
 	*x = Event{}
-	mi := &file_pair_v1_pair_proto_msgTypes[107]
+	mi := &file_pair_v1_pair_proto_msgTypes[110]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -7563,7 +7791,7 @@ func (x *Event) String() string {
 func (*Event) ProtoMessage() {}
 
 func (x *Event) ProtoReflect() protoreflect.Message {
-	mi := &file_pair_v1_pair_proto_msgTypes[107]
+	mi := &file_pair_v1_pair_proto_msgTypes[110]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -7576,7 +7804,7 @@ func (x *Event) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Event.ProtoReflect.Descriptor instead.
 func (*Event) Descriptor() ([]byte, []int) {
-	return file_pair_v1_pair_proto_rawDescGZIP(), []int{107}
+	return file_pair_v1_pair_proto_rawDescGZIP(), []int{110}
 }
 
 func (x *Event) GetSeq() int64 {
@@ -7688,7 +7916,7 @@ const file_pair_v1_pair_proto_rawDesc = "" +
 	"\x04line\x18\x03 \x01(\x05R\x04line\x12\x12\n" +
 	"\x04code\x18\x04 \x01(\tR\x04code\x12\x18\n" +
 	"\amessage\x18\x05 \x01(\tR\amessage\x12\x10\n" +
-	"\x03fix\x18\x06 \x01(\tR\x03fix\"\x96\x02\n" +
+	"\x03fix\x18\x06 \x01(\tR\x03fix\"\xe1\x02\n" +
 	"\n" +
 	"DocSummary\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12$\n" +
@@ -7700,7 +7928,17 @@ const file_pair_v1_pair_proto_rawDesc = "" +
 	"\vpoint_count\x18\a \x01(\x05R\n" +
 	"pointCount\x12)\n" +
 	"\x10workaround_count\x18\b \x01(\x05R\x0fworkaroundCount\x12\x12\n" +
-	"\x04refs\x18\t \x03(\tR\x04refs\"\xad\x03\n" +
+	"\x04refs\x18\t \x03(\tR\x04refs\x12\x14\n" +
+	"\x05group\x18\n" +
+	" \x01(\tR\x05group\x123\n" +
+	"\bsections\x18\v \x03(\v2\x17.pair.v1.SectionSummaryR\bsections\"\x9b\x01\n" +
+	"\x0eSectionSummary\x12\x0e\n" +
+	"\x02id\x18\x01 \x01(\tR\x02id\x12\x14\n" +
+	"\x05title\x18\x02 \x01(\tR\x05title\x12.\n" +
+	"\x06status\x18\x03 \x01(\x0e2\x16.pair.v1.SectionStatusR\x06status\x12\x1f\n" +
+	"\vpoint_count\x18\x04 \x01(\x05R\n" +
+	"pointCount\x12\x12\n" +
+	"\x04refs\x18\x05 \x03(\tR\x04refs\"\xc3\x03\n" +
 	"\x03Doc\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12$\n" +
 	"\x04kind\x18\x02 \x01(\x0e2\x10.pair.v1.DocKindR\x04kind\x12\x12\n" +
@@ -7715,7 +7953,8 @@ const file_pair_v1_pair_proto_rawDesc = "" +
 	" \x03(\tR\x04refs\x125\n" +
 	"\vdiagnostics\x18\v \x03(\v2\x13.pair.v1.DiagnosticR\vdiagnostics\x12\x10\n" +
 	"\x03raw\x18\f \x01(\tR\x03raw\x12+\n" +
-	"\bsketches\x18\r \x03(\v2\x0f.pair.v1.SketchR\bsketches\"4\n" +
+	"\bsketches\x18\r \x03(\v2\x0f.pair.v1.SketchR\bsketches\x12\x14\n" +
+	"\x05group\x18\x0e \x01(\tR\x05group\"4\n" +
 	"\aDocBase\x12\x15\n" +
 	"\x06doc_id\x18\x01 \x01(\tR\x05docId\x12\x12\n" +
 	"\x04base\x18\x02 \x01(\tR\x04base\"F\n" +
@@ -7966,7 +8205,15 @@ const file_pair_v1_pair_proto_rawDesc = "" +
 	"\x06doc_id\x18\x01 \x01(\tR\x05docId\x12\x1a\n" +
 	"\bsections\x18\x02 \x03(\tR\bsections\x12\x12\n" +
 	"\x04base\x18\x03 \x01(\tR\x04base\x12\x1a\n" +
-	"\bprevious\x18\x04 \x01(\tR\bprevious\"n\n" +
+	"\bprevious\x18\x04 \x01(\tR\bprevious\"X\n" +
+	"\x0fSetGroupRequest\x12\x18\n" +
+	"\aproject\x18\x0f \x01(\tR\aproject\x12\x15\n" +
+	"\x06doc_id\x18\x01 \x01(\tR\x05docId\x12\x14\n" +
+	"\x05group\x18\x02 \x01(\tR\x05group\"Y\n" +
+	"\x10SetGroupResponse\x12\x15\n" +
+	"\x06doc_id\x18\x01 \x01(\tR\x05docId\x12\x12\n" +
+	"\x04base\x18\x02 \x01(\tR\x04base\x12\x1a\n" +
+	"\bprevious\x18\x03 \x01(\tR\bprevious\"n\n" +
 	"\vUndoRequest\x12\x18\n" +
 	"\aproject\x18\x0f \x01(\tR\aproject\x12\x15\n" +
 	"\x06doc_id\x18\x01 \x01(\tR\x05docId\x12\x12\n" +
@@ -8200,7 +8447,7 @@ const file_pair_v1_pair_proto_rawDesc = "" +
 	"\vGetSettings\x12\x1b.pair.v1.GetSettingsRequest\x1a\x1c.pair.v1.GetSettingsResponse\x12Q\n" +
 	"\x0eUpdateSettings\x12\x1e.pair.v1.UpdateSettingsRequest\x1a\x1f.pair.v1.UpdateSettingsResponse\x12E\n" +
 	"\n" +
-	"IssueLogin\x12\x1a.pair.v1.IssueLoginRequest\x1a\x1b.pair.v1.IssueLoginResponse2\xa5\x0e\n" +
+	"IssueLogin\x12\x1a.pair.v1.IssueLoginRequest\x1a\x1b.pair.v1.IssueLoginResponse2\xe6\x0e\n" +
 	"\vPairService\x129\n" +
 	"\x06Status\x12\x16.pair.v1.StatusRequest\x1a\x17.pair.v1.StatusResponse\x12?\n" +
 	"\bListDocs\x12\x18.pair.v1.ListDocsRequest\x1a\x19.pair.v1.ListDocsResponse\x129\n" +
@@ -8215,7 +8462,8 @@ const file_pair_v1_pair_proto_rawDesc = "" +
 	"\x06Delete\x12\x16.pair.v1.DeleteRequest\x1a\x17.pair.v1.DeleteResponse\x123\n" +
 	"\x04Edit\x12\x14.pair.v1.EditRequest\x1a\x15.pair.v1.EditResponse\x12B\n" +
 	"\tEditPoint\x12\x19.pair.v1.EditPointRequest\x1a\x1a.pair.v1.EditPointResponse\x12<\n" +
-	"\aConfirm\x12\x17.pair.v1.ConfirmRequest\x1a\x18.pair.v1.ConfirmResponse\x123\n" +
+	"\aConfirm\x12\x17.pair.v1.ConfirmRequest\x1a\x18.pair.v1.ConfirmResponse\x12?\n" +
+	"\bSetGroup\x12\x18.pair.v1.SetGroupRequest\x1a\x19.pair.v1.SetGroupResponse\x123\n" +
 	"\x04Undo\x12\x14.pair.v1.UndoRequest\x1a\x15.pair.v1.UndoResponse\x120\n" +
 	"\x03Ask\x12\x13.pair.v1.AskRequest\x1a\x14.pair.v1.AskResponse\x129\n" +
 	"\x06Review\x12\x16.pair.v1.ReviewRequest\x1a\x17.pair.v1.ReviewResponse\x123\n" +
@@ -8247,7 +8495,7 @@ func file_pair_v1_pair_proto_rawDescGZIP() []byte {
 }
 
 var file_pair_v1_pair_proto_enumTypes = make([]protoimpl.EnumInfo, 11)
-var file_pair_v1_pair_proto_msgTypes = make([]protoimpl.MessageInfo, 109)
+var file_pair_v1_pair_proto_msgTypes = make([]protoimpl.MessageInfo, 112)
 var file_pair_v1_pair_proto_goTypes = []any{
 	(DocKind)(0),                   // 0: pair.v1.DocKind
 	(SectionStatus)(0),             // 1: pair.v1.SectionStatus
@@ -8269,106 +8517,109 @@ var file_pair_v1_pair_proto_goTypes = []any{
 	(*Section)(nil),                // 17: pair.v1.Section
 	(*Diagnostic)(nil),             // 18: pair.v1.Diagnostic
 	(*DocSummary)(nil),             // 19: pair.v1.DocSummary
-	(*Doc)(nil),                    // 20: pair.v1.Doc
-	(*DocBase)(nil),                // 21: pair.v1.DocBase
-	(*SessionRef)(nil),             // 22: pair.v1.SessionRef
-	(*AskCard)(nil),                // 23: pair.v1.AskCard
-	(*ReviewSection)(nil),          // 24: pair.v1.ReviewSection
-	(*ReviewSpec)(nil),             // 25: pair.v1.ReviewSpec
-	(*ReviewOutcome)(nil),          // 26: pair.v1.ReviewOutcome
-	(*Answer)(nil),                 // 27: pair.v1.Answer
-	(*Pick)(nil),                   // 28: pair.v1.Pick
-	(*Interaction)(nil),            // 29: pair.v1.Interaction
-	(*SectionHash)(nil),            // 30: pair.v1.SectionHash
-	(*PingRequest)(nil),            // 31: pair.v1.PingRequest
-	(*PingResponse)(nil),           // 32: pair.v1.PingResponse
-	(*ShutdownRequest)(nil),        // 33: pair.v1.ShutdownRequest
-	(*ShutdownResponse)(nil),       // 34: pair.v1.ShutdownResponse
-	(*GetSettingsRequest)(nil),     // 35: pair.v1.GetSettingsRequest
-	(*UpdateSettingsRequest)(nil),  // 36: pair.v1.UpdateSettingsRequest
-	(*Settings)(nil),               // 37: pair.v1.Settings
-	(*GetSettingsResponse)(nil),    // 38: pair.v1.GetSettingsResponse
-	(*UpdateSettingsResponse)(nil), // 39: pair.v1.UpdateSettingsResponse
-	(*IssueLoginRequest)(nil),      // 40: pair.v1.IssueLoginRequest
-	(*IssueLoginResponse)(nil),     // 41: pair.v1.IssueLoginResponse
-	(*OpenProjectRequest)(nil),     // 42: pair.v1.OpenProjectRequest
-	(*OpenProjectResponse)(nil),    // 43: pair.v1.OpenProjectResponse
-	(*ListProjectsRequest)(nil),    // 44: pair.v1.ListProjectsRequest
-	(*ListProjectsResponse)(nil),   // 45: pair.v1.ListProjectsResponse
-	(*RemoveProjectRequest)(nil),   // 46: pair.v1.RemoveProjectRequest
-	(*RemoveProjectResponse)(nil),  // 47: pair.v1.RemoveProjectResponse
-	(*ListDirsRequest)(nil),        // 48: pair.v1.ListDirsRequest
-	(*ListDirsResponse)(nil),       // 49: pair.v1.ListDirsResponse
-	(*StatusRequest)(nil),          // 50: pair.v1.StatusRequest
-	(*StatusResponse)(nil),         // 51: pair.v1.StatusResponse
-	(*ListDocsRequest)(nil),        // 52: pair.v1.ListDocsRequest
-	(*ListDocsResponse)(nil),       // 53: pair.v1.ListDocsResponse
-	(*GetDocRequest)(nil),          // 54: pair.v1.GetDocRequest
-	(*GetDocResponse)(nil),         // 55: pair.v1.GetDocResponse
-	(*ShowRequest)(nil),            // 56: pair.v1.ShowRequest
-	(*ShowResponse)(nil),           // 57: pair.v1.ShowResponse
-	(*LookupRequest)(nil),          // 58: pair.v1.LookupRequest
-	(*LookupResult)(nil),           // 59: pair.v1.LookupResult
-	(*LookupResponse)(nil),         // 60: pair.v1.LookupResponse
-	(*SearchRequest)(nil),          // 61: pair.v1.SearchRequest
-	(*SearchHit)(nil),              // 62: pair.v1.SearchHit
-	(*SearchResponse)(nil),         // 63: pair.v1.SearchResponse
-	(*CheckRequest)(nil),           // 64: pair.v1.CheckRequest
-	(*CheckResponse)(nil),          // 65: pair.v1.CheckResponse
-	(*ExportRequest)(nil),          // 66: pair.v1.ExportRequest
-	(*ExportedDoc)(nil),            // 67: pair.v1.ExportedDoc
-	(*ExportResponse)(nil),         // 68: pair.v1.ExportResponse
-	(*SectionDiffRequest)(nil),     // 69: pair.v1.SectionDiffRequest
-	(*SectionDiffResponse)(nil),    // 70: pair.v1.SectionDiffResponse
-	(*UpdateRequest)(nil),          // 71: pair.v1.UpdateRequest
-	(*UpdateResponse)(nil),         // 72: pair.v1.UpdateResponse
-	(*DeleteRequest)(nil),          // 73: pair.v1.DeleteRequest
-	(*DeleteTarget)(nil),           // 74: pair.v1.DeleteTarget
-	(*DeleteResponse)(nil),         // 75: pair.v1.DeleteResponse
-	(*DeletedDoc)(nil),             // 76: pair.v1.DeletedDoc
-	(*EditRequest)(nil),            // 77: pair.v1.EditRequest
-	(*EditResponse)(nil),           // 78: pair.v1.EditResponse
-	(*EditPointRequest)(nil),       // 79: pair.v1.EditPointRequest
-	(*EditPointResponse)(nil),      // 80: pair.v1.EditPointResponse
-	(*ConfirmRequest)(nil),         // 81: pair.v1.ConfirmRequest
-	(*ConfirmResponse)(nil),        // 82: pair.v1.ConfirmResponse
-	(*UndoRequest)(nil),            // 83: pair.v1.UndoRequest
-	(*UndoResponse)(nil),           // 84: pair.v1.UndoResponse
-	(*AskRequest)(nil),             // 85: pair.v1.AskRequest
-	(*AskResponse)(nil),            // 86: pair.v1.AskResponse
-	(*ReviewRequest)(nil),          // 87: pair.v1.ReviewRequest
-	(*ReviewResponse)(nil),         // 88: pair.v1.ReviewResponse
-	(*WaitRequest)(nil),            // 89: pair.v1.WaitRequest
-	(*WaitResponse)(nil),           // 90: pair.v1.WaitResponse
-	(*RespondRequest)(nil),         // 91: pair.v1.RespondRequest
-	(*RespondResponse)(nil),        // 92: pair.v1.RespondResponse
-	(*ListRequestsRequest)(nil),    // 93: pair.v1.ListRequestsRequest
-	(*ListRequestsResponse)(nil),   // 94: pair.v1.ListRequestsResponse
-	(*HookRequest)(nil),            // 95: pair.v1.HookRequest
-	(*HookResponse)(nil),           // 96: pair.v1.HookResponse
-	(*NotePlace)(nil),              // 97: pair.v1.NotePlace
-	(*Note)(nil),                   // 98: pair.v1.Note
-	(*AddNoteRequest)(nil),         // 99: pair.v1.AddNoteRequest
-	(*AddNoteResponse)(nil),        // 100: pair.v1.AddNoteResponse
-	(*EditNoteRequest)(nil),        // 101: pair.v1.EditNoteRequest
-	(*EditNoteResponse)(nil),       // 102: pair.v1.EditNoteResponse
-	(*DeleteNoteRequest)(nil),      // 103: pair.v1.DeleteNoteRequest
-	(*DeleteNoteResponse)(nil),     // 104: pair.v1.DeleteNoteResponse
-	(*ListNotesRequest)(nil),       // 105: pair.v1.ListNotesRequest
-	(*ListNotesResponse)(nil),      // 106: pair.v1.ListNotesResponse
-	(*DeliverNotesRequest)(nil),    // 107: pair.v1.DeliverNotesRequest
-	(*DeliverNotesResponse)(nil),   // 108: pair.v1.DeliverNotesResponse
-	(*EditSketchRequest)(nil),      // 109: pair.v1.EditSketchRequest
-	(*EditSketchResponse)(nil),     // 110: pair.v1.EditSketchResponse
-	(*ChangePart)(nil),             // 111: pair.v1.ChangePart
-	(*Change)(nil),                 // 112: pair.v1.Change
-	(*ListChangesRequest)(nil),     // 113: pair.v1.ListChangesRequest
-	(*ListChangesResponse)(nil),    // 114: pair.v1.ListChangesResponse
-	(*SessionActivity)(nil),        // 115: pair.v1.SessionActivity
-	(*ListSessionsRequest)(nil),    // 116: pair.v1.ListSessionsRequest
-	(*ListSessionsResponse)(nil),   // 117: pair.v1.ListSessionsResponse
-	(*Event)(nil),                  // 118: pair.v1.Event
-	nil,                            // 119: pair.v1.UpdateRequest.SketchesEntry
+	(*SectionSummary)(nil),         // 20: pair.v1.SectionSummary
+	(*Doc)(nil),                    // 21: pair.v1.Doc
+	(*DocBase)(nil),                // 22: pair.v1.DocBase
+	(*SessionRef)(nil),             // 23: pair.v1.SessionRef
+	(*AskCard)(nil),                // 24: pair.v1.AskCard
+	(*ReviewSection)(nil),          // 25: pair.v1.ReviewSection
+	(*ReviewSpec)(nil),             // 26: pair.v1.ReviewSpec
+	(*ReviewOutcome)(nil),          // 27: pair.v1.ReviewOutcome
+	(*Answer)(nil),                 // 28: pair.v1.Answer
+	(*Pick)(nil),                   // 29: pair.v1.Pick
+	(*Interaction)(nil),            // 30: pair.v1.Interaction
+	(*SectionHash)(nil),            // 31: pair.v1.SectionHash
+	(*PingRequest)(nil),            // 32: pair.v1.PingRequest
+	(*PingResponse)(nil),           // 33: pair.v1.PingResponse
+	(*ShutdownRequest)(nil),        // 34: pair.v1.ShutdownRequest
+	(*ShutdownResponse)(nil),       // 35: pair.v1.ShutdownResponse
+	(*GetSettingsRequest)(nil),     // 36: pair.v1.GetSettingsRequest
+	(*UpdateSettingsRequest)(nil),  // 37: pair.v1.UpdateSettingsRequest
+	(*Settings)(nil),               // 38: pair.v1.Settings
+	(*GetSettingsResponse)(nil),    // 39: pair.v1.GetSettingsResponse
+	(*UpdateSettingsResponse)(nil), // 40: pair.v1.UpdateSettingsResponse
+	(*IssueLoginRequest)(nil),      // 41: pair.v1.IssueLoginRequest
+	(*IssueLoginResponse)(nil),     // 42: pair.v1.IssueLoginResponse
+	(*OpenProjectRequest)(nil),     // 43: pair.v1.OpenProjectRequest
+	(*OpenProjectResponse)(nil),    // 44: pair.v1.OpenProjectResponse
+	(*ListProjectsRequest)(nil),    // 45: pair.v1.ListProjectsRequest
+	(*ListProjectsResponse)(nil),   // 46: pair.v1.ListProjectsResponse
+	(*RemoveProjectRequest)(nil),   // 47: pair.v1.RemoveProjectRequest
+	(*RemoveProjectResponse)(nil),  // 48: pair.v1.RemoveProjectResponse
+	(*ListDirsRequest)(nil),        // 49: pair.v1.ListDirsRequest
+	(*ListDirsResponse)(nil),       // 50: pair.v1.ListDirsResponse
+	(*StatusRequest)(nil),          // 51: pair.v1.StatusRequest
+	(*StatusResponse)(nil),         // 52: pair.v1.StatusResponse
+	(*ListDocsRequest)(nil),        // 53: pair.v1.ListDocsRequest
+	(*ListDocsResponse)(nil),       // 54: pair.v1.ListDocsResponse
+	(*GetDocRequest)(nil),          // 55: pair.v1.GetDocRequest
+	(*GetDocResponse)(nil),         // 56: pair.v1.GetDocResponse
+	(*ShowRequest)(nil),            // 57: pair.v1.ShowRequest
+	(*ShowResponse)(nil),           // 58: pair.v1.ShowResponse
+	(*LookupRequest)(nil),          // 59: pair.v1.LookupRequest
+	(*LookupResult)(nil),           // 60: pair.v1.LookupResult
+	(*LookupResponse)(nil),         // 61: pair.v1.LookupResponse
+	(*SearchRequest)(nil),          // 62: pair.v1.SearchRequest
+	(*SearchHit)(nil),              // 63: pair.v1.SearchHit
+	(*SearchResponse)(nil),         // 64: pair.v1.SearchResponse
+	(*CheckRequest)(nil),           // 65: pair.v1.CheckRequest
+	(*CheckResponse)(nil),          // 66: pair.v1.CheckResponse
+	(*ExportRequest)(nil),          // 67: pair.v1.ExportRequest
+	(*ExportedDoc)(nil),            // 68: pair.v1.ExportedDoc
+	(*ExportResponse)(nil),         // 69: pair.v1.ExportResponse
+	(*SectionDiffRequest)(nil),     // 70: pair.v1.SectionDiffRequest
+	(*SectionDiffResponse)(nil),    // 71: pair.v1.SectionDiffResponse
+	(*UpdateRequest)(nil),          // 72: pair.v1.UpdateRequest
+	(*UpdateResponse)(nil),         // 73: pair.v1.UpdateResponse
+	(*DeleteRequest)(nil),          // 74: pair.v1.DeleteRequest
+	(*DeleteTarget)(nil),           // 75: pair.v1.DeleteTarget
+	(*DeleteResponse)(nil),         // 76: pair.v1.DeleteResponse
+	(*DeletedDoc)(nil),             // 77: pair.v1.DeletedDoc
+	(*EditRequest)(nil),            // 78: pair.v1.EditRequest
+	(*EditResponse)(nil),           // 79: pair.v1.EditResponse
+	(*EditPointRequest)(nil),       // 80: pair.v1.EditPointRequest
+	(*EditPointResponse)(nil),      // 81: pair.v1.EditPointResponse
+	(*ConfirmRequest)(nil),         // 82: pair.v1.ConfirmRequest
+	(*ConfirmResponse)(nil),        // 83: pair.v1.ConfirmResponse
+	(*SetGroupRequest)(nil),        // 84: pair.v1.SetGroupRequest
+	(*SetGroupResponse)(nil),       // 85: pair.v1.SetGroupResponse
+	(*UndoRequest)(nil),            // 86: pair.v1.UndoRequest
+	(*UndoResponse)(nil),           // 87: pair.v1.UndoResponse
+	(*AskRequest)(nil),             // 88: pair.v1.AskRequest
+	(*AskResponse)(nil),            // 89: pair.v1.AskResponse
+	(*ReviewRequest)(nil),          // 90: pair.v1.ReviewRequest
+	(*ReviewResponse)(nil),         // 91: pair.v1.ReviewResponse
+	(*WaitRequest)(nil),            // 92: pair.v1.WaitRequest
+	(*WaitResponse)(nil),           // 93: pair.v1.WaitResponse
+	(*RespondRequest)(nil),         // 94: pair.v1.RespondRequest
+	(*RespondResponse)(nil),        // 95: pair.v1.RespondResponse
+	(*ListRequestsRequest)(nil),    // 96: pair.v1.ListRequestsRequest
+	(*ListRequestsResponse)(nil),   // 97: pair.v1.ListRequestsResponse
+	(*HookRequest)(nil),            // 98: pair.v1.HookRequest
+	(*HookResponse)(nil),           // 99: pair.v1.HookResponse
+	(*NotePlace)(nil),              // 100: pair.v1.NotePlace
+	(*Note)(nil),                   // 101: pair.v1.Note
+	(*AddNoteRequest)(nil),         // 102: pair.v1.AddNoteRequest
+	(*AddNoteResponse)(nil),        // 103: pair.v1.AddNoteResponse
+	(*EditNoteRequest)(nil),        // 104: pair.v1.EditNoteRequest
+	(*EditNoteResponse)(nil),       // 105: pair.v1.EditNoteResponse
+	(*DeleteNoteRequest)(nil),      // 106: pair.v1.DeleteNoteRequest
+	(*DeleteNoteResponse)(nil),     // 107: pair.v1.DeleteNoteResponse
+	(*ListNotesRequest)(nil),       // 108: pair.v1.ListNotesRequest
+	(*ListNotesResponse)(nil),      // 109: pair.v1.ListNotesResponse
+	(*DeliverNotesRequest)(nil),    // 110: pair.v1.DeliverNotesRequest
+	(*DeliverNotesResponse)(nil),   // 111: pair.v1.DeliverNotesResponse
+	(*EditSketchRequest)(nil),      // 112: pair.v1.EditSketchRequest
+	(*EditSketchResponse)(nil),     // 113: pair.v1.EditSketchResponse
+	(*ChangePart)(nil),             // 114: pair.v1.ChangePart
+	(*Change)(nil),                 // 115: pair.v1.Change
+	(*ListChangesRequest)(nil),     // 116: pair.v1.ListChangesRequest
+	(*ListChangesResponse)(nil),    // 117: pair.v1.ListChangesResponse
+	(*SessionActivity)(nil),        // 118: pair.v1.SessionActivity
+	(*ListSessionsRequest)(nil),    // 119: pair.v1.ListSessionsRequest
+	(*ListSessionsResponse)(nil),   // 120: pair.v1.ListSessionsResponse
+	(*Event)(nil),                  // 121: pair.v1.Event
+	nil,                            // 122: pair.v1.UpdateRequest.SketchesEntry
 }
 var file_pair_v1_pair_proto_depIdxs = []int32{
 	14,  // 0: pair.v1.BlockItem.blocks:type_name -> pair.v1.Block
@@ -8382,155 +8633,159 @@ var file_pair_v1_pair_proto_depIdxs = []int32{
 	14,  // 8: pair.v1.Section.blocks:type_name -> pair.v1.Block
 	4,   // 9: pair.v1.Diagnostic.severity:type_name -> pair.v1.Severity
 	0,   // 10: pair.v1.DocSummary.kind:type_name -> pair.v1.DocKind
-	0,   // 11: pair.v1.Doc.kind:type_name -> pair.v1.DocKind
-	14,  // 12: pair.v1.Doc.preamble_blocks:type_name -> pair.v1.Block
-	17,  // 13: pair.v1.Doc.sections:type_name -> pair.v1.Section
-	18,  // 14: pair.v1.Doc.diagnostics:type_name -> pair.v1.Diagnostic
-	16,  // 15: pair.v1.Doc.sketches:type_name -> pair.v1.Sketch
-	14,  // 16: pair.v1.AskCard.blocks:type_name -> pair.v1.Block
-	13,  // 17: pair.v1.AskCard.options:type_name -> pair.v1.BlockItem
-	1,   // 18: pair.v1.ReviewSection.status:type_name -> pair.v1.SectionStatus
-	24,  // 19: pair.v1.ReviewSpec.sections:type_name -> pair.v1.ReviewSection
-	28,  // 20: pair.v1.Answer.picks:type_name -> pair.v1.Pick
-	26,  // 21: pair.v1.Answer.sections:type_name -> pair.v1.ReviewOutcome
-	21,  // 22: pair.v1.Answer.bases:type_name -> pair.v1.DocBase
-	98,  // 23: pair.v1.Answer.notes:type_name -> pair.v1.Note
-	5,   // 24: pair.v1.Interaction.kind:type_name -> pair.v1.InteractionKind
-	6,   // 25: pair.v1.Interaction.state:type_name -> pair.v1.InteractionState
-	22,  // 26: pair.v1.Interaction.session:type_name -> pair.v1.SessionRef
-	23,  // 27: pair.v1.Interaction.ask:type_name -> pair.v1.AskCard
-	25,  // 28: pair.v1.Interaction.review:type_name -> pair.v1.ReviewSpec
-	27,  // 29: pair.v1.Interaction.answer:type_name -> pair.v1.Answer
-	37,  // 30: pair.v1.GetSettingsResponse.settings:type_name -> pair.v1.Settings
-	37,  // 31: pair.v1.UpdateSettingsResponse.settings:type_name -> pair.v1.Settings
-	11,  // 32: pair.v1.OpenProjectResponse.project:type_name -> pair.v1.Project
-	11,  // 33: pair.v1.ListProjectsResponse.projects:type_name -> pair.v1.Project
-	12,  // 34: pair.v1.ListDirsResponse.dirs:type_name -> pair.v1.Dir
-	19,  // 35: pair.v1.StatusResponse.docs:type_name -> pair.v1.DocSummary
-	0,   // 36: pair.v1.ListDocsRequest.kind:type_name -> pair.v1.DocKind
-	19,  // 37: pair.v1.ListDocsResponse.docs:type_name -> pair.v1.DocSummary
-	0,   // 38: pair.v1.GetDocRequest.kind:type_name -> pair.v1.DocKind
-	20,  // 39: pair.v1.GetDocResponse.doc:type_name -> pair.v1.Doc
-	20,  // 40: pair.v1.ShowResponse.doc:type_name -> pair.v1.Doc
-	16,  // 41: pair.v1.ShowResponse.sketches:type_name -> pair.v1.Sketch
-	19,  // 42: pair.v1.LookupResult.docs:type_name -> pair.v1.DocSummary
-	59,  // 43: pair.v1.LookupResponse.results:type_name -> pair.v1.LookupResult
-	0,   // 44: pair.v1.SearchHit.kind:type_name -> pair.v1.DocKind
-	62,  // 45: pair.v1.SearchResponse.hits:type_name -> pair.v1.SearchHit
-	18,  // 46: pair.v1.CheckResponse.diagnostics:type_name -> pair.v1.Diagnostic
-	67,  // 47: pair.v1.ExportResponse.docs:type_name -> pair.v1.ExportedDoc
-	119, // 48: pair.v1.UpdateRequest.sketches:type_name -> pair.v1.UpdateRequest.SketchesEntry
-	22,  // 49: pair.v1.UpdateRequest.session:type_name -> pair.v1.SessionRef
-	74,  // 50: pair.v1.DeleteRequest.targets:type_name -> pair.v1.DeleteTarget
-	22,  // 51: pair.v1.DeleteRequest.session:type_name -> pair.v1.SessionRef
-	76,  // 52: pair.v1.DeleteResponse.docs:type_name -> pair.v1.DeletedDoc
-	7,   // 53: pair.v1.EditPointRequest.op:type_name -> pair.v1.PointOp
-	22,  // 54: pair.v1.AskRequest.session:type_name -> pair.v1.SessionRef
-	29,  // 55: pair.v1.AskResponse.request:type_name -> pair.v1.Interaction
-	22,  // 56: pair.v1.ReviewRequest.session:type_name -> pair.v1.SessionRef
-	29,  // 57: pair.v1.ReviewResponse.request:type_name -> pair.v1.Interaction
-	29,  // 58: pair.v1.WaitResponse.request:type_name -> pair.v1.Interaction
-	30,  // 59: pair.v1.RespondRequest.confirm:type_name -> pair.v1.SectionHash
-	29,  // 60: pair.v1.RespondResponse.request:type_name -> pair.v1.Interaction
-	29,  // 61: pair.v1.ListRequestsResponse.requests:type_name -> pair.v1.Interaction
-	0,   // 62: pair.v1.NotePlace.kind:type_name -> pair.v1.DocKind
-	8,   // 63: pair.v1.Note.state:type_name -> pair.v1.NoteState
-	97,  // 64: pair.v1.Note.place:type_name -> pair.v1.NotePlace
-	9,   // 65: pair.v1.Note.method:type_name -> pair.v1.NoteMethod
-	98,  // 66: pair.v1.AddNoteResponse.note:type_name -> pair.v1.Note
-	98,  // 67: pair.v1.EditNoteResponse.note:type_name -> pair.v1.Note
-	98,  // 68: pair.v1.ListNotesResponse.notes:type_name -> pair.v1.Note
-	9,   // 69: pair.v1.DeliverNotesRequest.method:type_name -> pair.v1.NoteMethod
-	98,  // 70: pair.v1.DeliverNotesResponse.notes:type_name -> pair.v1.Note
-	10,  // 71: pair.v1.ChangePart.kind:type_name -> pair.v1.ChangePartKind
-	0,   // 72: pair.v1.Change.kind:type_name -> pair.v1.DocKind
-	22,  // 73: pair.v1.Change.session:type_name -> pair.v1.SessionRef
-	111, // 74: pair.v1.Change.parts:type_name -> pair.v1.ChangePart
-	112, // 75: pair.v1.ListChangesResponse.changes:type_name -> pair.v1.Change
-	22,  // 76: pair.v1.SessionActivity.session:type_name -> pair.v1.SessionRef
-	29,  // 77: pair.v1.SessionActivity.waiting:type_name -> pair.v1.Interaction
-	115, // 78: pair.v1.ListSessionsResponse.sessions:type_name -> pair.v1.SessionActivity
-	31,  // 79: pair.v1.DaemonService.Ping:input_type -> pair.v1.PingRequest
-	33,  // 80: pair.v1.DaemonService.Shutdown:input_type -> pair.v1.ShutdownRequest
-	42,  // 81: pair.v1.DaemonService.OpenProject:input_type -> pair.v1.OpenProjectRequest
-	44,  // 82: pair.v1.DaemonService.ListProjects:input_type -> pair.v1.ListProjectsRequest
-	46,  // 83: pair.v1.DaemonService.RemoveProject:input_type -> pair.v1.RemoveProjectRequest
-	48,  // 84: pair.v1.DaemonService.ListDirs:input_type -> pair.v1.ListDirsRequest
-	35,  // 85: pair.v1.DaemonService.GetSettings:input_type -> pair.v1.GetSettingsRequest
-	36,  // 86: pair.v1.DaemonService.UpdateSettings:input_type -> pair.v1.UpdateSettingsRequest
-	40,  // 87: pair.v1.DaemonService.IssueLogin:input_type -> pair.v1.IssueLoginRequest
-	50,  // 88: pair.v1.PairService.Status:input_type -> pair.v1.StatusRequest
-	52,  // 89: pair.v1.PairService.ListDocs:input_type -> pair.v1.ListDocsRequest
-	54,  // 90: pair.v1.PairService.GetDoc:input_type -> pair.v1.GetDocRequest
-	56,  // 91: pair.v1.PairService.Show:input_type -> pair.v1.ShowRequest
-	58,  // 92: pair.v1.PairService.Lookup:input_type -> pair.v1.LookupRequest
-	61,  // 93: pair.v1.PairService.Search:input_type -> pair.v1.SearchRequest
-	64,  // 94: pair.v1.PairService.Check:input_type -> pair.v1.CheckRequest
-	66,  // 95: pair.v1.PairService.Export:input_type -> pair.v1.ExportRequest
-	69,  // 96: pair.v1.PairService.SectionDiff:input_type -> pair.v1.SectionDiffRequest
-	71,  // 97: pair.v1.PairService.Update:input_type -> pair.v1.UpdateRequest
-	73,  // 98: pair.v1.PairService.Delete:input_type -> pair.v1.DeleteRequest
-	77,  // 99: pair.v1.PairService.Edit:input_type -> pair.v1.EditRequest
-	79,  // 100: pair.v1.PairService.EditPoint:input_type -> pair.v1.EditPointRequest
-	81,  // 101: pair.v1.PairService.Confirm:input_type -> pair.v1.ConfirmRequest
-	83,  // 102: pair.v1.PairService.Undo:input_type -> pair.v1.UndoRequest
-	85,  // 103: pair.v1.PairService.Ask:input_type -> pair.v1.AskRequest
-	87,  // 104: pair.v1.PairService.Review:input_type -> pair.v1.ReviewRequest
-	89,  // 105: pair.v1.PairService.Wait:input_type -> pair.v1.WaitRequest
-	91,  // 106: pair.v1.PairService.Respond:input_type -> pair.v1.RespondRequest
-	93,  // 107: pair.v1.PairService.ListRequests:input_type -> pair.v1.ListRequestsRequest
-	95,  // 108: pair.v1.PairService.Hook:input_type -> pair.v1.HookRequest
-	99,  // 109: pair.v1.PairService.AddNote:input_type -> pair.v1.AddNoteRequest
-	101, // 110: pair.v1.PairService.EditNote:input_type -> pair.v1.EditNoteRequest
-	103, // 111: pair.v1.PairService.DeleteNote:input_type -> pair.v1.DeleteNoteRequest
-	105, // 112: pair.v1.PairService.ListNotes:input_type -> pair.v1.ListNotesRequest
-	107, // 113: pair.v1.PairService.DeliverNotes:input_type -> pair.v1.DeliverNotesRequest
-	109, // 114: pair.v1.PairService.EditSketch:input_type -> pair.v1.EditSketchRequest
-	113, // 115: pair.v1.PairService.ListChanges:input_type -> pair.v1.ListChangesRequest
-	116, // 116: pair.v1.PairService.ListSessions:input_type -> pair.v1.ListSessionsRequest
-	32,  // 117: pair.v1.DaemonService.Ping:output_type -> pair.v1.PingResponse
-	34,  // 118: pair.v1.DaemonService.Shutdown:output_type -> pair.v1.ShutdownResponse
-	43,  // 119: pair.v1.DaemonService.OpenProject:output_type -> pair.v1.OpenProjectResponse
-	45,  // 120: pair.v1.DaemonService.ListProjects:output_type -> pair.v1.ListProjectsResponse
-	47,  // 121: pair.v1.DaemonService.RemoveProject:output_type -> pair.v1.RemoveProjectResponse
-	49,  // 122: pair.v1.DaemonService.ListDirs:output_type -> pair.v1.ListDirsResponse
-	38,  // 123: pair.v1.DaemonService.GetSettings:output_type -> pair.v1.GetSettingsResponse
-	39,  // 124: pair.v1.DaemonService.UpdateSettings:output_type -> pair.v1.UpdateSettingsResponse
-	41,  // 125: pair.v1.DaemonService.IssueLogin:output_type -> pair.v1.IssueLoginResponse
-	51,  // 126: pair.v1.PairService.Status:output_type -> pair.v1.StatusResponse
-	53,  // 127: pair.v1.PairService.ListDocs:output_type -> pair.v1.ListDocsResponse
-	55,  // 128: pair.v1.PairService.GetDoc:output_type -> pair.v1.GetDocResponse
-	57,  // 129: pair.v1.PairService.Show:output_type -> pair.v1.ShowResponse
-	60,  // 130: pair.v1.PairService.Lookup:output_type -> pair.v1.LookupResponse
-	63,  // 131: pair.v1.PairService.Search:output_type -> pair.v1.SearchResponse
-	65,  // 132: pair.v1.PairService.Check:output_type -> pair.v1.CheckResponse
-	68,  // 133: pair.v1.PairService.Export:output_type -> pair.v1.ExportResponse
-	70,  // 134: pair.v1.PairService.SectionDiff:output_type -> pair.v1.SectionDiffResponse
-	72,  // 135: pair.v1.PairService.Update:output_type -> pair.v1.UpdateResponse
-	75,  // 136: pair.v1.PairService.Delete:output_type -> pair.v1.DeleteResponse
-	78,  // 137: pair.v1.PairService.Edit:output_type -> pair.v1.EditResponse
-	80,  // 138: pair.v1.PairService.EditPoint:output_type -> pair.v1.EditPointResponse
-	82,  // 139: pair.v1.PairService.Confirm:output_type -> pair.v1.ConfirmResponse
-	84,  // 140: pair.v1.PairService.Undo:output_type -> pair.v1.UndoResponse
-	86,  // 141: pair.v1.PairService.Ask:output_type -> pair.v1.AskResponse
-	88,  // 142: pair.v1.PairService.Review:output_type -> pair.v1.ReviewResponse
-	90,  // 143: pair.v1.PairService.Wait:output_type -> pair.v1.WaitResponse
-	92,  // 144: pair.v1.PairService.Respond:output_type -> pair.v1.RespondResponse
-	94,  // 145: pair.v1.PairService.ListRequests:output_type -> pair.v1.ListRequestsResponse
-	96,  // 146: pair.v1.PairService.Hook:output_type -> pair.v1.HookResponse
-	100, // 147: pair.v1.PairService.AddNote:output_type -> pair.v1.AddNoteResponse
-	102, // 148: pair.v1.PairService.EditNote:output_type -> pair.v1.EditNoteResponse
-	104, // 149: pair.v1.PairService.DeleteNote:output_type -> pair.v1.DeleteNoteResponse
-	106, // 150: pair.v1.PairService.ListNotes:output_type -> pair.v1.ListNotesResponse
-	108, // 151: pair.v1.PairService.DeliverNotes:output_type -> pair.v1.DeliverNotesResponse
-	110, // 152: pair.v1.PairService.EditSketch:output_type -> pair.v1.EditSketchResponse
-	114, // 153: pair.v1.PairService.ListChanges:output_type -> pair.v1.ListChangesResponse
-	117, // 154: pair.v1.PairService.ListSessions:output_type -> pair.v1.ListSessionsResponse
-	117, // [117:155] is the sub-list for method output_type
-	79,  // [79:117] is the sub-list for method input_type
-	79,  // [79:79] is the sub-list for extension type_name
-	79,  // [79:79] is the sub-list for extension extendee
-	0,   // [0:79] is the sub-list for field type_name
+	20,  // 11: pair.v1.DocSummary.sections:type_name -> pair.v1.SectionSummary
+	1,   // 12: pair.v1.SectionSummary.status:type_name -> pair.v1.SectionStatus
+	0,   // 13: pair.v1.Doc.kind:type_name -> pair.v1.DocKind
+	14,  // 14: pair.v1.Doc.preamble_blocks:type_name -> pair.v1.Block
+	17,  // 15: pair.v1.Doc.sections:type_name -> pair.v1.Section
+	18,  // 16: pair.v1.Doc.diagnostics:type_name -> pair.v1.Diagnostic
+	16,  // 17: pair.v1.Doc.sketches:type_name -> pair.v1.Sketch
+	14,  // 18: pair.v1.AskCard.blocks:type_name -> pair.v1.Block
+	13,  // 19: pair.v1.AskCard.options:type_name -> pair.v1.BlockItem
+	1,   // 20: pair.v1.ReviewSection.status:type_name -> pair.v1.SectionStatus
+	25,  // 21: pair.v1.ReviewSpec.sections:type_name -> pair.v1.ReviewSection
+	29,  // 22: pair.v1.Answer.picks:type_name -> pair.v1.Pick
+	27,  // 23: pair.v1.Answer.sections:type_name -> pair.v1.ReviewOutcome
+	22,  // 24: pair.v1.Answer.bases:type_name -> pair.v1.DocBase
+	101, // 25: pair.v1.Answer.notes:type_name -> pair.v1.Note
+	5,   // 26: pair.v1.Interaction.kind:type_name -> pair.v1.InteractionKind
+	6,   // 27: pair.v1.Interaction.state:type_name -> pair.v1.InteractionState
+	23,  // 28: pair.v1.Interaction.session:type_name -> pair.v1.SessionRef
+	24,  // 29: pair.v1.Interaction.ask:type_name -> pair.v1.AskCard
+	26,  // 30: pair.v1.Interaction.review:type_name -> pair.v1.ReviewSpec
+	28,  // 31: pair.v1.Interaction.answer:type_name -> pair.v1.Answer
+	38,  // 32: pair.v1.GetSettingsResponse.settings:type_name -> pair.v1.Settings
+	38,  // 33: pair.v1.UpdateSettingsResponse.settings:type_name -> pair.v1.Settings
+	11,  // 34: pair.v1.OpenProjectResponse.project:type_name -> pair.v1.Project
+	11,  // 35: pair.v1.ListProjectsResponse.projects:type_name -> pair.v1.Project
+	12,  // 36: pair.v1.ListDirsResponse.dirs:type_name -> pair.v1.Dir
+	19,  // 37: pair.v1.StatusResponse.docs:type_name -> pair.v1.DocSummary
+	0,   // 38: pair.v1.ListDocsRequest.kind:type_name -> pair.v1.DocKind
+	19,  // 39: pair.v1.ListDocsResponse.docs:type_name -> pair.v1.DocSummary
+	0,   // 40: pair.v1.GetDocRequest.kind:type_name -> pair.v1.DocKind
+	21,  // 41: pair.v1.GetDocResponse.doc:type_name -> pair.v1.Doc
+	21,  // 42: pair.v1.ShowResponse.doc:type_name -> pair.v1.Doc
+	16,  // 43: pair.v1.ShowResponse.sketches:type_name -> pair.v1.Sketch
+	19,  // 44: pair.v1.LookupResult.docs:type_name -> pair.v1.DocSummary
+	60,  // 45: pair.v1.LookupResponse.results:type_name -> pair.v1.LookupResult
+	0,   // 46: pair.v1.SearchHit.kind:type_name -> pair.v1.DocKind
+	63,  // 47: pair.v1.SearchResponse.hits:type_name -> pair.v1.SearchHit
+	18,  // 48: pair.v1.CheckResponse.diagnostics:type_name -> pair.v1.Diagnostic
+	68,  // 49: pair.v1.ExportResponse.docs:type_name -> pair.v1.ExportedDoc
+	122, // 50: pair.v1.UpdateRequest.sketches:type_name -> pair.v1.UpdateRequest.SketchesEntry
+	23,  // 51: pair.v1.UpdateRequest.session:type_name -> pair.v1.SessionRef
+	75,  // 52: pair.v1.DeleteRequest.targets:type_name -> pair.v1.DeleteTarget
+	23,  // 53: pair.v1.DeleteRequest.session:type_name -> pair.v1.SessionRef
+	77,  // 54: pair.v1.DeleteResponse.docs:type_name -> pair.v1.DeletedDoc
+	7,   // 55: pair.v1.EditPointRequest.op:type_name -> pair.v1.PointOp
+	23,  // 56: pair.v1.AskRequest.session:type_name -> pair.v1.SessionRef
+	30,  // 57: pair.v1.AskResponse.request:type_name -> pair.v1.Interaction
+	23,  // 58: pair.v1.ReviewRequest.session:type_name -> pair.v1.SessionRef
+	30,  // 59: pair.v1.ReviewResponse.request:type_name -> pair.v1.Interaction
+	30,  // 60: pair.v1.WaitResponse.request:type_name -> pair.v1.Interaction
+	31,  // 61: pair.v1.RespondRequest.confirm:type_name -> pair.v1.SectionHash
+	30,  // 62: pair.v1.RespondResponse.request:type_name -> pair.v1.Interaction
+	30,  // 63: pair.v1.ListRequestsResponse.requests:type_name -> pair.v1.Interaction
+	0,   // 64: pair.v1.NotePlace.kind:type_name -> pair.v1.DocKind
+	8,   // 65: pair.v1.Note.state:type_name -> pair.v1.NoteState
+	100, // 66: pair.v1.Note.place:type_name -> pair.v1.NotePlace
+	9,   // 67: pair.v1.Note.method:type_name -> pair.v1.NoteMethod
+	101, // 68: pair.v1.AddNoteResponse.note:type_name -> pair.v1.Note
+	101, // 69: pair.v1.EditNoteResponse.note:type_name -> pair.v1.Note
+	101, // 70: pair.v1.ListNotesResponse.notes:type_name -> pair.v1.Note
+	9,   // 71: pair.v1.DeliverNotesRequest.method:type_name -> pair.v1.NoteMethod
+	101, // 72: pair.v1.DeliverNotesResponse.notes:type_name -> pair.v1.Note
+	10,  // 73: pair.v1.ChangePart.kind:type_name -> pair.v1.ChangePartKind
+	0,   // 74: pair.v1.Change.kind:type_name -> pair.v1.DocKind
+	23,  // 75: pair.v1.Change.session:type_name -> pair.v1.SessionRef
+	114, // 76: pair.v1.Change.parts:type_name -> pair.v1.ChangePart
+	115, // 77: pair.v1.ListChangesResponse.changes:type_name -> pair.v1.Change
+	23,  // 78: pair.v1.SessionActivity.session:type_name -> pair.v1.SessionRef
+	30,  // 79: pair.v1.SessionActivity.waiting:type_name -> pair.v1.Interaction
+	118, // 80: pair.v1.ListSessionsResponse.sessions:type_name -> pair.v1.SessionActivity
+	32,  // 81: pair.v1.DaemonService.Ping:input_type -> pair.v1.PingRequest
+	34,  // 82: pair.v1.DaemonService.Shutdown:input_type -> pair.v1.ShutdownRequest
+	43,  // 83: pair.v1.DaemonService.OpenProject:input_type -> pair.v1.OpenProjectRequest
+	45,  // 84: pair.v1.DaemonService.ListProjects:input_type -> pair.v1.ListProjectsRequest
+	47,  // 85: pair.v1.DaemonService.RemoveProject:input_type -> pair.v1.RemoveProjectRequest
+	49,  // 86: pair.v1.DaemonService.ListDirs:input_type -> pair.v1.ListDirsRequest
+	36,  // 87: pair.v1.DaemonService.GetSettings:input_type -> pair.v1.GetSettingsRequest
+	37,  // 88: pair.v1.DaemonService.UpdateSettings:input_type -> pair.v1.UpdateSettingsRequest
+	41,  // 89: pair.v1.DaemonService.IssueLogin:input_type -> pair.v1.IssueLoginRequest
+	51,  // 90: pair.v1.PairService.Status:input_type -> pair.v1.StatusRequest
+	53,  // 91: pair.v1.PairService.ListDocs:input_type -> pair.v1.ListDocsRequest
+	55,  // 92: pair.v1.PairService.GetDoc:input_type -> pair.v1.GetDocRequest
+	57,  // 93: pair.v1.PairService.Show:input_type -> pair.v1.ShowRequest
+	59,  // 94: pair.v1.PairService.Lookup:input_type -> pair.v1.LookupRequest
+	62,  // 95: pair.v1.PairService.Search:input_type -> pair.v1.SearchRequest
+	65,  // 96: pair.v1.PairService.Check:input_type -> pair.v1.CheckRequest
+	67,  // 97: pair.v1.PairService.Export:input_type -> pair.v1.ExportRequest
+	70,  // 98: pair.v1.PairService.SectionDiff:input_type -> pair.v1.SectionDiffRequest
+	72,  // 99: pair.v1.PairService.Update:input_type -> pair.v1.UpdateRequest
+	74,  // 100: pair.v1.PairService.Delete:input_type -> pair.v1.DeleteRequest
+	78,  // 101: pair.v1.PairService.Edit:input_type -> pair.v1.EditRequest
+	80,  // 102: pair.v1.PairService.EditPoint:input_type -> pair.v1.EditPointRequest
+	82,  // 103: pair.v1.PairService.Confirm:input_type -> pair.v1.ConfirmRequest
+	84,  // 104: pair.v1.PairService.SetGroup:input_type -> pair.v1.SetGroupRequest
+	86,  // 105: pair.v1.PairService.Undo:input_type -> pair.v1.UndoRequest
+	88,  // 106: pair.v1.PairService.Ask:input_type -> pair.v1.AskRequest
+	90,  // 107: pair.v1.PairService.Review:input_type -> pair.v1.ReviewRequest
+	92,  // 108: pair.v1.PairService.Wait:input_type -> pair.v1.WaitRequest
+	94,  // 109: pair.v1.PairService.Respond:input_type -> pair.v1.RespondRequest
+	96,  // 110: pair.v1.PairService.ListRequests:input_type -> pair.v1.ListRequestsRequest
+	98,  // 111: pair.v1.PairService.Hook:input_type -> pair.v1.HookRequest
+	102, // 112: pair.v1.PairService.AddNote:input_type -> pair.v1.AddNoteRequest
+	104, // 113: pair.v1.PairService.EditNote:input_type -> pair.v1.EditNoteRequest
+	106, // 114: pair.v1.PairService.DeleteNote:input_type -> pair.v1.DeleteNoteRequest
+	108, // 115: pair.v1.PairService.ListNotes:input_type -> pair.v1.ListNotesRequest
+	110, // 116: pair.v1.PairService.DeliverNotes:input_type -> pair.v1.DeliverNotesRequest
+	112, // 117: pair.v1.PairService.EditSketch:input_type -> pair.v1.EditSketchRequest
+	116, // 118: pair.v1.PairService.ListChanges:input_type -> pair.v1.ListChangesRequest
+	119, // 119: pair.v1.PairService.ListSessions:input_type -> pair.v1.ListSessionsRequest
+	33,  // 120: pair.v1.DaemonService.Ping:output_type -> pair.v1.PingResponse
+	35,  // 121: pair.v1.DaemonService.Shutdown:output_type -> pair.v1.ShutdownResponse
+	44,  // 122: pair.v1.DaemonService.OpenProject:output_type -> pair.v1.OpenProjectResponse
+	46,  // 123: pair.v1.DaemonService.ListProjects:output_type -> pair.v1.ListProjectsResponse
+	48,  // 124: pair.v1.DaemonService.RemoveProject:output_type -> pair.v1.RemoveProjectResponse
+	50,  // 125: pair.v1.DaemonService.ListDirs:output_type -> pair.v1.ListDirsResponse
+	39,  // 126: pair.v1.DaemonService.GetSettings:output_type -> pair.v1.GetSettingsResponse
+	40,  // 127: pair.v1.DaemonService.UpdateSettings:output_type -> pair.v1.UpdateSettingsResponse
+	42,  // 128: pair.v1.DaemonService.IssueLogin:output_type -> pair.v1.IssueLoginResponse
+	52,  // 129: pair.v1.PairService.Status:output_type -> pair.v1.StatusResponse
+	54,  // 130: pair.v1.PairService.ListDocs:output_type -> pair.v1.ListDocsResponse
+	56,  // 131: pair.v1.PairService.GetDoc:output_type -> pair.v1.GetDocResponse
+	58,  // 132: pair.v1.PairService.Show:output_type -> pair.v1.ShowResponse
+	61,  // 133: pair.v1.PairService.Lookup:output_type -> pair.v1.LookupResponse
+	64,  // 134: pair.v1.PairService.Search:output_type -> pair.v1.SearchResponse
+	66,  // 135: pair.v1.PairService.Check:output_type -> pair.v1.CheckResponse
+	69,  // 136: pair.v1.PairService.Export:output_type -> pair.v1.ExportResponse
+	71,  // 137: pair.v1.PairService.SectionDiff:output_type -> pair.v1.SectionDiffResponse
+	73,  // 138: pair.v1.PairService.Update:output_type -> pair.v1.UpdateResponse
+	76,  // 139: pair.v1.PairService.Delete:output_type -> pair.v1.DeleteResponse
+	79,  // 140: pair.v1.PairService.Edit:output_type -> pair.v1.EditResponse
+	81,  // 141: pair.v1.PairService.EditPoint:output_type -> pair.v1.EditPointResponse
+	83,  // 142: pair.v1.PairService.Confirm:output_type -> pair.v1.ConfirmResponse
+	85,  // 143: pair.v1.PairService.SetGroup:output_type -> pair.v1.SetGroupResponse
+	87,  // 144: pair.v1.PairService.Undo:output_type -> pair.v1.UndoResponse
+	89,  // 145: pair.v1.PairService.Ask:output_type -> pair.v1.AskResponse
+	91,  // 146: pair.v1.PairService.Review:output_type -> pair.v1.ReviewResponse
+	93,  // 147: pair.v1.PairService.Wait:output_type -> pair.v1.WaitResponse
+	95,  // 148: pair.v1.PairService.Respond:output_type -> pair.v1.RespondResponse
+	97,  // 149: pair.v1.PairService.ListRequests:output_type -> pair.v1.ListRequestsResponse
+	99,  // 150: pair.v1.PairService.Hook:output_type -> pair.v1.HookResponse
+	103, // 151: pair.v1.PairService.AddNote:output_type -> pair.v1.AddNoteResponse
+	105, // 152: pair.v1.PairService.EditNote:output_type -> pair.v1.EditNoteResponse
+	107, // 153: pair.v1.PairService.DeleteNote:output_type -> pair.v1.DeleteNoteResponse
+	109, // 154: pair.v1.PairService.ListNotes:output_type -> pair.v1.ListNotesResponse
+	111, // 155: pair.v1.PairService.DeliverNotes:output_type -> pair.v1.DeliverNotesResponse
+	113, // 156: pair.v1.PairService.EditSketch:output_type -> pair.v1.EditSketchResponse
+	117, // 157: pair.v1.PairService.ListChanges:output_type -> pair.v1.ListChangesResponse
+	120, // 158: pair.v1.PairService.ListSessions:output_type -> pair.v1.ListSessionsResponse
+	120, // [120:159] is the sub-list for method output_type
+	81,  // [81:120] is the sub-list for method input_type
+	81,  // [81:81] is the sub-list for extension type_name
+	81,  // [81:81] is the sub-list for extension extendee
+	0,   // [0:81] is the sub-list for field type_name
 }
 
 func init() { file_pair_v1_pair_proto_init() }
@@ -8538,14 +8793,14 @@ func file_pair_v1_pair_proto_init() {
 	if File_pair_v1_pair_proto != nil {
 		return
 	}
-	file_pair_v1_pair_proto_msgTypes[60].OneofWrappers = []any{}
+	file_pair_v1_pair_proto_msgTypes[61].OneofWrappers = []any{}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_pair_v1_pair_proto_rawDesc), len(file_pair_v1_pair_proto_rawDesc)),
 			NumEnums:      11,
-			NumMessages:   109,
+			NumMessages:   112,
 			NumExtensions: 0,
 			NumServices:   2,
 		},
